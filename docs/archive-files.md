@@ -1,6 +1,6 @@
 # LinkedIn archive files
 
-> Status: phase 1 specification. Related issues: #15 (this document), #14 (`profil.md` structure), #16 (onboarding), #44 (contacts feature), #50 (differences between exports), #54 (approved cover letters as style models).
+> Status: phase 1 specification. Related issues: #15 (this document), #21 (archive reader), #22 (output format), #14 (`profil.md` structure), #16 (onboarding), #44 (contacts feature), #50 (differences between exports), #54 (approved cover letters as style models).
 
 This document defines which files and columns of the LinkedIn data export the agent may read, how it finds them, and what it does when one is missing. Any file or column not listed here is ignored by design.
 
@@ -113,6 +113,39 @@ Found in real exports. They are handled in two places.
 - The same phone number can appear several times in different formats.
 - `Skills.csv` contains near-duplicates, such as `Python` and `Python (langage de programmation)`, in several languages.
 - Project titles can contain emojis.
+
+## Output format
+
+`build_profile_data` (`src/job_application_agent/profile_data.py`, #22) turns the files read from the archive into one profile structure. The init command (milestone 4) uses it to write `profil.md`, `experiences.md` and `projets.md`. No AI is used at this step.
+
+**Every value records its source:**
+
+```json
+{"value": "Data Analyst", "source": {"file": "Positions.csv", "column": "Title"}}
+```
+
+- The source uses the standard file name (`Positions.csv`, even if the archive holds `Positions_123456.csv`) and the column name of this document, even if the archive used an alias. It stays the same from one export to the next.
+- A missing or empty value is `null`. The init command writes it as `[À COMPLÉTER]` with `<!-- src: user -->`; a value with a source is written with `<!-- src: linkedin, <file> -->`.
+- The output only holds objects, lists, strings, booleans and `null`, so it can be saved as JSON.
+
+**Structure** (`V` is a value with its source):
+
+| Key | Content | Rule |
+| --- | --- | --- |
+| `schema_version` | `1` | |
+| `archive_date` | `YYYY-MM-DD` | Read in the name of the `.zip`, `null` if absent |
+| `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`) | Primary email only. Every phone row is kept: duplicates are handled at profile generation. |
+| `summary` | `V` | |
+| `experiences` | `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". |
+| `education` | `school`, `degree`, `start`, `end`, `notes`, `activities` | |
+| `skills` | list of `V` | File order kept (see open questions) |
+| `certifications` | `name`, `authority`, `url`, `start`, `end` | |
+| `projects` | `title`, `description`, `url`, `start`, `end` | |
+| `languages` | `name`, `proficiency` | |
+| `volunteering` | `organization`, `role`, `cause`, `start`, `end`, `description` | |
+| `references_on_request` | `V` with `true` or `false` | `true` if at least one recommendation is `VISIBLE` |
+
+Keys are fixed and in English, as required by [`profil-structure.md`](profil-structure.md). `Connections.csv` and `Shares.csv` are not in this structure: they feed optional features, which read them directly from the archive reader.
 
 ## Open questions
 
