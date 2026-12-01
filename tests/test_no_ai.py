@@ -1,9 +1,10 @@
-"""The archive reader must stay free of any AI call (issue #21).
+"""Archive parsing must stay free of any AI call (issues #21 and #22).
 
-The archive is read and cleaned by plain code, so the result is the same on
-every run and no personal data leaves the computer at this step. This test
-reads the imports of the modules and only accepts the standard library
-modules listed below. Any other import, such as an AI client, fails the test.
+The archive is read, cleaned and structured by plain code, so the result is
+the same on every run and no personal data leaves the computer at this step.
+This test reads the imports of the modules and only accepts the standard
+library modules listed below, plus the project modules that it also checks.
+Any other import, such as an AI client, fails the test.
 """
 
 import ast
@@ -13,7 +14,18 @@ import pytest
 
 SRC = Path(__file__).parents[1] / "src" / "job_application_agent"
 
-ALLOWED_IMPORTS = {"csv", "html", "io", "pathlib", "re", "zipfile"}
+ALLOWED_IMPORTS = {
+    "collections",
+    "csv",
+    "html",
+    "io",
+    "pathlib",
+    "re",
+    "typing",
+    "zipfile",
+    # Modules of this project, themselves checked by this test.
+    "job_application_agent",
+}
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -28,6 +40,6 @@ def imported_modules(path: Path) -> set[str]:
     return modules
 
 
-@pytest.mark.parametrize("module", ["archive.py", "cleaning.py"])
+@pytest.mark.parametrize("module", ["archive.py", "cleaning.py", "profile_data.py"])
 def test_module_imports_only_the_standard_library(module):
     assert imported_modules(SRC / module) <= ALLOWED_IMPORTS
