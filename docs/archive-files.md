@@ -94,18 +94,25 @@ Two files were reviewed and deliberately left out:
 
 ## Known data quality issues
 
-Found in real exports. The archive parser (#21) must handle them:
+Found in real exports. They are handled in two places.
 
-- Line breaks are removed from long texts, so section titles are glued to the next sentence.
+**Cleaned by code** in `src/job_application_agent/archive.py` and `cleaning.py` (#21), with the same result on every run:
+
 - HTML entities remain in text, such as `&amp;` instead of `&`.
 - `Websites` uses a special format: `[LABEL:https://...]`.
 - Values may have extra spaces at the end or double spaces inside.
-- Dates use English month abbreviations, such as `Sep 2026`. An empty end date means "present".
-- Some dates are missing, for example education dates.
-- The same phone number can appear several times in different formats, with empty rows.
-- `Skills.csv` contains near-duplicates, such as `Python` and `Python (langage de programmation)`, in several languages.
-- Project titles can contain emojis, and project URLs can be empty.
+- Dates use English month abbreviations, such as `Sep 2026`, and `Connections.csv` uses `15 Nov 2026`. Dates are converted to ISO format (`2026-09`, `2026-11-15`). An empty end date means "present". A date in an unknown format is kept unchanged.
+- Some dates are missing, for example education dates. They stay empty.
+- Empty rows, such as in `PhoneNumbers.csv`, are dropped.
+- Project URLs can be empty. They stay empty.
 - In `Shares.csv`, line breaks inside a post appear as a quote, a line break and a quote (`"` + new line + `"`), which must be cleaned before the text is used.
+
+**Left to the profile generation step**, because fixing them needs judgment that a fixed rule cannot make reliably:
+
+- Line breaks are removed from long texts, so section titles are glued to the next sentence.
+- The same phone number can appear several times in different formats.
+- `Skills.csv` contains near-duplicates, such as `Python` and `Python (langage de programmation)`, in several languages.
+- Project titles can contain emojis.
 
 ## Open questions
 
