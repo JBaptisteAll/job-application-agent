@@ -1,4 +1,4 @@
-"""Archive parsing must stay free of any AI call (issues #21 and #22).
+"""Archive parsing must stay free of any AI call (issues #21, #22 and #23).
 
 The archive is read, cleaned and structured by plain code, so the result is
 the same on every run and no personal data leaves the computer at this step.
@@ -15,12 +15,15 @@ import pytest
 SRC = Path(__file__).parents[1] / "src" / "job_application_agent"
 
 ALLOWED_IMPORTS = {
+    "argparse",
     "collections",
     "csv",
     "html",
     "io",
+    "json",
     "pathlib",
     "re",
+    "sys",
     "typing",
     "zipfile",
     # Modules of this project, themselves checked by this test.
@@ -40,6 +43,8 @@ def imported_modules(path: Path) -> set[str]:
     return modules
 
 
-@pytest.mark.parametrize("module", ["archive.py", "cleaning.py", "profile_data.py"])
+@pytest.mark.parametrize(
+    "module", ["archive.py", "cleaning.py", "profile_data.py", "init_profile.py"]
+)
 def test_module_imports_only_the_standard_library(module):
     assert imported_modules(SRC / module) <= ALLOWED_IMPORTS
