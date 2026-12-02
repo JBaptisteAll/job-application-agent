@@ -1,0 +1,379 @@
+"""Check and normalize the onboarding answers: `uv run check-answers [--final]`.
+
+The `/init-profil` skill asks the questions of `docs/onboarding.md` and saves
+the raw answers in `work/onboarding_answers.json`. This module checks every
+answer, normalizes it (case, spaces, accents of fixed choices) and applies the
+special answers, without any AI call (issue #23):
+
+- `passer`, an empty answer or a missing field gives `[À COMPLÉTER]` for a
+  required question, and `aucun` for an optional one;
+- `ne pas afficher` gives `[NE PAS AFFICHER]`, for LinkedIn, GitHub and the
+  field of study only.
+
+An invalid answer is asked again once. The first run lists the invalid
+answers and changes nothing. The second run, with `--final`, replaces each
+answer that is still invalid by its placeholder, so onboarding never loops.
+
+Messages are in French for now. English texts are tracked in #55.
+"""
+
+import argparse
+import json
+import sys
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+ANSWERS_PATH = Path("work") / "onboarding_answers.json"
+
+TO_COMPLETE = "[À COMPLÉTER]"
+HIDDEN = "[NE PAS AFFICHER]"
+NONE = "aucun"
+
+CONTRACT_TYPES = ["CDI", "CDD", "freelance", "alternance", "stage"]
+REMOTE_CHOICES = ["sur site", "hybride", "full remote", "indifférent"]
+AVAILABILITY_CHOICES = ["immédiate", "préavis"]
+STYLE_CHOICES = ["posts", "lettres", "les deux", "aucun"]
+MISC_TYPES = ["open source", "concours", "centre d'intérêt"]
+
+LINKEDIN_PREFIX = "https://www.linkedin.com/in/"
+GITHUB_PREFIX = "https://github.com/"
+MAX_ROLES = 3
+MAX_ZONES = 5
+
+
+class InvalidAnswer(Exception):
+    """An answer that does not match the expected format."""
+
+
+def simplify(text: str) -> str:
+    """Lowercase, remove accents and extra spaces, to compare keywords."""
+    without_accents = unicodedata.normalize("NFKD", text)
+    without_accents = "".join(
+        char for char in without_accents if not unicodedata.combining(char)
+    )
+    return " ".join(without_accents.casefold().split())
+
+
+def is_keyword(answer: Any, keyword: str) -> bool:
+    return isinstance(answer, str) and simplify(answer) == simplify(keyword)
+
+
+def is_skipped(answer: Any) -> bool:
+    """A missing, empty or `passer` answer."""
+    if answer is None or answer == [] or answer == {}:
+        return True
+    return isinstance(answer, str) and (
+        answer.strip() == "" or is_keyword(answer, "passer")
+    )
+
+
+def text(answer: Any) -> str:
+    """A non-empty text, with its extra spaces removed."""
+    if not isinstance(answer, str) or not answer.strip():
+        raise InvalidAnswer
+    return " ".join(answer.split())
+
+
+def text_list(answer: Any) -> list[str]:
+    """A list of texts, given as a JSON list or as a comma-separated text."""
+    if isinstance(answer, str):
+        answer = answer.split(",")
+    if not isinstance(answer, list):
+        raise InvalidAnswer
+    items = [" ".join(item.split()) for item in answer if isinstance(item, str)]
+    if len(items) != len(answer):
+        raise InvalidAnswer
+    return [item for item in items if item]
+
+
+def choice(answer: Any, choices: list[str]) -> str:
+    """One of `choices`, written as in the specification."""
+    if isinstance(answer, str):
+        for option in choices:
+            if simplify(answer) == simplify(option):
+                return option
+    raise InvalidAnswer
+
+
+# --- One check per field ------------------------------------------------------
+
+
+def check_target_roles(answer: Any) -> list[str]:
+    roles = text_list(answer)
+    if not 1 <= len(roles) <= MAX_ROLES:
+        raise InvalidAnswer
+    return roles
+
+
+def check_contract_types(answer: Any) -> list[str]:
+    types = [choice(item, CONTRACT_TYPES) for item in text_list(answer)]
+    if not types:
+        raise InvalidAnswer
+    return list(dict.fromkeys(types))
+
+
+def check_search_zones(answer: Any) -> list[dict[str, str]]:
+    if not isinstance(answer, list) or not 1 <= len(answer) <= MAX_ZONES:
+        raise InvalidAnswer
+    zones = []
+    for zone in answer:
+        if not isinstance(zone, dict):
+            raise InvalidAnswer
+        zones.append(
+            {
+                "zone": text(zone.get("zone")),
+                "cv_location": text(zone.get("cv_location")),
+            }
+        )
+    return zones
+
+
+def check_url(prefix: str) -> Callable[[Any], str]:
+    def check(answer: Any) -> str:
+        url = text(answer)
+        if not url.startswith(prefix) or len(url) == len(prefix) or " " in url:
+            raise InvalidAnswer
+        return url
+
+    return check
+
+
+def check_education_fields(answer: Any) -> list[dict[str, str]]:
+    if not isinstance(answer, list):
+        raise InvalidAnswer
+    entries = []
+    for entry in answer:
+        if not isinstance(entry, dict):
+            raise InvalidAnswer
+        field = entry.get("field")
+        if is_skipped(field):
+            field = TO_COMPLETE
+        elif is_keyword(field, "ne pas afficher"):
+            field = HIDDEN
+        else:
+            field = text(field)
+        entries.append({"school": text(entry.get("school")), "field": field})
+    return entries
+
+
+def check_misc(answer: Any) -> list[dict[str, str]] | str:
+    if is_keyword(answer, NONE):
+        return NONE
+    if not isinstance(answer, list):
+        raise InvalidAnswer
+    items = []
+    for item in answer:
+        if not isinstance(item, dict):
+            raise InvalidAnswer
+        items.append(
+            {
+                "type": choice(item.get("type"), MISC_TYPES),
+                "text_fr": text(item.get("text_fr")),
+            }
+        )
+    return items
+
+
+def check_free_text(answer: Any) -> str:
+    return NONE if is_keyword(answer, NONE) else text(answer)
+
+
+@dataclass(frozen=True)
+class Field:
+    """One onboarding question, as defined in docs/onboarding.md."""
+
+    question: int
+    required: bool
+    check: Callable[[Any], Any]
+    expected: str
+    can_hide: bool = False
+
+
+FIELDS: dict[str, Field] = {
+    "target_roles": Field(
+        question=1,
+        required=True,
+        check=check_target_roles,
+        expected="1 à 3 intitulés séparés par des virgules "
+        "(ex. : Data Analyst, Analytics Engineer)",
+    ),
+    "contract_types": Field(
+        question=2,
+        required=True,
+        check=check_contract_types,
+        expected=f"un ou plusieurs parmi {', '.join(CONTRACT_TYPES)} (ex. : CDI)",
+    ),
+    "search_zones": Field(
+        question=3,
+        required=True,
+        check=check_search_zones,
+        expected=f"1 à {MAX_ZONES} zones, chacune avec sa localisation affichée "
+        "sur le CV (ex. : Île-de-France → Paris)",
+    ),
+    "remote": Field(
+        question=4,
+        required=True,
+        check=lambda answer: choice(answer, REMOTE_CHOICES),
+        expected=f"un choix parmi {', '.join(REMOTE_CHOICES)} (ex. : hybride)",
+    ),
+    "availability": Field(
+        question=5,
+        required=True,
+        check=lambda answer: choice(answer, AVAILABILITY_CHOICES),
+        expected=f"un choix parmi {', '.join(AVAILABILITY_CHOICES)} (ex. : préavis)",
+    ),
+    "long_term_ambition": Field(
+        question=6,
+        required=False,
+        check=check_free_text,
+        expected="un texte libre, ou aucun (ex. : Data Engineer)",
+    ),
+    "not_wanted": Field(
+        question=7,
+        required=False,
+        check=check_free_text,
+        expected="un texte libre, ou aucun (ex. : postes sans stack technique moderne)",
+    ),
+    "linkedin_url": Field(
+        question=8,
+        required=True,
+        check=check_url(LINKEDIN_PREFIX),
+        expected=f"une adresse qui commence par {LINKEDIN_PREFIX} "
+        f"(ex. : {LINKEDIN_PREFIX}prenom-nom)",
+        can_hide=True,
+    ),
+    "github_url": Field(
+        question=9,
+        required=True,
+        check=check_url(GITHUB_PREFIX),
+        expected=f"une adresse qui commence par {GITHUB_PREFIX} "
+        f"(ex. : {GITHUB_PREFIX}pseudo)",
+        can_hide=True,
+    ),
+    "education_fields": Field(
+        question=10,
+        required=True,
+        check=check_education_fields,
+        expected="un domaine d'études par formation (ex. : Data Analyse)",
+    ),
+    "style_sources": Field(
+        question=11,
+        required=False,
+        check=lambda answer: choice(answer, STYLE_CHOICES),
+        expected=f"un choix parmi {', '.join(STYLE_CHOICES)} (ex. : posts)",
+    ),
+    "misc": Field(
+        question=12,
+        required=False,
+        check=check_misc,
+        expected=f"un élément par ligne, de type {', '.join(MISC_TYPES)}, ou aucun "
+        "(ex. : centre d'intérêt : Randonnée)",
+    ),
+}
+
+
+def check_answers(
+    raw: dict[str, Any], final: bool = False
+) -> tuple[dict[str, Any], list[str]]:
+    """Return the normalized answers and the list of invalid fields.
+
+    With `final=True`, an invalid answer is replaced by its placeholder and
+    the list of invalid fields is empty. Unknown fields are left out.
+    """
+    answers: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "interface_language": "fr",
+    }
+    invalid = []
+    for key, field in FIELDS.items():
+        placeholder = TO_COMPLETE if field.required else NONE
+        answer = raw.get(key)
+        if is_skipped(answer):
+            answers[key] = [] if key == "education_fields" else placeholder
+        elif is_keyword(answer, "ne pas afficher") and field.can_hide:
+            answers[key] = HIDDEN
+        else:
+            try:
+                if is_keyword(answer, "ne pas afficher"):
+                    # Only allowed for LinkedIn, GitHub and the field of study.
+                    raise InvalidAnswer
+                answers[key] = field.check(answer)
+            except InvalidAnswer:
+                if final:
+                    answers[key] = [] if key == "education_fields" else placeholder
+                else:
+                    invalid.append(key)
+    return answers, invalid
+
+
+def problems_message(invalid: list[str]) -> str:
+    """List the questions to ask again, with the expected format."""
+    lines = ["Réponses à redemander (une seule fois) :"]
+    for key in invalid:
+        field = FIELDS[key]
+        lines.append(f"- Question {field.question} ({key}) : attendu {field.expected}")
+    return "\n".join(lines)
+
+
+def summary(answers: dict[str, Any]) -> str:
+    """Return the one-line summary shown at the end of a successful run."""
+    to_complete = [key for key in FIELDS if answers[key] == TO_COMPLETE]
+    to_complete += [
+        f"education_fields ({entry['school']})"
+        for entry in answers["education_fields"]
+        if entry["field"] == TO_COMPLETE
+    ]
+    if not to_complete:
+        return f"Réponses vérifiées. Écrit dans {ANSWERS_PATH.as_posix()}"
+    return (
+        f"Réponses vérifiées. À compléter plus tard dans profil.md : "
+        f"{', '.join(to_complete)}. Écrit dans {ANSWERS_PATH.as_posix()}"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command and return its exit code (0 on success, 1 otherwise)."""
+    parser = argparse.ArgumentParser(
+        prog="check-answers",
+        description="Vérifie et normalise les réponses de l'onboarding.",
+    )
+    parser.add_argument(
+        "--final",
+        action="store_true",
+        help="remplace chaque réponse encore invalide par sa valeur par défaut",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        raw = json.loads(ANSWERS_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"Aucune réponse trouvée : {ANSWERS_PATH.as_posix()}", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError:
+        raw = None
+    if not isinstance(raw, dict):
+        print(
+            f"Le fichier de réponses n'est pas un objet JSON valide : "
+            f"{ANSWERS_PATH.as_posix()}",
+            file=sys.stderr,
+        )
+        return 1
+
+    answers, invalid = check_answers(raw, final=args.final)
+    if invalid:
+        print(problems_message(invalid), file=sys.stderr)
+        return 1
+
+    ANSWERS_PATH.write_text(
+        json.dumps(answers, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(summary(answers))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

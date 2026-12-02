@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run init-profil *)",
+      "Bash(uv run check-answers *)",
+      "PowerShell(uv run init-profil *)",
+      "PowerShell(uv run check-answers *)",
+      "Edit(work/**)"
+    ]
+  }
+}

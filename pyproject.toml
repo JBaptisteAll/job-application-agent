@@ -11,6 +11,10 @@ dependencies = [
     "docxtpl>=0.20.2",
 ]
 
+[project.scripts]
+init-profil = "job_application_agent.init_profile:main"
+check-answers = "job_application_agent.onboarding_answers:main"
+
 [dependency-groups]
 dev = [
     "pypdf>=7.1.1",
