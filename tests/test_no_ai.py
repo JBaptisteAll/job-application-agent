@@ -18,6 +18,7 @@ ALLOWED_IMPORTS = {
     "argparse",
     "collections",
     "csv",
+    "dataclasses",
     "html",
     "io",
     "json",
@@ -25,6 +26,7 @@ ALLOWED_IMPORTS = {
     "re",
     "sys",
     "typing",
+    "unicodedata",
     "zipfile",
     # Modules of this project, themselves checked by this test.
     "job_application_agent",
@@ -44,7 +46,14 @@ def imported_modules(path: Path) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "module", ["archive.py", "cleaning.py", "profile_data.py", "init_profile.py"]
+    "module",
+    [
+        "archive.py",
+        "cleaning.py",
+        "profile_data.py",
+        "init_profile.py",
+        "onboarding_answers.py",
+    ],
 )
 def test_module_imports_only_the_standard_library(module):
     assert imported_modules(SRC / module) <= ALLOWED_IMPORTS
