@@ -29,7 +29,7 @@ These choices are made for usefulness, cost and reliability. The user processes 
 | `PhoneNumbers.csv` | Number, Type | Contact phone number |
 | `Positions.csv` | Company Name, Title, Description, Location, Started On, Finished On | Experience |
 | `Education.csv` | School Name, Start Date, End Date, Notes, Degree Name, Activities | Education |
-| `Skills.csv` | Name | Skills, in file order (see open questions) |
+| `Skills.csv` | Name | Skills, in file order |
 | `Certifications.csv` | Name, Url, Authority, Started On, Finished On | Certifications |
 | `Projects.csv` | Title, Description, Url, Started On, Finished On | Projects section |
 | `Languages.csv` | Name, Proficiency | Languages |
@@ -104,6 +104,7 @@ Found in real exports. They are handled in two places.
 - Dates use English month abbreviations, such as `Sep 2026`, and `Connections.csv` uses `15 Nov 2026`. Dates are converted to ISO format (`2026-09`, `2026-11-15`). An empty end date means "present". A date in an unknown format is kept unchanged.
 - Some dates are missing, for example education dates. They stay empty.
 - Empty rows, such as in `PhoneNumbers.csv`, are dropped.
+- Links in `Websites` can carry tracking parameters (`utm_source`, `utm_medium`…). They are removed, other parameters are kept.
 - Project URLs can be empty. They stay empty.
 - In `Shares.csv`, line breaks inside a post appear as a quote, a line break and a quote (`"` + new line + `"`), which must be cleaned before the text is used.
 
@@ -138,7 +139,7 @@ Found in real exports. They are handled in two places.
 | `summary` | `V` | |
 | `experiences` | `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". |
 | `education` | `school`, `degree`, `start`, `end`, `notes`, `activities` | |
-| `skills` | list of `V` | File order kept (see open questions) |
+| `skills` | list of `V` | File order kept. It does not follow the "Top skills" of the profile, so featured skills are chosen at profile generation. |
 | `certifications` | `name`, `authority`, `url`, `start`, `end` | |
 | `projects` | `title`, `description`, `url`, `start`, `end` | |
 | `languages` | `name`, `proficiency` | |
@@ -149,5 +150,4 @@ Keys are fixed and in English, as required by [`profil-structure.md`](profil-str
 
 ## Open questions
 
-- **Skills order:** in the export reviewed, the first three rows of `Skills.csv` match the "Top skills" shown on the profile PDF. This must be confirmed on another export before the agent relies on it.
 - **`Jobs/` folder:** see the pending decision above and #50.

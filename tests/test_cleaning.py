@@ -7,6 +7,7 @@ from job_application_agent.cleaning import (
     clean_text,
     parse_date,
     parse_websites,
+    remove_tracking,
 )
 
 
@@ -64,6 +65,29 @@ def test_parse_websites_with_several_sites():
         {"label": "COMPANY", "url": "https://acme.example.com"},
         {"label": "OTHER", "url": "https://blog.example.com/a?b=1"},
     ]
+
+
+def test_parse_websites_removes_tracking_parameters():
+    raw = (
+        "[PORTFOLIO:https://camille.example.com/index.html"
+        "?utm_source=linkedin&utm_medium=social&utm_campaign=profile_bio]"
+    )
+    assert parse_websites(raw) == [
+        {"label": "PORTFOLIO", "url": "https://camille.example.com/index.html"}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.com/?utm_source=a&lang=fr", "https://example.com/?lang=fr"),
+        ("https://example.com/?lang=fr&UTM_Medium=b", "https://example.com/?lang=fr"),
+        ("https://example.com/a#part", "https://example.com/a#part"),
+        ("https://example.com/a?b=1&c=2", "https://example.com/a?b=1&c=2"),
+    ],
+)
+def test_remove_tracking(url, expected):
+    assert remove_tracking(url) == expected
 
 
 def test_parse_websites_with_an_empty_value():
