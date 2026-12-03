@@ -1,0 +1,70 @@
+{
+  "title_fr": "Data Analyst | SQL · Python · Power BI",
+  "title_en": "Data Analyst | SQL · Python · Power BI",
+  "strengths_fr": "Transforme des données brutes en tableaux de bord utilisés chaque semaine par les équipes commerciales.",
+  "strengths_en": "Turns raw data into dashboards used every week by sales teams.",
+  "skills": [
+    {
+      "name": "SQL",
+      "name_fr": "SQL",
+      "name_en": "SQL",
+      "featured": true
+    },
+    {
+      "name": "Python",
+      "name_fr": "Python",
+      "name_en": "Python",
+      "featured": true
+    },
+    {
+      "name": "Power BI",
+      "name_fr": "Power BI",
+      "name_en": "Power BI",
+      "featured": true,
+      "merged": [
+        "Microsoft Power BI"
+      ]
+    },
+    {
+      "name": "Excel",
+      "name_fr": "Excel",
+      "name_en": "Excel",
+      "featured": false
+    },
+    {
+      "name": "Tableau",
+      "name_fr": "Tableau",
+      "name_en": "Tableau",
+      "featured": false
+    },
+    {
+      "name": "dbt",
+      "name_fr": "dbt",
+      "name_en": "dbt",
+      "featured": true
+    },
+    {
+      "name": "Git",
+      "name_fr": "Git",
+      "name_en": "Git",
+      "featured": false
+    },
+    {
+      "name": "Docker",
+      "name_fr": "Docker",
+      "name_en": "Docker",
+      "featured": false
+    },
+    {
+      "name": "Statistiques",
+      "name_fr": "Statistiques",
+      "name_en": "Statistics",
+      "featured": false
+    }
+  ],
+  "misc_en": [
+    "Climbing and hiking",
+    "Advent of Code 2025, 30 stars"
+  ],
+  "style_portrait": "Ton direct et chaleureux, phrases courtes, exemples concrets."
+}

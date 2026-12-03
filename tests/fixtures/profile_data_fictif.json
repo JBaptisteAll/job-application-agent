@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "archive_date": "2026-11-16",
+  "identity": {
+    "first_name": {
+      "value": "Camille",
+      "source": {
+        "file": "Profile.csv",
+        "column": "First Name"
+      }
+    },
+    "last_name": {
+      "value": "Martin",
+      "source": {
+        "file": "Profile.csv",
+        "column": "Last Name"
+      }
+    },
+    "headline": {
+      "value": "Data Analyst | SQL · Python · Power BI",
+      "source": {
+        "file": "Profile.csv",
+        "column": "Headline"
+      }
+    },
+    "location": {
+      "value": "Lyon, Auvergne-Rhône-Alpes, France",
+      "source": {
+        "file": "Profile.csv",
+        "column": "Geo Location"
+      }
+    },
+    "email": {
+      "value": "camille.martin@example.com",
+      "source": {
+        "file": "Email Addresses.csv",
+        "column": "Email Address"
+      }
+    },
+    "phones": [
+      {
+        "value": "+33 6 00 00 00 00",
+        "source": {
+          "file": "PhoneNumbers.csv",
+          "column": "Number"
+        }
+      },
+      {
+        "value": "+33 6 00 00 00 00",
+        "source": {
+          "file": "PhoneNumbers.csv",
+          "column": "Number"
+        }
+      }
+    ],
+    "websites": [
+      {
+        "label": {
+          "value": "PORTFOLIO",
+          "source": {
+            "file": "Profile.csv",
+            "column": "Websites"
+          }
+        },
+        "url": {
+          "value": "https://example.com/camille",
+          "source": {
+            "file": "Profile.csv",
+            "column": "Websites"
+          }
+        }
+      }
+    ]
+  },
+  "summary": {
+    "value": "Data Analyst passionnée par la visualisation de données.",
+    "source": {
+      "file": "Profile.csv",
+      "column": "Summary"
+    }
+  },
+  "experiences": [
+    {
+      "company": {
+        "value": "Exemple SA",
+        "source": {
+          "file": "Positions.csv",
+          "column": "Company Name"
+        }
+      },
+      "title": {
+        "value": "Data Analyst",
+        "source": {
+          "file": "Positions.csv",
+          "column": "Title"
+        }
+      },
+      "location": {
+        "value": "Lyon",
+        "source": {
+          "file": "Positions.csv",
+          "column": "Location"
+        }
+      },
+      "start": {
+        "value": "2024-03",
+        "source": {
+          "file": "Positions.csv",
+          "column": "Started On"
+        }
+      },
+      "end": {
+        "value": null,
+        "source": {
+          "file": "Positions.csv",
+          "column": "Finished On"
+        }
+      },
+      "description": {
+        "value": "Tableaux de bord",
+        "source": {
+          "file": "Positions.csv",
+          "column": "Description"
+        }
+      }
+    }
+  ],
+  "education": [
+    {
+      "school": {
+        "value": "École Exemple",
+        "source": {
+          "file": "Education.csv",
+          "column": "School Name"
+        }
+      },
+      "degree": {
+        "value": "Licence Statistiques",
+        "source": {
+          "file": "Education.csv",
+          "column": "Degree Name"
+        }
+      },
+      "start": {
+        "value": "2022",
+        "source": {
+          "file": "Education.csv",
+          "column": "Start Date"
+        }
+      },
+      "end": {
+        "value": "2023",
+        "source": {
+          "file": "Education.csv",
+          "column": "End Date"
+        }
+      },
+      "notes": {
+        "value": null,
+        "source": {
+          "file": "Education.csv",
+          "column": "Notes"
+        }
+      },
+      "activities": {
+        "value": "Club de data",
+        "source": {
+          "file": "Education.csv",
+          "column": "Activities"
+        }
+      }
+    }
+  ],
+  "skills": [
+    {
+      "value": "SQL",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Python",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Power BI",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Microsoft Power BI",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Excel",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Tableau",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "dbt",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Git",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Docker",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    },
+    {
+      "value": "Statistiques",
+      "source": {
+        "file": "Skills.csv",
+        "column": "Name"
+      }
+    }
+  ],
+  "certifications": [
+    {
+      "name": {
+        "value": "Certification Exemple",
+        "source": {
+          "file": "Certifications.csv",
+          "column": "Name"
+        }
+      },
+      "authority": {
+        "value": "Organisme Exemple",
+        "source": {
+          "file": "Certifications.csv",
+          "column": "Authority"
+        }
+      },
+      "url": {
+        "value": null,
+        "source": {
+          "file": "Certifications.csv",
+          "column": "Url"
+        }
+      },
+      "start": {
+        "value": "2025-06",
+        "source": {
+          "file": "Certifications.csv",
+          "column": "Started On"
+        }
+      },
+      "end": {
+        "value": null,
+        "source": {
+          "file": "Certifications.csv",
+          "column": "Finished On"
+        }
+      }
+    }
+  ],
+  "projects": [],
+  "languages": [
+    {
+      "name": {
+        "value": "Français",
+        "source": {
+          "file": "Languages.csv",
+          "column": "Name"
+        }
+      },
+      "proficiency": {
+        "value": "Native or bilingual proficiency",
+        "source": {
+          "file": "Languages.csv",
+          "column": "Proficiency"
+        }
+      }
+    },
+    {
+      "name": {
+        "value": "Anglais",
+        "source": {
+          "file": "Languages.csv",
+          "column": "Name"
+        }
+      },
+      "proficiency": {
+        "value": "Professional working proficiency",
+        "source": {
+          "file": "Languages.csv",
+          "column": "Proficiency"
+        }
+      }
+    }
+  ],
+  "volunteering": [
+    {
+      "organization": {
+        "value": "Association Exemple",
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Company Name"
+        }
+      },
+      "role": {
+        "value": "Data Analyst bénévole",
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Role"
+        }
+      },
+      "cause": {
+        "value": null,
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Cause"
+        }
+      },
+      "start": {
+        "value": "2025-09",
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Started On"
+        }
+      },
+      "end": {
+        "value": null,
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Finished On"
+        }
+      },
+      "description": {
+        "value": "Analyse de données pour une association",
+        "source": {
+          "file": "Volunteering.csv",
+          "column": "Description"
+        }
+      }
+    }
+  ],
+  "references_on_request": {
+    "value": true,
+    "source": {
+      "file": "Recommendations_Received.csv",
+      "column": "Status"
+    }
+  }
+}
