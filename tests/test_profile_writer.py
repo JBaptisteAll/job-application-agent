@@ -7,12 +7,7 @@ from pathlib import Path
 import pytest
 
 from job_application_agent.profile_writer import (
-    AI_TEXTS_PATH,
-    ANSWERS_PATH,
-    OUTPUT_PATH,
-    PROFILE_DATA_PATH,
     cause_fr,
-    main,
     render_profil,
     skills_rows,
 )
@@ -336,61 +331,3 @@ def test_pipe_in_a_cell_is_escaped(profile, answers, ai):
     answers["misc"][0]["text_fr"] = "Escalade | randonnée"
     text = render(profile, answers, ai)
     assert "Escalade \\| randonnée" in text
-
-
-# --- Command ------------------------------------------------------------------
-
-
-@pytest.fixture
-def in_tmp(tmp_path, monkeypatch):
-    """Run from an empty folder with the three fictional work files."""
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "work").mkdir()
-    for path, name in [
-        (PROFILE_DATA_PATH, "profile_data_fictif.json"),
-        (ANSWERS_PATH, "onboarding_answers_fictif.json"),
-        (AI_TEXTS_PATH, "ai_texts_fictif.json"),
-    ]:
-        (tmp_path / path).write_text(
-            (FIXTURES / name).read_text(encoding="utf-8"), encoding="utf-8"
-        )
-    return tmp_path
-
-
-def test_main_writes_profil_md(in_tmp, capsys):
-    assert main([]) == 0
-    text = (in_tmp / OUTPUT_PATH).read_text(encoding="utf-8")
-    assert "reviewed: false" in text
-    assert "0 valeur(s) [À COMPLÉTER]" in capsys.readouterr().out
-
-
-def test_main_never_replaces_an_existing_profil_md(in_tmp, capsys):
-    (in_tmp / OUTPUT_PATH).write_text("mes corrections", encoding="utf-8")
-    assert main([]) == 1
-    assert (in_tmp / OUTPUT_PATH).read_text(encoding="utf-8") == "mes corrections"
-    assert "existe déjà" in capsys.readouterr().err
-
-
-def test_main_replaces_profil_md_with_force(in_tmp):
-    (in_tmp / OUTPUT_PATH).write_text("mes corrections", encoding="utf-8")
-    assert main(["--force"]) == 0
-    assert "reviewed: false" in (in_tmp / OUTPUT_PATH).read_text(encoding="utf-8")
-
-
-def test_main_works_without_ai_texts(in_tmp, capsys):
-    (in_tmp / AI_TEXTS_PATH).unlink()
-    assert main([]) == 0
-    assert "Aucun texte IA trouvé" in capsys.readouterr().out
-
-
-def test_main_stops_without_answers(in_tmp, capsys):
-    (in_tmp / ANSWERS_PATH).unlink()
-    assert main([]) == 1
-    assert "Fichier introuvable" in capsys.readouterr().err
-    assert not (in_tmp / OUTPUT_PATH).exists()
-
-
-def test_main_stops_on_invalid_json(in_tmp, capsys):
-    (in_tmp / PROFILE_DATA_PATH).write_text("[1, 2]", encoding="utf-8")
-    assert main([]) == 1
-    assert "objet JSON valide" in capsys.readouterr().err

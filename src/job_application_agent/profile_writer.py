@@ -1,6 +1,7 @@
-"""Write `profil.md` from the three work files: `uv run write-profile`.
+"""Write the text of `profil.md` from the three work files, without AI.
 
-This is the last step of the `/init-profil` skill (issue #26). It reads:
+The command `uv run write-profile` (module `write_profile`) calls this module
+at the end of the `/init-profil` skill (issue #26). The texts come from:
 
 - `work/profile_data.json`, the facts read from the archive (`init-profil`);
 - `work/onboarding_answers.json`, the checked answers (`check-answers`);
@@ -23,20 +24,9 @@ Labels are in French for now. Each field has a fixed English key, mapped to
 its label in `LABELS_FR`, so English labels can be added later (#55).
 """
 
-import argparse
-import json
-import sys
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = 1
-
-WORK = Path("work")
-PROFILE_DATA_PATH = WORK / "profile_data.json"
-ANSWERS_PATH = WORK / "onboarding_answers.json"
-AI_TEXTS_PATH = WORK / "ai_texts.json"
-OUTPUT_PATH = Path("profil.md")
 
 TO_COMPLETE = "[À COMPLÉTER]"
 NONE = "aucun"
@@ -164,10 +154,6 @@ ABOUT_FR = """\
 > - `src: ai` : texte rédigé ou traduit par l'IA, à relire avec attention.
 >
 > Ils permettent à l'agent de savoir d'où vient chaque valeur, et de te signaler une contradiction quand ton archive LinkedIn change. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur : l'agent repère lui-même tes changements en comparant avec l'archive."""
-
-
-class WriteError(Exception):
-    """An expected problem, shown to the user as a plain message."""
 
 
 # --- Small helpers ------------------------------------------------------------
@@ -537,72 +523,3 @@ def render_profil(
     # The front matter must be the very first thing in the file, followed by
     # the "About this file" text. Sections are separated by a blank line.
     return "\n\n".join("\n".join(section) for section in sections if section) + "\n"
-
-
-def read_json(path: Path, required: bool = True) -> dict[str, Any]:
-    """Read a work file. An optional missing file gives an empty dictionary."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        if not required:
-            return {}
-        raise WriteError(f"Fichier introuvable : {path.as_posix()}") from None
-    except json.JSONDecodeError:
-        data = None
-    if not isinstance(data, dict):
-        raise WriteError(
-            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
-        )
-    return data
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Run the command and return its exit code (0 on success, 1 on error)."""
-    parser = argparse.ArgumentParser(
-        prog="write-profile",
-        description="Écrit profil.md à partir des fichiers de travail.",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="remplace un profil.md existant (tes corrections seraient perdues)",
-    )
-    args = parser.parse_args(argv)
-
-    if OUTPUT_PATH.exists() and not args.force:
-        print(
-            f"{OUTPUT_PATH.as_posix()} existe déjà : il n'est pas remplacé, "
-            "pour ne pas perdre tes corrections.",
-            file=sys.stderr,
-        )
-        return 1
-
-    try:
-        profile = read_json(PROFILE_DATA_PATH)
-        answers = read_json(ANSWERS_PATH)
-        ai = read_json(AI_TEXTS_PATH, required=False)
-    except WriteError as error:
-        print(error, file=sys.stderr)
-        return 1
-
-    text = render_profil(
-        profile, answers, ai, datetime.now().astimezone().date().isoformat()
-    )
-    OUTPUT_PATH.write_text(text, encoding="utf-8")
-
-    if not ai:
-        print(
-            f"Aucun texte IA trouvé ({AI_TEXTS_PATH.as_posix()}) : "
-            "les textes IA sont marqués [À COMPLÉTER]."
-        )
-    # The "About this file" text itself mentions the placeholder once.
-    count = text.count(TO_COMPLETE) - ABOUT_FR.count(TO_COMPLETE)
-    print(
-        f"{OUTPUT_PATH.as_posix()} écrit, avec {count} valeur(s) [À COMPLÉTER]. "
-        "Relis-le, puis passe reviewed à true."
-    )
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

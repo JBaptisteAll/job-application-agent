@@ -66,5 +66,48 @@
     "Climbing and hiking",
     "Advent of Code 2025, 30 stars"
   ],
-  "style_portrait": "Ton direct et chaleureux, phrases courtes, exemples concrets."
+  "style_portrait": "Ton direct et chaleureux, phrases courtes, exemples concrets.",
+  "experiences": {
+    "exemple-sa-2024-03": {
+      "title_en": "Data Analyst",
+      "location_fr": "Lyon",
+      "location_en": "Lyon",
+      "bullets": [
+        {
+          "fr": "Conception de tableaux de bord pour les équipes commerciales",
+          "en": "Designed dashboards for the sales teams"
+        },
+        {
+          "fr": "Suivi hebdomadaire des indicateurs de vente",
+          "en": "Tracked sales indicators every week"
+        },
+        {
+          "fr": "Réduction du reporting manuel de [CHIFFRE ?] heures par semaine",
+          "en": "Cut manual reporting by [CHIFFRE ?] hours a week"
+        }
+      ]
+    }
+  },
+  "projects": {
+    "suivi-des-ventes": {
+      "name_fr": "Suivi des ventes",
+      "name_en": "Sales Tracker",
+      "stack": [
+        "Python",
+        "power bi",
+        "Kubernetes"
+      ],
+      "summary_fr": "Tableau de bord des ventes construit en Python et Power BI pour suivre le chiffre d'affaires par région.",
+      "summary_en": "Sales dashboard built with Python and Power BI to track revenue by region."
+    },
+    "analyse-rh": {
+      "name_fr": "Analyse RH",
+      "name_en": "HR Analysis",
+      "stack": [
+        "SQL"
+      ],
+      "summary_fr": "Résumé inventé",
+      "summary_en": "Invented summary"
+    }
+  }
 }

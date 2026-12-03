@@ -14,7 +14,7 @@ dependencies = [
 [project.scripts]
 init-profil = "job_application_agent.init_profile:main"
 check-answers = "job_application_agent.onboarding_answers:main"
-write-profile = "job_application_agent.profile_writer:main"
+write-profile = "job_application_agent.write_profile:main"
 
 [dependency-groups]
 dev = [
