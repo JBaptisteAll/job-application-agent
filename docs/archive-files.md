@@ -137,11 +137,11 @@ Found in real exports. They are handled in two places.
 | `archive_date` | `YYYY-MM-DD` | Read in the name of the `.zip`, `null` if absent |
 | `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`) | Primary email only. Every phone row is kept: duplicates are handled at profile generation. |
 | `summary` | `V` | |
-| `experiences` | `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". |
+| `experiences` | `id`, `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". `id` is a plain string, created from the company and the start date (see [`experience-project-files.md`](experience-project-files.md#identifiers)). |
 | `education` | `school`, `degree`, `start`, `end`, `notes`, `activities` | |
 | `skills` | list of `V` | File order kept. It does not follow the "Top skills" of the profile, so featured skills are chosen at profile generation. |
 | `certifications` | `name`, `authority`, `url`, `start`, `end` | |
-| `projects` | `title`, `description`, `url`, `start`, `end` | |
+| `projects` | `id`, `title`, `description`, `url`, `start`, `end` | Archive order. `id` is a plain string, created from the title. |
 | `languages` | `name`, `proficiency` | |
 | `volunteering` | `organization`, `role`, `cause`, `start`, `end`, `description` | |
 | `references_on_request` | `V` with `true` or `false` | `true` if at least one recommendation is `VISIBLE` |

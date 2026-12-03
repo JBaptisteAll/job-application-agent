@@ -7,6 +7,8 @@ where it comes from:
     {"value": "Data Analyst", "source": {"file": "Positions.csv", "column": "Title"}}
 
 A missing value is `None`, which the init command writes as `[À COMPLÉTER]`.
+Experiences and projects also get an `id` (a plain string, with no source),
+created by code so that the AI can attach its texts to the right entry.
 The output only holds dictionaries, lists, strings, booleans and None, so it
 can be serialized to JSON.
 
@@ -20,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.cleaning import clean_text, parse_date, parse_websites
+from job_application_agent.identifiers import experience_id, make_unique, project_id
 
 SCHEMA_VERSION = 1
 
@@ -101,11 +104,18 @@ def _experiences(rows: list[Record]) -> list[dict[str, Value]]:
     ]
     # Most recent first, as in experiences.md. Positions without a start date
     # go last. ISO dates sort correctly as text.
-    return sorted(
+    experiences = sorted(
         experiences,
         key=lambda item: item["start"]["value"] or "",
         reverse=True,
     )
+    ids = make_unique(
+        [
+            experience_id(item["company"]["value"], item["start"]["value"])
+            for item in experiences
+        ]
+    )
+    return [{"id": id_, **item} for id_, item in zip(ids, experiences, strict=True)]
 
 
 def _education(rows: list[Record]) -> list[dict[str, Value]]:
@@ -139,7 +149,7 @@ def _certifications(rows: list[Record]) -> list[dict[str, Value]]:
 
 def _projects(rows: list[Record]) -> list[dict[str, Value]]:
     file = "Projects.csv"
-    return [
+    projects = [
         {
             "title": value(row, file, "Title"),
             "description": value(row, file, "Description"),
@@ -149,6 +159,8 @@ def _projects(rows: list[Record]) -> list[dict[str, Value]]:
         }
         for row in rows
     ]
+    ids = make_unique([project_id(item["title"]["value"]) for item in projects])
+    return [{"id": id_, **item} for id_, item in zip(ids, projects, strict=True)]
 
 
 def _languages(rows: list[Record]) -> list[dict[str, Value]]:

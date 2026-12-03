@@ -43,12 +43,14 @@ Every experience, project and bullet point has an identifier. CV generation and 
 | Content | Format | Example |
 | --- | --- | --- |
 | Experience | Company and start date | `exemple-sa-2024-03` |
-| Project | Project name | `suivi-ventes` |
+| Project | Main title of the project, 40 characters at most | `suivi-ventes` |
 | Bullet point | Experience identifier, then `b` and a number | `exemple-sa-2024-03.b2` |
 
 - An identifier is lowercase, uses only `a-z`, `0-9` and hyphens, with accents, emojis and punctuation removed.
 - It is created once and **never changes**, even when the user renames a project or edits a job title. A new archive with a new position adds a new identifier without shifting the others.
 - If two entries would get the same identifier, the second one ends with `-2`.
+- A project identifier only keeps the main title: the text before the first `:`, `|` or dash with spaces around it (` - `, ` – `, ` — `). A dash inside a word, as in `E-commerce`, is kept. The result is cut to 40 characters, between two words, so that `Behind the Stream: Analyzing Netflix's Catalogue` gives `behind-the-stream`.
+- Identifiers are created by code, in `init-profil`, before the AI writes any text, so that each text is attached to the right entry. A missing company gives `experience`, a missing start date is left out, and a project name with no letter or digit gives `projet`.
 - When #58 is implemented, a project linked to a GitHub repository uses the repository name as its identifier.
 - Bullet numbers are never reused: if the user deletes `b3`, the next bullet added is `b7`, not `b3`.
 

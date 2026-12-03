@@ -56,6 +56,7 @@ def imported_modules(path: Path) -> set[str]:
         "init_profile.py",
         "onboarding_answers.py",
         "profile_writer.py",
+        "identifiers.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):

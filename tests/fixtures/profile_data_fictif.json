@@ -81,6 +81,7 @@
   },
   "experiences": [
     {
+      "id": "exemple-sa-2024-03",
       "company": {
         "value": "Exemple SA",
         "source": {
@@ -282,7 +283,84 @@
       }
     }
   ],
-  "projects": [],
+  "projects": [
+    {
+      "id": "suivi-des-ventes",
+      "title": {
+        "value": "📊 Suivi des ventes",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Title"
+        }
+      },
+      "description": {
+        "value": "Tableau de bord des ventes construit en Python et Power BI pour suivre le chiffre d'affaires par région.",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Description"
+        }
+      },
+      "url": {
+        "value": "https://github.com/camille-martin/suivi-ventes",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Url"
+        }
+      },
+      "start": {
+        "value": "2025-01",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Started On"
+        }
+      },
+      "end": {
+        "value": "2025-03",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Finished On"
+        }
+      }
+    },
+    {
+      "id": "analyse-rh",
+      "title": {
+        "value": "Analyse RH",
+        "source": {
+          "file": "Projects.csv",
+          "column": "Title"
+        }
+      },
+      "description": {
+        "value": null,
+        "source": {
+          "file": "Projects.csv",
+          "column": "Description"
+        }
+      },
+      "url": {
+        "value": null,
+        "source": {
+          "file": "Projects.csv",
+          "column": "Url"
+        }
+      },
+      "start": {
+        "value": null,
+        "source": {
+          "file": "Projects.csv",
+          "column": "Started On"
+        }
+      },
+      "end": {
+        "value": null,
+        "source": {
+          "file": "Projects.csv",
+          "column": "Finished On"
+        }
+      }
+    }
+  ],
   "languages": [
     {
       "name": {
