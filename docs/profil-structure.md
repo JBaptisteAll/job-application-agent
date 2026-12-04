@@ -160,9 +160,13 @@ A table with one row per skill.
 
 | Column | Source | Notes |
 | --- | --- | --- |
-| Compétence | `Skills.csv` | Near-duplicates are merged by the AI and confirmed by the user |
-| Catégorie | ai suggestion | For example Langages, Bases de données, Cloud |
-| Mise en avant | `Skills.csv` order, then user | `oui` or `non`. The first rows of `Skills.csv` may be the profile's top skills (open question in `archive-files.md`). |
+| Compétence (FR) | `Skills.csv`, or ai | Near-duplicates are merged by the AI and confirmed by the user |
+| Compétence (EN) | `Skills.csv`, or ai | The archive mixes French and English names: the AI writes the missing version |
+| Mise en avant | ai suggestion, then user | `oui` or `non`, chosen from the target roles. The order of `Skills.csv` is not used: it does not follow the "Top skills" of the profile. |
+
+The AI only chooses among the names of the archive: it never adds a skill. A skill it forgets is still written under its archive name, with `[À COMPLÉTER]` for the missing values.
+
+Skills have no category here. The CV shows only 4 or 5 lines of skills, chosen for each offer, so the agent groups the chosen skills into categories when it builds each CV (see [`editable-areas.md`](editable-areas.md)).
 
 **Safety rule:** a CV never shows a skill that is not in this section.
 
@@ -182,11 +186,11 @@ Voir [`projets.md`](projets.md).
 
 ### 9. Langues
 
-Langue and Niveau, from `Languages.csv`.
+A table with Langue, Niveau (FR) and Niveau (EN), from `Languages.csv`. The archive gives one of the five English levels of LinkedIn, kept as Niveau (EN). Niveau (FR) is translated by code, with a fixed table (no AI). An unknown level gives `[À COMPLÉTER]` in French.
 
 ### 10. Bénévolat
 
-Organisme, Rôle, Cause, Début, Fin, Description, from `Volunteering.csv`. A CV can show volunteering as a miscellaneous line of the "Langues & divers" section (see [`editable-areas.md`](editable-areas.md)).
+Organisme, Rôle, Cause, Début, Fin, Description, from `Volunteering.csv`. The cause, an English code such as `environment`, is translated by code with a fixed table, and kept as it is when unknown. An empty end date is written `présent`. A CV can show volunteering as a miscellaneous line of the "Langues & divers" section (see [`editable-areas.md`](editable-areas.md)).
 
 ### 11. Références
 
@@ -278,10 +282,10 @@ Voir [`experiences.md`](experiences.md).
 
 ## 6. Compétences
 
-| Compétence | Catégorie | Mise en avant |
+| Compétence (FR) | Compétence (EN) | Mise en avant |
 | --- | --- | --- |
-| SQL | Langages | oui <!-- src: linkedin, Skills.csv --> |
-| Power BI | Visualisation | oui <!-- src: linkedin, Skills.csv --> |
+| SQL | SQL | oui <!-- src: linkedin, Skills.csv --> |
+| Modélisation des données | Data Modeling | oui <!-- src: linkedin, Skills.csv --> |
 
 ## 11. Références
 

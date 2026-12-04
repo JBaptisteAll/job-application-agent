@@ -19,7 +19,7 @@ Both files use the same front matter as `profil.md`: `schema_version`, `interfac
 
 ## "About this file" text
 
-This text follows the front matter of `experiences.md` (French version). `projets.md` uses the same text, with « tes projets » instead of « tes expériences » and « le résumé » instead of « les points ».
+This text follows the front matter of `experiences.md` (French version). `projets.md` uses the same text adapted to projects: the agent chooses projects and draws a 2 to 4 line synthesis from each summary, and the identifier example is `suivi-ventes`.
 
 ```markdown
 > **À propos de ce fichier**
@@ -43,12 +43,14 @@ Every experience, project and bullet point has an identifier. CV generation and 
 | Content | Format | Example |
 | --- | --- | --- |
 | Experience | Company and start date | `exemple-sa-2024-03` |
-| Project | Project name | `suivi-ventes` |
+| Project | Main title of the project, 40 characters at most | `suivi-ventes` |
 | Bullet point | Experience identifier, then `b` and a number | `exemple-sa-2024-03.b2` |
 
 - An identifier is lowercase, uses only `a-z`, `0-9` and hyphens, with accents, emojis and punctuation removed.
 - It is created once and **never changes**, even when the user renames a project or edits a job title. A new archive with a new position adds a new identifier without shifting the others.
 - If two entries would get the same identifier, the second one ends with `-2`.
+- A project identifier only keeps the main title: the text before the first `:`, `|` or dash with spaces around it (` - `, ` – `, ` — `). A dash inside a word, as in `E-commerce`, is kept. The result is cut to 40 characters, between two words, so that `Behind the Stream: Analyzing Netflix's Catalogue` gives `behind-the-stream`.
+- Identifiers are created by code, in `init-profil`, before the AI writes any text, so that each text is attached to the right entry. A missing company gives `experience`, a missing start date is left out, and a project name with no letter or digit gives `projet`.
 - When #58 is implemented, a project linked to a GitHub repository uses the repository name as its identifier.
 - Bullet numbers are never reused: if the user deletes `b3`, the next bullet added is `b7`, not `b3`.
 
@@ -59,7 +61,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 | Field | Source | Notes |
 | --- | --- | --- |
 | Entreprise | `Positions.csv` | In the heading, written once |
-| Poste (FR) / Poste (EN) | `Positions.csv`, then ai | The archive language is kept, the other version is a translation |
+| Poste (FR) / Poste (EN) | `Positions.csv`, then ai | Poste (FR) is always the archive title, never translated: in France, many titles are used in English (Data Analyst, Product Manager), and a translation could be missed by an ATS or a recruiter. Poste (EN) is the archive title when it is already in English, otherwise a translation. |
 | Lieu (FR) / Lieu (EN) | `Positions.csv`, then ai | For example `Miami, États-Unis` / `Miami, USA` |
 | Début, Fin | `Positions.csv` | `YYYY-MM` or `présent` |
 | Afficher | user | `oui` by default. `non` hides the position from every document without deleting it. |
@@ -71,7 +73,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 - **3 to 8 bullet points per position**, depending on how much the full text contains. The agent never adds points to reach a number: a short, old position gets 3, a rich, recent one up to 8.
 - At least 3 points give the agent a real choice when a CV shows up to 3 of them. A CV shows 0 to 3 points per position, depending on its relevance to the offer, as defined in [`editable-areas.md`](editable-areas.md).
 - Each point is written in French **and** English under the same identifier. Selecting `b2` for an offer gives the same content in a French or an English CV, and the user can check each translation line by line.
-- Points are written for a CV: one line, an action verb first, the most concrete fact available.
+- Points are written for a CV: one line, an action verb first, what the task brought to the business, the most concrete fact available. They **sell** the facts of the full text (result first, aimed at the target roles) instead of paraphrasing it. The full rules and examples are in the `/init-profil` skill.
 - The user can edit, delete or add points. A point written by the user gets `<!-- src: user -->`.
 - If the full text is empty, the agent writes no points and adds `[À COMPLÉTER]` in the bank, so the user can describe the position.
 
@@ -82,8 +84,8 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 | Field | Source | Notes |
 | --- | --- | --- |
 | Nom (FR) / Nom (EN) | `Projects.csv` (Title), then ai | Emojis removed. A proper name can stay the same in both languages. |
-| Début, Fin | `Projects.csv` | `YYYY-MM` or `présent`. Optional, often missing in the archive. |
-| Lien | `Projects.csv` (Url) | Often empty in the archive. Filled from GitHub when #58 is implemented. |
+| Début, Fin | `Projects.csv` | `YYYY-MM` or `présent`. Optional, often missing in the archive: a missing value is written `aucun`, not `[À COMPLÉTER]`, and an end date is `présent` only when there is a start date. |
+| Lien | `Projects.csv` (Url) | Often empty in the archive, written `aucun`. Filled from GitHub when #58 is implemented. |
 | Stack | ai suggestion | Main tools, for example `Python · dbt · GitHub Actions` |
 | Afficher | user | `oui` by default, same as for experiences |
 | Texte complet | `Projects.csv` (Description) | Original language, source material |
@@ -91,10 +93,17 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 
 ### Project summary
 
-- **120 to 150 words per language.** It covers the business problem, the solution, the stack and the result.
+- **120 to 150 words per language.** It covers the business problem, the solution, the stack and the result, told as business value.
 - This length is a target, not an obligation. When the full text is too short, the agent writes a shorter summary and says so, rather than filling it. The user can complete it.
 - The summary is not shown on a CV as is. For each offer, the agent writes a 2 to 4 line synthesis from it, depending on the space left on the page, under the rules of [`editable-areas.md`](editable-areas.md).
-- **Stack safety rule:** the stack only lists skills present in section 6 of `profil.md`. A tool found in the full text but missing from section 6 is flagged to the user, who decides whether to add it to section 6.
+- **Stack safety rule:** the stack only lists skills present in section 6 of `profil.md`, in French or English. The code removes any other tool. A tool found in the full text but missing from section 6 is flagged to the user, who decides whether to add it to section 6.
+- A project with no text in the archive gets no summary and no stack: both stay `[À COMPLÉTER]`, for the user to fill in.
+
+## How the files are written
+
+`uv run write-profile` writes `profil.md`, `experiences.md` and `projets.md` in one go, from the work files (#26). Python writes every line; the AI only provides its texts in `work/ai_texts.json`, attached to each entry by its identifier. For a location or a project name, the AI gives both versions; for a job title, only the English version, since the French version is always the archive title. In each case, a version identical to the archive is marked `src: linkedin`, a different one `src: ai`. The AI never fills a value missing from the archive. Bullet points are numbered `b1`, `b2`… by the code, in the order the AI gives them.
+
+If one of the three files already exists, none is written without `--force`, so that the user's corrections are never lost.
 
 ## No-invention rule
 
@@ -154,8 +163,8 @@ reviewed: false
 
 ### exemple-sa-2024-03 : Exemple SA
 
-- Poste (FR) : Analyste de données <!-- src: linkedin, Positions.csv -->
-- Poste (EN) : Data Analyst <!-- src: ai -->
+- Poste (FR) : Data Analyst <!-- src: linkedin, Positions.csv -->
+- Poste (EN) : Data Analyst <!-- src: linkedin, Positions.csv -->
 - Lieu (FR) : Lyon, France <!-- src: linkedin, Positions.csv -->
 - Lieu (EN) : Lyon, France <!-- src: ai -->
 - Début : 2024-03 <!-- src: linkedin, Positions.csv -->

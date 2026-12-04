@@ -175,3 +175,32 @@ def test_from_a_zip_to_the_profile(tmp_path):
         "value": "2018",
         "source": {"file": "Education.csv", "column": "Start Date"},
     }
+
+
+def test_experiences_get_an_identifier_from_company_and_start():
+    data = build_profile_data(fictional_archive())
+    assert [item["id"] for item in data["experiences"]] == [
+        "exemple-sa-2024-03",
+        "ancienne-sarl-2019-01",
+    ]
+
+
+def test_projects_get_an_identifier_from_their_name():
+    archive = empty_archive()
+    archive["Projects"] = [
+        {"Title": "📊 Suivi des ventes", "Description": "", "Url": ""},
+        {"Title": "Suivi des ventes", "Description": "", "Url": ""},
+    ]
+    data = build_profile_data(archive)
+    assert [item["id"] for item in data["projects"]] == [
+        "suivi-des-ventes",
+        "suivi-des-ventes-2",
+    ]
+
+
+def test_identifiers_are_the_same_on_every_run():
+    first = build_profile_data(fictional_archive())
+    second = build_profile_data(fictional_archive())
+    assert [item["id"] for item in first["experiences"]] == [
+        item["id"] for item in second["experiences"]
+    ]

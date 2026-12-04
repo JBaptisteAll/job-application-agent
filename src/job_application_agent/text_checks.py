@@ -1,0 +1,412 @@
+"""Check the texts written by the AI: `uv run check-texts [--final]`.
+
+The `/init-profil` skill asks the AI to write its texts in
+`work/ai_texts.json` (titles, strengths, skill names, bullet points, project
+summaries, translations). Before `write-profile` turns them into the three
+profile files, this module checks their **form**, without any AI call
+(issue #26). Whether the texts tell the truth (numbers, tools) is checked by
+issue #25.
+
+Two levels of problems:
+
+- **blocking**: a file that cannot be read, a wrong type (a list of bullet
+  points that is not a list) or an identifier that does not exist in
+  `work/profile_data.json`. `write-profile` would write a wrong file.
+- **to review**: a missing text, 3 to 8 bullet points not respected, a
+  summary outside 120 to 150 words, a skill name absent from the archive, a
+  stack tool that is not a skill of the profile. A summary shorter than 120
+  words is only flagged when the archive text of the project has 120 words
+  or more: a short source gives a short summary, and asking for more words
+  would push the AI to fill it.
+
+The AI fixes the listed texts once. The second run, with `--final`, only
+stops on blocking problems: the others are listed for the user's review, so
+the skill never loops. This command never changes a file.
+
+Messages are in French for now. English texts are tracked in #55.
+"""
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from job_application_agent.entries_writer import allowed_skills
+
+WORK = Path("work")
+PROFILE_DATA_PATH = WORK / "profile_data.json"
+AI_TEXTS_PATH = WORK / "ai_texts.json"
+
+MIN_BULLETS, MAX_BULLETS = 3, 8
+MIN_WORDS, MAX_WORDS = 120, 150
+
+# The texts of `profil.md` that every profile needs.
+MAIN_TEXTS = ["title_fr", "title_en", "strengths_fr", "strengths_en"]
+# Every optional text field at the top level of `ai_texts.json`.
+TOP_LEVEL_TEXTS = [*MAIN_TEXTS, "style_portrait"]
+
+EXPERIENCE_TEXTS = ["title_en", "location_fr", "location_en"]
+PROJECT_TEXTS = ["name_fr", "name_en", "summary_fr", "summary_en"]
+
+# A word is a run of letters or digits, which may hold an apostrophe or a
+# hyphen: "l'équipe" and "tableau-de-bord" count as one word, as in Word.
+_WORD = re.compile(r"\w+(?:['’-]\w+)*")
+
+FILE_LABEL = "ai_texts.json"
+
+
+@dataclass(frozen=True)
+class Problem:
+    """A problem found in a text, located by its entry and its field."""
+
+    where: str
+    field: str
+    message: str
+    blocking: bool = False
+
+    def __str__(self) -> str:
+        return f"- {self.where} · {self.field} : {self.message}"
+
+
+def count_words(text: str) -> int:
+    """`"L'équipe suit 12 indicateurs."` gives 4."""
+    return len(_WORD.findall(text))
+
+
+def is_missing(value: Any) -> bool:
+    """A missing, empty or blank text."""
+    return not isinstance(value, str) or not value.strip()
+
+
+# --- Blocking problems: types and identifiers ---------------------------------
+
+
+def wrong_type(where: str, field: str, expected: str) -> Problem:
+    return Problem(where, field, f"type invalide (attendu : {expected})", True)
+
+
+def check_optional_text(
+    texts: dict[str, Any], keys: list[str], where: str
+) -> list[Problem]:
+    """Each key is absent, `null` or a text."""
+    return [
+        wrong_type(where, key, "texte")
+        for key in keys
+        if texts.get(key) is not None and not isinstance(texts[key], str)
+    ]
+
+
+def check_text_list(value: Any, where: str, field: str) -> list[Problem]:
+    """A value that is absent, `null` or a list of texts."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        return [wrong_type(where, field, "liste de textes")]
+    return []
+
+
+def check_skills_structure(skills: Any) -> list[Problem]:
+    if skills is None:
+        return []
+    if not isinstance(skills, list):
+        return [wrong_type(FILE_LABEL, "skills", "liste")]
+    problems = []
+    for number, skill in enumerate(skills, start=1):
+        where = f"skills[{number}]"
+        if not isinstance(skill, dict):
+            problems.append(wrong_type(where, "skills", "objet"))
+            continue
+        if not isinstance(skill.get("name"), str):
+            problems.append(wrong_type(where, "name", "texte"))
+        problems += check_optional_text(skill, ["name_fr", "name_en"], where)
+        if skill.get("featured") is not None and not isinstance(
+            skill["featured"], bool
+        ):
+            problems.append(wrong_type(where, "featured", "true ou false"))
+        problems += check_text_list(skill.get("merged"), where, "merged")
+    return problems
+
+
+def check_bullets_structure(bullets: Any, where: str) -> list[Problem]:
+    if bullets is None:
+        return []
+    if not isinstance(bullets, list):
+        return [wrong_type(where, "bullets", "liste")]
+    problems = []
+    for number, bullet in enumerate(bullets, start=1):
+        if not isinstance(bullet, dict):
+            problems.append(wrong_type(where, f"b{number}", "objet fr / en"))
+        else:
+            problems += check_optional_text(
+                bullet, ["fr", "en"], f"{where} · b{number}"
+            )
+    return problems
+
+
+def check_entries_structure(
+    entries: Any, known_ids: list[str], field: str, keys: list[str]
+) -> list[Problem]:
+    """The experiences or projects: an object whose keys are known identifiers."""
+    if entries is None:
+        return []
+    if not isinstance(entries, dict):
+        return [wrong_type(FILE_LABEL, field, "objet indexé par identifiant")]
+    problems = []
+    for entry_id, texts in entries.items():
+        if entry_id not in known_ids:
+            problems.append(
+                Problem(
+                    entry_id,
+                    field,
+                    "identifiant inconnu dans profile_data.json",
+                    True,
+                )
+            )
+            continue
+        if not isinstance(texts, dict):
+            problems.append(wrong_type(entry_id, field, "objet"))
+            continue
+        problems += check_optional_text(texts, keys, entry_id)
+        if field == "experiences":
+            problems += check_bullets_structure(texts.get("bullets"), entry_id)
+        else:
+            problems += check_text_list(texts.get("stack"), entry_id, "stack")
+    return problems
+
+
+def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Every blocking problem: wrong types and unknown identifiers."""
+    experience_ids = [item["id"] for item in profile["experiences"]]
+    project_ids = [item["id"] for item in profile["projects"]]
+    return [
+        *check_optional_text(ai, TOP_LEVEL_TEXTS, FILE_LABEL),
+        *check_text_list(ai.get("misc_en"), FILE_LABEL, "misc_en"),
+        *check_skills_structure(ai.get("skills")),
+        *check_entries_structure(
+            ai.get("experiences"), experience_ids, "experiences", EXPERIENCE_TEXTS
+        ),
+        *check_entries_structure(
+            ai.get("projects"), project_ids, "projects", PROJECT_TEXTS
+        ),
+    ]
+
+
+# --- Problems to review: missing texts and quantities --------------------------
+
+
+def missing(where: str, field: str) -> Problem:
+    return Problem(where, field, "texte manquant")
+
+
+def check_main_texts(ai: dict[str, Any]) -> list[Problem]:
+    return [missing(FILE_LABEL, key) for key in MAIN_TEXTS if is_missing(ai.get(key))]
+
+
+def check_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Skill names come from the archive, and no archive skill is forgotten."""
+    archive = {item["value"] for item in profile["skills"] if item["value"]}
+    problems = []
+    named: set[str] = set()
+    for number, skill in enumerate(ai.get("skills") or [], start=1):
+        where = f"skills[{number}]"
+        for name in [skill["name"], *(skill.get("merged") or [])]:
+            if name in archive:
+                named.add(name)
+            else:
+                problems.append(
+                    Problem(where, "name", f"« {name} » absent de l'archive, ignoré")
+                )
+        if is_missing(skill.get("name_en")):
+            problems.append(missing(where, "name_en"))
+    for name in sorted(archive - named):
+        problems.append(Problem("skills", "name", f"« {name} » de l'archive oublié"))
+    return problems
+
+
+def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Each experience with a text in the archive gets its texts and 3 to 8 points.
+
+    An experience with no text in the archive expects nothing from the AI:
+    the user describes it, so asking for texts would push the AI to invent.
+    """
+    all_texts = ai.get("experiences") or {}
+    problems = []
+    for item in profile["experiences"]:
+        if not item["description"]["value"]:
+            continue
+        entry_id = item["id"]
+        texts = all_texts.get(entry_id)
+        if texts is None:
+            problems.append(missing(entry_id, "experiences"))
+            continue
+        keys = ["title_en"]
+        if item["location"]["value"]:
+            keys += ["location_fr", "location_en"]
+        problems += [
+            missing(entry_id, key) for key in keys if is_missing(texts.get(key))
+        ]
+        bullets = texts.get("bullets") or []
+        if not MIN_BULLETS <= len(bullets) <= MAX_BULLETS:
+            problems.append(
+                Problem(
+                    entry_id,
+                    "bullets",
+                    f"{len(bullets)} points (attendu {MIN_BULLETS} à {MAX_BULLETS})",
+                )
+            )
+        for number, bullet in enumerate(bullets, start=1):
+            for language in ("fr", "en"):
+                if is_missing(bullet.get(language)):
+                    problems.append(missing(entry_id, f"b{number} {language.upper()}"))
+    return problems
+
+
+def check_summary(
+    entry_id: str, field: str, text: Any, source_words: int
+) -> list[Problem]:
+    """A summary of 120 to 150 words.
+
+    A shorter summary is fine when the archive text itself has fewer than
+    120 words: the AI must never add facts to reach a number.
+    """
+    if is_missing(text):
+        return [missing(entry_id, field)]
+    words = count_words(text)
+    too_short = words < MIN_WORDS and source_words >= MIN_WORDS
+    if too_short or words > MAX_WORDS:
+        return [
+            Problem(
+                entry_id,
+                field,
+                f"{words} mots (attendu {MIN_WORDS} à {MAX_WORDS})",
+            )
+        ]
+    return []
+
+
+def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Each project with a text in the archive gets its names and summaries.
+
+    An empty stack is not flagged: a description that names no tool gives no
+    stack, and asking for one would push the AI to fill it with methods.
+    """
+    all_texts = ai.get("projects") or {}
+    allowed = allowed_skills(profile, ai)
+    problems = []
+    for item in profile["projects"]:
+        if not item["description"]["value"]:
+            continue
+        entry_id = item["id"]
+        texts = all_texts.get(entry_id)
+        if texts is None:
+            problems.append(missing(entry_id, "projects"))
+            continue
+        problems += [
+            missing(entry_id, key)
+            for key in ("name_fr", "name_en")
+            if is_missing(texts.get(key))
+        ]
+        for tool in texts.get("stack") or []:
+            if tool.lower() not in allowed:
+                problems.append(
+                    Problem(
+                        entry_id,
+                        "stack",
+                        f"« {tool} » n'est pas une compétence du profil, retiré",
+                    )
+                )
+        source_words = count_words(item["description"]["value"])
+        for field in ("summary_fr", "summary_en"):
+            problems += check_summary(entry_id, field, texts.get(field), source_words)
+    return problems
+
+
+def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Every problem of `ai_texts.json`.
+
+    The other checks read the texts as their types say, so they only run
+    when there is no blocking problem.
+    """
+    blocking = check_structure(profile, ai)
+    if blocking:
+        return blocking
+    return [
+        *check_main_texts(ai),
+        *check_skills(profile, ai),
+        *check_experiences(profile, ai),
+        *check_projects(profile, ai),
+    ]
+
+
+# --- Command ------------------------------------------------------------------
+
+
+class ReadError(Exception):
+    """A work file that cannot be read, shown to the user as a plain message."""
+
+
+def read_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ReadError(f"Fichier introuvable : {path.as_posix()}") from None
+    except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict):
+        raise ReadError(
+            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
+        )
+    return data
+
+
+def report(title: str, problems: list[Problem]) -> str:
+    return "\n".join([title, *(str(problem) for problem in problems)])
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command and return its exit code (0 on success, 1 otherwise)."""
+    parser = argparse.ArgumentParser(
+        prog="check-texts",
+        description="Vérifie la forme des textes écrits par l'IA "
+        "avant l'écriture du profil.",
+    )
+    parser.add_argument(
+        "--final",
+        action="store_true",
+        help="ne s'arrête que sur les problèmes bloquants et liste les autres "
+        "pour la relecture",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        profile = read_json(PROFILE_DATA_PATH)
+        ai = read_json(AI_TEXTS_PATH)
+    except ReadError as error:
+        print(f"Bloquant : {error}", file=sys.stderr)
+        return 1
+
+    problems = check_texts(profile, ai)
+    blocking = [problem for problem in problems if problem.blocking]
+    if blocking:
+        print(
+            report("Bloquant, à corriger avant write-profile :", blocking),
+            file=sys.stderr,
+        )
+        return 1
+    if problems and not args.final:
+        print(
+            report("Textes à reprendre (une seule fois) :", problems), file=sys.stderr
+        )
+        return 1
+    if problems:
+        print(report("Textes vérifiés. À relire dans les fichiers :", problems))
+    else:
+        print("Textes vérifiés : aucun problème.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

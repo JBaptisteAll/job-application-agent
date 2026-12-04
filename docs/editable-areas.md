@@ -40,7 +40,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | Area | Source | Rule |
 | --- | --- | --- |
 | Displayed location | Search zones from the onboarding (#16) | The zone that matches the offer. If the offer matches no zone, the agent uses the first zone and flags the offer as out of scope. |
-| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer. It never adds a skill and never renames one. |
+| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 4 or 5 categories chosen for the offer (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. |
 | Experience bullet points | `experiences.md` | 0 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 0 or 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
 | Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. At least two projects are shown when two or more exist. |
 | Miscellaneous lines | `profil.md`, sections 10 and 13 | Up to two lines below the languages, chosen among volunteering, open source contributions, coding competitions and interests (see [Page fit](#page-fit)). |

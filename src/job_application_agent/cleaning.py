@@ -8,6 +8,7 @@ to the profile generation step.
 
 import html
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 # English month abbreviations used by LinkedIn. A fixed table is used instead
 # of `strptime("%b")`, whose month names depend on the computer's language.
@@ -77,14 +78,30 @@ def parse_date(value: str) -> str | None:
     return text
 
 
+def remove_tracking(url: str) -> str:
+    """Remove the `utm_*` tracking parameters of a link.
+
+    `"https://example.com/?utm_source=linkedin&lang=fr"` gives
+    `"https://example.com/?lang=fr"`. Other parameters are kept, in order.
+    """
+    parts = urlsplit(url)
+    query = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith("utm_")
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def parse_websites(value: str) -> list[dict[str, str]]:
     """Split the `Websites` column of `Profile.csv`.
 
     `"[PORTFOLIO:https://example.com]"` gives
-    `[{"label": "PORTFOLIO", "url": "https://example.com"}]`.
+    `[{"label": "PORTFOLIO", "url": "https://example.com"}]`. Tracking
+    parameters are removed from each link (see `remove_tracking`).
     """
     return [
-        {"label": label.strip(), "url": url.strip()}
+        {"label": label.strip(), "url": remove_tracking(url.strip())}
         for label, url in _WEBSITE.findall(value)
     ]
 

@@ -1,0 +1,113 @@
+{
+  "title_fr": "Data Analyst | SQL · Python · Power BI",
+  "title_en": "Data Analyst | SQL · Python · Power BI",
+  "strengths_fr": "Transforme des données brutes en tableaux de bord utilisés chaque semaine par les équipes commerciales.",
+  "strengths_en": "Turns raw data into dashboards used every week by sales teams.",
+  "skills": [
+    {
+      "name": "SQL",
+      "name_fr": "SQL",
+      "name_en": "SQL",
+      "featured": true
+    },
+    {
+      "name": "Python",
+      "name_fr": "Python",
+      "name_en": "Python",
+      "featured": true
+    },
+    {
+      "name": "Power BI",
+      "name_fr": "Power BI",
+      "name_en": "Power BI",
+      "featured": true,
+      "merged": [
+        "Microsoft Power BI"
+      ]
+    },
+    {
+      "name": "Excel",
+      "name_fr": "Excel",
+      "name_en": "Excel",
+      "featured": false
+    },
+    {
+      "name": "Tableau",
+      "name_fr": "Tableau",
+      "name_en": "Tableau",
+      "featured": false
+    },
+    {
+      "name": "dbt",
+      "name_fr": "dbt",
+      "name_en": "dbt",
+      "featured": true
+    },
+    {
+      "name": "Git",
+      "name_fr": "Git",
+      "name_en": "Git",
+      "featured": false
+    },
+    {
+      "name": "Docker",
+      "name_fr": "Docker",
+      "name_en": "Docker",
+      "featured": false
+    },
+    {
+      "name": "Statistiques",
+      "name_fr": "Statistiques",
+      "name_en": "Statistics",
+      "featured": false
+    }
+  ],
+  "misc_en": [
+    "Climbing and hiking",
+    "Advent of Code 2025, 30 stars"
+  ],
+  "style_portrait": "Ton direct et chaleureux, phrases courtes, exemples concrets.",
+  "experiences": {
+    "exemple-sa-2024-03": {
+      "title_en": "Data Analyst",
+      "location_fr": "Lyon",
+      "location_en": "Lyon",
+      "bullets": [
+        {
+          "fr": "Conception de tableaux de bord pour les équipes commerciales",
+          "en": "Designed dashboards for the sales teams"
+        },
+        {
+          "fr": "Suivi hebdomadaire des indicateurs de vente",
+          "en": "Tracked sales indicators every week"
+        },
+        {
+          "fr": "Réduction du reporting manuel de [CHIFFRE ?] heures par semaine",
+          "en": "Cut manual reporting by [CHIFFRE ?] hours a week"
+        }
+      ]
+    }
+  },
+  "projects": {
+    "suivi-des-ventes": {
+      "name_fr": "Suivi des ventes",
+      "name_en": "Sales Tracker",
+      "stack": [
+        "Python",
+        "power bi",
+        "Kubernetes"
+      ],
+      "summary_fr": "Tableau de bord des ventes construit en Python et Power BI pour suivre le chiffre d'affaires par région.",
+      "summary_en": "Sales dashboard built with Python and Power BI to track revenue by region."
+    },
+    "analyse-rh": {
+      "name_fr": "Analyse RH",
+      "name_en": "HR Analysis",
+      "stack": [
+        "SQL"
+      ],
+      "summary_fr": "Résumé inventé",
+      "summary_en": "Invented summary"
+    }
+  }
+}
