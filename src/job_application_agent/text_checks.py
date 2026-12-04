@@ -288,7 +288,11 @@ def check_summary(
 
 
 def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
-    """Each project with a text in the archive gets its names, stack and summaries."""
+    """Each project with a text in the archive gets its names and summaries.
+
+    An empty stack is not flagged: a description that names no tool gives no
+    stack, and asking for one would push the AI to fill it with methods.
+    """
     all_texts = ai.get("projects") or {}
     allowed = allowed_skills(profile, ai)
     problems = []
@@ -305,10 +309,7 @@ def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]
             for key in ("name_fr", "name_en")
             if is_missing(texts.get(key))
         ]
-        stack = texts.get("stack") or []
-        if not stack:
-            problems.append(missing(entry_id, "stack"))
-        for tool in stack:
+        for tool in texts.get("stack") or []:
             if tool.lower() not in allowed:
                 problems.append(
                     Problem(

@@ -196,6 +196,16 @@ def test_forgotten_archive_skill(profile, ai):
     ]
 
 
+def test_empty_stack_is_not_flagged(profile, ai):
+    ai["projects"]["suivi-des-ventes"]["stack"] = []
+    assert check_texts(profile, ai) == []
+
+
+def test_stack_accepts_a_merged_archive_name(profile, ai):
+    ai["projects"]["suivi-des-ventes"]["stack"].append("Microsoft Power BI")
+    assert check_texts(profile, ai) == []
+
+
 def test_stack_tool_outside_the_profile(profile, ai):
     ai["projects"]["suivi-des-ventes"]["stack"].append("Kubernetes")
     assert messages(check_texts(profile, ai)) == [

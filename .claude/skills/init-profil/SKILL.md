@@ -145,6 +145,8 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 - You may rewrite, structure and highlight, use the usual CV vocabulary and translate between French and English.
 - Write French texts in French and English texts in English, whatever the language of the archive.
 - The French and English versions of a text always contain the same facts.
+- Write English texts in American English (optimize, analyze, catalog, modeled).
+- Write bullet points and project summaries without "je", "mon", "mes", "I", "my": a CV is impersonal. Only the strengths of part 1 may use the first person, since they feed cover letters.
 
 ### Sell, never paraphrase
 
@@ -190,7 +192,7 @@ For each entry of `experiences` whose `description.value` is set, add an object 
 For each entry of `projects` whose `description.value` is set, add an object under its `id`. Skip the others.
 
 - `name_fr` and `name_en`: the project name without emojis. A proper name can stay the same in both languages.
-- `stack`: the main tools of the project, chosen **only** among the skill names of part 1.
+- `stack`: the **tools** of the project that the description names: languages, software, libraries, platforms (Python, dbt, Power BI, Databricks). Never methods or fields such as data analysis, data cleaning, data modeling or medallion architecture. Choose them **only** among the skill names of part 1, written as you named them there. When the description names no tool, leave the stack empty: never fill it.
 - `summary_fr` and `summary_en`: **120 to 150 words** each: the business problem, the solution, the stack, then the result told as business value (who it helps and how). When the description is too short, write a shorter summary rather than filling it. Both summaries contain exactly the same facts.
 
 ### Shape of the file
