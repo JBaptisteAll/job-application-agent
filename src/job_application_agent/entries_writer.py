@@ -232,12 +232,22 @@ def allowed_skills(profile: dict[str, Any], ai: dict[str, Any]) -> dict[str, str
     """The names a stack may use, in lowercase, mapped to how they are written.
 
     These are the skills of `profil.md`, section 6, in French and English.
+    The archive name of a skill and the names merged into it are accepted
+    too, and written with the name shown in section 6: the AI often writes
+    `Microsoft Power BI` in a stack after naming the skill `Power BI`.
     """
     names: dict[str, str] = {}
     for skill in skills_rows(profile, ai):
         for name in (skill["name_fr"], skill["name_en"]):
             if name:
                 names.setdefault(name.lower(), name)
+    for skill in ai.get("skills") or []:
+        shown = names.get((skill.get("name_fr") or skill.get("name") or "").lower())
+        if shown is None:
+            continue
+        for alias in [skill.get("name"), *(skill.get("merged") or [])]:
+            if isinstance(alias, str) and alias:
+                names.setdefault(alias.lower(), shown)
     return names
 
 

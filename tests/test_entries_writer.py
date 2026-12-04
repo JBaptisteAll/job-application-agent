@@ -244,6 +244,14 @@ def test_stack_accepts_the_english_name_of_a_skill(profile, answers, ai):
     assert "- Stack : Statistics <!-- src: ai -->" in text
 
 
+def test_stack_writes_an_archive_or_merged_name_as_shown(profile, answers, ai):
+    python = next(skill for skill in ai["skills"] if skill["name"] == "Python")
+    python["name_fr"] = python["name_en"] = "Python 3"
+    ai["projects"]["suivi-des-ventes"]["stack"] = ["Microsoft Power BI", "python"]
+    text = projects(profile, answers, ai)
+    assert "- Stack : Power BI · Python 3 <!-- src: ai -->" in text
+
+
 def test_empty_stack_is_to_complete(profile, answers, ai):
     ai["projects"]["suivi-des-ventes"]["stack"] = ["Kubernetes"]
     text = projects(profile, answers, ai)
