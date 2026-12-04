@@ -28,7 +28,10 @@ def words(number: int) -> str:
 
 @pytest.fixture
 def profile():
-    return load("profile_data_fictif.json")
+    """The fictional profile, with a project text long enough for 120 words."""
+    data = load("profile_data_fictif.json")
+    data["projects"][0]["description"]["value"] = words(200)
+    return data
 
 
 @pytest.fixture
@@ -139,6 +142,18 @@ def test_summary_outside_120_to_150_words(profile, ai, count):
     assert messages(check_texts(profile, ai)) == [
         f"- suivi-des-ventes · summary_en : {count} mots (attendu 120 à 150)"
     ]
+
+
+@pytest.mark.parametrize("count", [60, 151])
+def test_short_archive_text_allows_a_short_summary_only(profile, ai, count):
+    profile["projects"][0]["description"]["value"] = words(80)
+    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(count)
+    expected = (
+        []
+        if count == 60
+        else ["- suivi-des-ventes · summary_en : 151 mots (attendu 120 à 150)"]
+    )
+    assert messages(check_texts(profile, ai)) == expected
 
 
 @pytest.mark.parametrize("count", [120, 150])

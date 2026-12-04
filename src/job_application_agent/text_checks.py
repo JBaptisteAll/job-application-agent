@@ -14,7 +14,10 @@ Two levels of problems:
   `work/profile_data.json`. `write-profile` would write a wrong file.
 - **to review**: a missing text, 3 to 8 bullet points not respected, a
   summary outside 120 to 150 words, a skill name absent from the archive, a
-  stack tool that is not a skill of the profile.
+  stack tool that is not a skill of the profile. A summary shorter than 120
+  words is only flagged when the archive text of the project has 120 words
+  or more: a short source gives a short summary, and asking for more words
+  would push the AI to fill it.
 
 The AI fixes the listed texts once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
@@ -261,11 +264,19 @@ def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Probl
     return problems
 
 
-def check_summary(entry_id: str, field: str, text: Any) -> list[Problem]:
+def check_summary(
+    entry_id: str, field: str, text: Any, source_words: int
+) -> list[Problem]:
+    """A summary of 120 to 150 words.
+
+    A shorter summary is fine when the archive text itself has fewer than
+    120 words: the AI must never add facts to reach a number.
+    """
     if is_missing(text):
         return [missing(entry_id, field)]
     words = count_words(text)
-    if not MIN_WORDS <= words <= MAX_WORDS:
+    too_short = words < MIN_WORDS and source_words >= MIN_WORDS
+    if too_short or words > MAX_WORDS:
         return [
             Problem(
                 entry_id,
@@ -306,8 +317,9 @@ def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]
                         f"« {tool} » n'est pas une compétence du profil, retiré",
                     )
                 )
-        problems += check_summary(entry_id, "summary_fr", texts.get("summary_fr"))
-        problems += check_summary(entry_id, "summary_en", texts.get("summary_en"))
+        source_words = count_words(item["description"]["value"])
+        for field in ("summary_fr", "summary_en"):
+            problems += check_summary(entry_id, field, texts.get(field), source_words)
     return problems
 
 
