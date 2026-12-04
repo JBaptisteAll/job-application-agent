@@ -73,7 +73,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 - **3 to 8 bullet points per position**, depending on how much the full text contains. The agent never adds points to reach a number: a short, old position gets 3, a rich, recent one up to 8.
 - At least 3 points give the agent a real choice when a CV shows up to 3 of them. A CV shows 0 to 3 points per position, depending on its relevance to the offer, as defined in [`editable-areas.md`](editable-areas.md).
 - Each point is written in French **and** English under the same identifier. Selecting `b2` for an offer gives the same content in a French or an English CV, and the user can check each translation line by line.
-- Points are written for a CV: one line, an action verb first, the most concrete fact available.
+- Points are written for a CV: one line, an action verb first, what the task brought to the business, the most concrete fact available. They **sell** the facts of the full text (result first, aimed at the target roles) instead of paraphrasing it. The full rules and examples are in the `/init-profil` skill.
 - The user can edit, delete or add points. A point written by the user gets `<!-- src: user -->`.
 - If the full text is empty, the agent writes no points and adds `[À COMPLÉTER]` in the bank, so the user can describe the position.
 
@@ -93,7 +93,7 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 
 ### Project summary
 
-- **120 to 150 words per language.** It covers the business problem, the solution, the stack and the result.
+- **120 to 150 words per language.** It covers the business problem, the solution, the stack and the result, told as business value.
 - This length is a target, not an obligation. When the full text is too short, the agent writes a shorter summary and says so, rather than filling it. The user can complete it.
 - The summary is not shown on a CV as is. For each offer, the agent writes a 2 to 4 line synthesis from it, depending on the space left on the page, under the rules of [`editable-areas.md`](editable-areas.md).
 - **Stack safety rule:** the stack only lists skills present in section 6 of `profil.md`, in French or English. The code removes any other tool. A tool found in the full text but missing from section 6 is flagged to the user, who decides whether to add it to section 6.
