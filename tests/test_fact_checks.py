@@ -8,10 +8,7 @@ import pytest
 from job_application_agent.fact_checks import (
     check_facts,
     extract_numbers,
-    invented_names,
     invented_numbers,
-    name_candidates,
-    names_differ,
     normalize_number,
     numbers_differ,
 )
@@ -59,7 +56,11 @@ def test_normalize_number(raw, expected):
         ("De 2019 à 2023", {"2019", "2023"}),
         ("2019-2023", {"2019", "2023"}),
         ("Python 3.13 et SQL", {"3.13"}),
-        ("Stockage sur S3 et appels à GPT4", set()),
+        ("Stockage sur S3 et appels à GPT4 ou Python3", set()),
+        ("Revenu moyen de 138 K€, soit €138K", {"138"}),
+        ("Tous les jours à 4h, 10x plus vite", {"4", "10"}),
+        ("825k lignes", {"825"}),
+        ("Le 1er trimestre", {"1"}),
         ("1, 2 et 3 tableaux", {"1", "2", "3"}),
         ("Aucun chiffre ici.", set()),
         ("", set()),
@@ -125,95 +126,12 @@ def test_translation_that_adds_a_number_is_flagged():
     assert numbers_differ(french, english) == ([], ["5"])
 
 
-# --- Finding the words shaped like a name -----------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("Pipeline Airflow et PySpark sur S3.", ["Airflow", "PySpark", "S3"]),
-        ("Appel à GPT-4 depuis Node.js.", ["GPT-4", "Node.js"]),
-        ("Code en C++ et C#, données sous PostgreSQL.", ["C++", "C#", "PostgreSQL"]),
-        ("Mission pour L'Exemple à Exempleville.", ["Exemple", "Exempleville"]),
-        ("Développement d'un ETL d'Airflow.", ["ETL", "Airflow"]),
-        ("PySpark en début de phrase.", ["PySpark"]),
-        ("Python en début de phrase.", []),
-        ("Premier point.\nAirflow en début de ligne.", []),
-        ("Fin de phrase. Airflow ensuite.", []),
-        ("Modèles avec scikit-learn et dbt.", []),
-        ("Airflow, Airflow et encore Airflow", ["Airflow"]),
-        ("Tableaux pour Exemple SA, puis Exemple SA.", ["Exemple", "SA"]),
-        ("", []),
-        (None, []),
-    ],
-)
-def test_name_candidates(text, expected):
-    assert name_candidates(text) == expected
-
-
-# --- Comparing the names of a text with its source -----------------------------------
-
-
-def test_invented_tool_and_client_are_flagged():
-    source = "Collecte de données web et nettoyage pour une agence."
-    text = "Collecte web avec Scrapy et nettoyage pour Exemple SA."
-    assert invented_names(text, source) == ["Scrapy", "Exemple", "SA"]
-
-
-def test_name_of_the_source_passes_with_any_case():
-    source = "Orchestration des flux avec airflow et stockage s3."
-    text = "Orchestration des flux sous Airflow, stockage sur S3."
-    assert invented_names(text, source) == []
-
-
-def test_name_of_the_profile_skills_passes():
-    source = "Traitement de gros volumes de données."
-    text = "Traitement distribué de gros volumes avec PySpark."
-    assert invented_names(text, source, known=["PySpark", "Power BI"]) == []
-
-
-def test_skill_of_several_words_passes():
-    text = "Tableaux de bord sous Power BI."
-    assert invented_names(text, "Tableaux de bord.", known=["Power BI"]) == []
-
-
-def test_generic_words_never_need_a_source():
-    text = "Suivi des KPI et du ROI, réunions en English chaque March."
-    assert invented_names(text, "Suivi de l'activité.") == []
-
-
-def test_tools_are_not_generic_words():
-    assert invented_names("Requêtes SQL et flux ETL.", "Requêtes.") == ["SQL", "ETL"]
-
-
-# --- Comparing the names of a translation with its French version --------------------
-
-
-def test_faithful_translation_keeps_every_name():
-    french = "Airflow orchestre les flux de Exemple SA sur S3."
-    english = "Orchestrated Exemple SA flows on S3 with Airflow."
-    assert names_differ(french, english) == ([], [])
-
-
-def test_translation_that_loses_a_client_is_flagged():
-    french = "Tableaux Power BI pour Exemple SA."
-    english = "Power BI dashboards."
-    assert names_differ(french, english) == (["Exemple", "SA"], [])
-
-
-def test_translation_that_adds_a_tool_is_flagged():
-    french = "Nettoyage des données collectées."
-    english = "Cleaned the collected data with Pandas."
-    assert names_differ(french, english) == ([], ["Pandas"])
-
-
 # --- Placeholders --------------------------------------------------------------------
 
 
-def test_placeholders_are_not_facts():
+def test_placeholders_are_not_numbers():
     text = "Gain de [CHIFFRE ?] heures pour [À COMPLÉTER]."
     assert extract_numbers(text) == set()
-    assert name_candidates(text) == []
 
 
 # --- Every text of ai_texts.json -----------------------------------------------------
@@ -247,49 +165,54 @@ def test_faithful_fictional_texts_have_no_fact_problem(profile, ai):
     assert check_facts(profile, ai) == []
 
 
-def test_bullet_may_use_company_dates_and_skills(profile, ai):
-    bullet(ai, 1)["fr"] = "Chez Exemple SA depuis 2024, tableaux sous Power BI et dbt"
-    bullet(ai, 1)["en"] = "At Exemple SA since 2024, Power BI and dbt dashboards"
+def test_bullet_may_use_the_dates_of_its_experience(profile, ai):
+    bullet(ai, 1)["fr"] = "Chez Exemple SA depuis 2024, tableaux pour 3 équipes"
+    bullet(ai, 1)["en"] = "At Exemple SA since 2024, dashboards for 3 teams"
     assert check_facts(profile, ai) == []
 
 
-def test_invented_number_and_tool_in_a_bullet_are_flagged(profile, ai):
-    bullet(ai, 2)["fr"] = "Suivi de 40 magasins et 12 rapports, collecte avec Scrapy"
-    bullet(ai, 2)["en"] = "Tracked 40 stores and 12 reports, collected with Scrapy"
+def test_invented_number_in_a_bullet_is_listed(profile, ai):
+    bullet(ai, 2)["fr"] = "Suivi de 40 magasins et 12 rapports, 10x plus vite"
+    bullet(ai, 2)["en"] = "Tracked 40 stores and 12 reports, 10x faster"
     assert check_facts(profile, ai) == [
-        ("exemple-sa-2024-03", "b2 FR", "chiffres absents de la source : 12"),
-        ("exemple-sa-2024-03", "b2 FR", "noms absents de la source : Scrapy"),
+        ("exemple-sa-2024-03", "b2 FR", "chiffres absents de l'archive : 10, 12"),
     ]
 
 
-def test_translation_of_a_bullet_that_differs_is_flagged(profile, ai):
+def test_translation_of_a_bullet_that_differs_is_listed(profile, ai):
     bullet(ai, 2)["fr"] = "Suivi de 40 magasins pour 3 équipes"
-    bullet(ai, 2)["en"] = "Tracked 40 stores for Exemple SA"
+    bullet(ai, 2)["en"] = "Tracked 40 stores and 5 regions"
     assert check_facts(profile, ai) == [
-        ("exemple-sa-2024-03", "b2 EN", "chiffres de la version FR perdus : 3"),
-        (
-            "exemple-sa-2024-03",
-            "b2 EN",
-            "noms absents de la version FR : Exemple, SA",
-        ),
+        ("exemple-sa-2024-03", "b2 EN", "chiffres absents de la version FR : 5"),
+        ("exemple-sa-2024-03", "b2 EN", "chiffres de la version FR absents : 3"),
     ]
 
 
-def test_invented_fact_in_a_project_summary_is_flagged(profile, ai):
+def test_suffix_written_another_way_is_not_listed(profile, ai):
+    bullet(ai, 2)["fr"] = "Suivi de 40 magasins, revenu moyen de 40 K€"
+    bullet(ai, 2)["en"] = "Tracked 40 stores, average revenue of €40K"
+    assert check_facts(profile, ai) == []
+
+
+def test_invented_number_in_a_project_summary_is_listed(profile, ai):
     project = ai["projects"]["suivi-des-ventes"]
-    project["summary_fr"] = "Tableau de bord Python et Kubernetes pour 25 régions."
-    project["summary_en"] = "Python and Kubernetes dashboard for 25 regions."
+    project["summary_fr"] = "Tableau de bord Python et Power BI pour 25 régions."
+    project["summary_en"] = "Python and Power BI dashboard for 25 regions."
     assert check_facts(profile, ai) == [
-        ("suivi-des-ventes", "summary_fr", "chiffres absents de la source : 25"),
-        ("suivi-des-ventes", "summary_fr", "noms absents de la source : Kubernetes"),
+        ("suivi-des-ventes", "summary_fr", "chiffres absents de l'archive : 25"),
     ]
 
 
-def test_title_and_strengths_are_checked_against_the_whole_archive(profile, ai):
-    ai["strengths_fr"] = (
-        "Analyste formée à l'École Exemple, bénévole chez Exempleville."
-    )
-    ai["strengths_en"] = "Analyst trained at École Exemple, volunteer at Exempleville."
+def test_names_are_not_checked(profile, ai):
+    project = ai["projects"]["suivi-des-ventes"]
+    project["summary_fr"] = "Tableau de bord Python et Kubernetes, au Japon."
+    project["summary_en"] = "Python and Kubernetes dashboard, in Japan."
+    assert check_facts(profile, ai) == []
+
+
+def test_strengths_are_checked_against_the_whole_archive(profile, ai):
+    ai["strengths_fr"] = "Diplômée en 2023, suivi de 40 magasins et 7 marques."
+    ai["strengths_en"] = "Graduated in 2023, tracked 40 stores and 7 brands."
     assert check_facts(profile, ai) == [
-        ("ai_texts.json", "strengths_fr", "noms absents de la source : Exempleville"),
+        ("ai_texts.json", "strengths_fr", "chiffres absents de l'archive : 7"),
     ]

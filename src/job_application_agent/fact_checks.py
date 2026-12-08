@@ -1,11 +1,22 @@
-"""Check that the AI texts add no fact to their source (issue #25).
+"""Point the user to the numbers the AI may have invented (issue #25).
 
 `check-texts` (issue #26) checks the **form** of `work/ai_texts.json`. This
-module checks the **facts**, without any AI call: every number and every name
-written by the AI must appear in the source text it was written from. An
-English text must hold the same numbers and names as its French version.
+module lists, without any AI call, the numbers that the user should check
+while reviewing: a number of an AI text that its source text does not hold,
+or a number that differs between an English text and its French version.
 
-## Numbers
+These are **alerts for the review**, not errors: the AI never fixes them,
+and nothing is blocked. The user reads the three files before using them and
+stays responsible for what they send. An invented number is the most common
+and the most harmful fact an AI adds to a CV, and a number can be checked
+the same way in every language.
+
+Names (tools, companies, places) are not checked: a test on a real archive
+showed that names change between languages (`Japon` and `Japan`, `SI` and
+`IT`, `J+1` and `D+1`), so a check by code gave mostly false alerts, and the
+AI damaged true texts while fixing them.
+
+## Reading the numbers
 
 The same number can be written in many ways. Before comparing, each number is
 normalized, so these give the same value:
@@ -17,33 +28,13 @@ normalized, so these give the same value:
 A group of exactly three digits after a comma or a dot is read as thousands
 (`1,500` is `1500`), any other group as decimals (`1,5` is `1.5`).
 
+A letter glued **after** a number is a unit or a suffix and is not read:
+`138K`, `4h` and `10x` give `138`, `4` and `10`. A letter glued **before** a
+number makes it part of a name: `S3`, `GPT4` or `Python3` give no number.
+
 Known limits, documented on purpose: numbers written in words (`trois`,
-`three`) and abbreviations such as `825k` are not understood. `825k` gives
-`825`, which is flagged for review if the source says `825 000`.
-
-A digit glued to a letter is part of a name, not a number: `S3`, `GPT4` or
-`Python3` give no number. Names are checked separately.
-
-## Names
-
-No list of tools is kept: tools come and go every day, and a niche tool of a
-sector would be missing. A word is checked when its **shape** says it is a
-name (tool, company, client, place):
-
-- a capital letter inside a sentence: `Scrapy`, `Airflow`, `Yonezawa`;
-- capitals inside the word: `PySpark`, `PostgreSQL`, `GitHub`;
-- an acronym: `SQL`, `AWS`;
-- a digit or a dot inside: `S3`, `GPT-4`, `Node.js`.
-
-The first word of a sentence or of a line is skipped, unless it has one of
-the last three shapes: `Développement` is skipped, `PySpark` is checked. A
-name passes when the source text or the profile skills hold it, with any
-case. A short fixed list of generic words (business acronyms such as `KPI`,
-English months, days and languages) never needs a source: these words do not
-change over time. Tools such as `SQL` or `ETL` are not in it: they are facts.
-
-Known limit: a plain capitalized tool name at the start of a sentence
-(`Python permet…`) is not checked.
+`three`) are not read, and a suffix is not a multiplier: `825k` gives `825`,
+which is listed for review if the source says `825 000`.
 """
 
 import re
@@ -51,15 +42,15 @@ from typing import Any
 
 # A number with thousands separators (space, non-breaking spaces, comma, dot)
 # followed by optional decimals, or a plain number with optional decimals.
-# It never starts or ends inside a word or another number.
+# It never starts inside a word or another number; a letter may follow it.
 _NUMBER = re.compile(
     r"(?<![\w.,])"
-    r"(?:\d{1,3}(?:[   ,.]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
-    r"(?![\w]|[.,]\d)"
+    r"(?:\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+    r"(?!\d|[.,]\d)"
 )
-# The placeholders written by the AI or the code are not facts.
+# The placeholders written by the AI or the code are not numbers.
 PLACEHOLDERS = ("[CHIFFRE ?]", "[À COMPLÉTER]")
-_THOUSANDS = re.compile(r"[   ,.](?=\d{3}(?:\D|$))")
+_THOUSANDS = re.compile(r"[ \u00a0\u202f,.](?=\d{3}(?:\D|$))")
 
 
 def without_placeholders(text: str) -> str:
@@ -113,113 +104,11 @@ def _sort_key(number: str) -> float:
     return float(number)
 
 
-# --- Names ------------------------------------------------------------------------
-
-# A word starts with a letter or a digit and may hold dots, hyphens, `+` and
-# `#` (`Node.js`, `scikit-learn`, `C++`, `C#`). Apostrophes split words, so
-# `d'Airflow` gives `d` and `Airflow`; the elided word before an apostrophe
-# (`d'`, `L'` of `L'Exemple`) is never a name.
-_WORD_TOKEN = re.compile(r"[^\W_][\w.+#-]*")
-_SENTENCE_END = set(".!?:•–—")
-_INNER_CAPITAL = re.compile(r"[a-zà-ÿ][A-ZÀ-Þ]")
-_INNER_DIGIT_OR_DOT = re.compile(r"[^\W\d_][\d.]|\d[^\W\d_]|-\d")
-
-# Generic words that never need a source. Keep them stable: no tool here.
-_GENERIC_ACRONYMS = (
-    "AI IA API B2B B2C BI CEO CFO COO CRM CTO DSI ERP HR RH IT KPI KPIs ML MVP "
-    "NLP PME POC ROI SaaS SME UI UX"
-)
-_GENERIC_CALENDAR = (
-    "January February March April May June July August September October "
-    "November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
-)
-_GENERIC_LANGUAGES = (
-    "English French Spanish German Italian Portuguese Japanese Chinese Arabic "
-    "Dutch Russian Korean"
-)
-GENERIC_WORDS = {
-    word.casefold()
-    for words in (_GENERIC_ACRONYMS, _GENERIC_CALENDAR, _GENERIC_LANGUAGES)
-    for word in words.split()
-}
-
-
-def _tokens(text: str | None) -> list[tuple[str, bool]]:
-    """Each word of `text`, with `True` when it starts a sentence or a line."""
-    if not text:
-        return []
-    text = without_placeholders(text)
-    found = []
-    for match in _WORD_TOKEN.finditer(text):
-        if text[match.end() : match.end() + 1] in ("'", "’"):
-            continue
-        word = match.group().rstrip(".-")
-        before = text[: match.start()]
-        gap = before[len(before.rstrip()) :]
-        previous = before.rstrip()[-1:]
-        starts = not previous or "\n" in gap or previous in _SENTENCE_END
-        found.append((word, starts))
-    return found
-
-
-def _has_technical_shape(word: str) -> bool:
-    """`PySpark`, `SQL`, `S3`, `GPT-4` or `Node.js`, but not `Airflow`."""
-    letters = [char for char in word if char.isalpha()]
-    acronym = len(letters) >= 2 and all(char.isupper() for char in letters)
-    return bool(
-        acronym or _INNER_CAPITAL.search(word) or _INNER_DIGIT_OR_DOT.search(word)
-    )
-
-
-def name_candidates(text: str | None) -> list[str]:
-    """The words of `text` shaped like a name, in order, without duplicates.
-
-    `"Pipeline Airflow et PySpark sur S3."` gives `["Airflow", "PySpark", "S3"]`:
-    `Pipeline` starts the sentence.
-    """
-    names: list[str] = []
-    for word, starts in _tokens(text):
-        if not any(char.isalpha() for char in word):
-            continue
-        technical = _has_technical_shape(word)
-        capitalized = word[0].isupper()
-        if (technical or (capitalized and not starts)) and word not in names:
-            names.append(word)
-    return names
-
-
-def invented_names(
-    text: str | None, source: str | None, known: list[str] | tuple = ()
-) -> list[str]:
-    """The names of `text` that neither `source` nor `known` hold, in order.
-
-    `known` is the list of the profile skills. The comparison ignores case:
-    `Airflow` passes if the source says `airflow`.
-    """
-    allowed = {word.casefold() for word, _ in _tokens(source)}
-    for name in known:
-        allowed |= {word.casefold() for word, _ in _tokens(name)}
-    return [
-        name
-        for name in name_candidates(text)
-        if name.casefold() not in allowed and name.casefold() not in GENERIC_WORDS
-    ]
-
-
-def names_differ(french: str | None, english: str | None) -> tuple[list, list]:
-    """The names only in the French text, and those only in the English one.
-
-    `("Tableaux Power BI pour Exemple SA", "Power BI dashboards")` gives
-    `(["Exemple", "SA"], [])`: the client was lost in the translation.
-    """
-    return invented_names(french, english), invented_names(english, french)
-
-
 # --- Checking every text of ai_texts.json --------------------------------------------
 
-# A fact problem: (entry identifier, field, message), turned into a `Problem`
-# by `check-texts`. Plain tuples keep this module free of any import cycle.
-FactProblem = tuple[str, str, str]
+# An alert: (entry identifier, field, message), turned into a `Problem` by
+# `check-texts`. Plain tuples keep this module free of any import cycle.
+FactAlert = tuple[str, str, str]
 
 FILE_LABEL = "ai_texts.json"
 
@@ -242,113 +131,76 @@ def _all_values(data: Any) -> list[str]:
     return []
 
 
-def known_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
-    """Every skill name of the profile: archive names and the AI's FR/EN names."""
-    names = [_value(item) for item in profile.get("skills") or []]
-    for skill in ai.get("skills") or []:
-        names += [skill.get("name_fr"), skill.get("name_en")]
-        names += skill.get("merged") or []
-    return [name for name in names if isinstance(name, str) and name]
-
-
-def _joined(*texts: str) -> str:
-    """Texts joined as separate lines, so no word starts a sentence by mistake."""
-    return "\n".join(text for text in texts if text)
-
-
-def _check_source(
-    where: str, field: str, text: Any, source: str, known: list[str]
-) -> list[FactProblem]:
-    """A French text holds no number and no name missing from its source."""
+def _check_source(where: str, field: str, text: Any, source: str) -> list[FactAlert]:
+    """A French text holds no number missing from its source."""
     if not isinstance(text, str):
         return []
-    problems = []
     numbers = invented_numbers(text, source)
-    if numbers:
-        problems.append(
-            (where, field, f"chiffres absents de la source : {', '.join(numbers)}")
-        )
-    names = invented_names(text, source, known)
-    if names:
-        problems.append(
-            (where, field, f"noms absents de la source : {', '.join(names)}")
-        )
-    return problems
+    if not numbers:
+        return []
+    return [(where, field, f"chiffres absents de l'archive : {', '.join(numbers)}")]
 
 
 def _check_translation(
     where: str, field: str, french: Any, english: Any
-) -> list[FactProblem]:
-    """An English text holds the same numbers and names as its French version."""
+) -> list[FactAlert]:
+    """An English text holds the same numbers as its French version."""
     if not isinstance(french, str) or not isinstance(english, str):
         return []
-    problems = []
-    for kind, (lost, added) in (
-        ("chiffres", numbers_differ(french, english)),
-        ("noms", names_differ(french, english)),
-    ):
-        if added:
-            problems.append(
-                (where, field, f"{kind} absents de la version FR : {', '.join(added)}")
-            )
-        if lost:
-            problems.append(
-                (where, field, f"{kind} de la version FR perdus : {', '.join(lost)}")
-            )
-    return problems
+    only_fr, only_en = numbers_differ(french, english)
+    alerts = []
+    if only_en:
+        alerts.append(
+            (where, field, f"chiffres absents de la version FR : {', '.join(only_en)}")
+        )
+    if only_fr:
+        alerts.append(
+            (where, field, f"chiffres de la version FR absents : {', '.join(only_fr)}")
+        )
+    return alerts
 
 
-def check_facts(profile: dict[str, Any], ai: dict[str, Any]) -> list[FactProblem]:
-    """Every fact problem of `ai_texts.json`, compared with `profile_data.json`.
+def check_facts(profile: dict[str, Any], ai: dict[str, Any]) -> list[FactAlert]:
+    """Every number of `ai_texts.json` to check during the review.
 
     - title and strengths: the French text against the whole archive;
     - bullet points of an experience: against its description, company,
       title, location and dates;
     - project summary: against its title and description;
     - every English text: against its French version.
-
-    Every French text may also use the profile skills. Locations, English
-    titles and project names are translations of a single field and are not
-    checked: `Londres` and `London` are the same fact.
     """
-    known = known_skills(profile, ai)
-    archive = _joined(*_all_values(profile))
-    problems: list[FactProblem] = []
+    archive = "\n".join(_all_values(profile))
+    alerts: list[FactAlert] = []
 
     for base in ("title", "strengths"):
         french, english = ai.get(f"{base}_fr"), ai.get(f"{base}_en")
-        problems += _check_source(FILE_LABEL, f"{base}_fr", french, archive, known)
-        problems += _check_translation(FILE_LABEL, f"{base}_en", french, english)
+        alerts += _check_source(FILE_LABEL, f"{base}_fr", french, archive)
+        alerts += _check_translation(FILE_LABEL, f"{base}_en", french, english)
 
     experiences = ai.get("experiences") or {}
     for item in profile.get("experiences") or []:
         texts = experiences.get(item.get("id"))
         if not isinstance(texts, dict):
             continue
-        source = _joined(
-            *(
-                _value(item.get(key))
-                for key in ("description", "company", "title", "location")
-            ),
-            *(_value(item.get(key)) for key in ("start", "end")),
-        )
+        keys = ("description", "company", "title", "location", "start", "end")
+        source = "\n".join(_value(item.get(key)) for key in keys)
         for number, bullet in enumerate(texts.get("bullets") or [], start=1):
             if not isinstance(bullet, dict):
                 continue
             french, english = bullet.get("fr"), bullet.get("en")
             where = item["id"]
-            problems += _check_source(where, f"b{number} FR", french, source, known)
-            problems += _check_translation(where, f"b{number} EN", french, english)
+            alerts += _check_source(where, f"b{number} FR", french, source)
+            alerts += _check_translation(where, f"b{number} EN", french, english)
 
     projects = ai.get("projects") or {}
     for item in profile.get("projects") or []:
         texts = projects.get(item.get("id"))
         if not isinstance(texts, dict):
             continue
-        source = _joined(_value(item.get("title")), _value(item.get("description")))
+        source = "\n".join((_value(item.get("title")), _value(item.get("description"))))
         french, english = texts.get("summary_fr"), texts.get("summary_en")
         where = item["id"]
-        problems += _check_source(where, "summary_fr", french, source, known)
-        problems += _check_translation(where, "summary_en", french, english)
+        alerts += _check_source(where, "summary_fr", french, source)
+        alerts += _check_translation(where, "summary_en", french, english)
 
-    return problems
+    return alerts

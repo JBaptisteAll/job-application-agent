@@ -17,13 +17,14 @@ Two levels of problems:
   words is only flagged when the archive text of the project has 120 words
   or more: a short source gives a short summary, and asking for more words
   would push the AI to fill it.
-- **to review** too: a number or a name that the source text does not hold,
-  or an English text whose numbers and names differ from its French version
-  (`fact_checks.py`).
+- **alerts**: a number that the source text does not hold, or that differs
+  between an English text and its French version (`fact_checks.py`). The AI
+  never fixes them: they are only listed for the user's review.
 
-The AI fixes the listed texts once. The second run, with `--final`, only
+The AI fixes the texts to review once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
-the skill never loops. This command never changes a file.
+the skill never loops. Alerts never stop a run: they are listed whenever the
+command succeeds. This command never changes a file.
 
 Messages are in French for now. English texts are tracked in #55.
 """
@@ -69,6 +70,7 @@ class Problem:
     field: str
     message: str
     blocking: bool = False
+    alert: bool = False
 
     def __str__(self) -> str:
         return f"- {self.where} · {self.field} : {self.message}"
@@ -341,7 +343,7 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
         *check_skills(profile, ai),
         *check_experiences(profile, ai),
         *check_projects(profile, ai),
-        *(Problem(*fact) for fact in check_facts(profile, ai)),
+        *(Problem(*fact, alert=True) for fact in check_facts(profile, ai)),
     ]
 
 
@@ -364,6 +366,12 @@ def read_json(path: Path) -> dict[str, Any]:
             f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
         )
     return data
+
+
+ALERTS_TITLE = (
+    "Chiffres à vérifier à la relecture (absents de l'archive ou différents "
+    "entre FR et EN) :"
+)
 
 
 def report(title: str, problems: list[Problem]) -> str:
@@ -394,20 +402,25 @@ def main(argv: list[str] | None = None) -> int:
 
     problems = check_texts(profile, ai)
     blocking = [problem for problem in problems if problem.blocking]
+    alerts = [problem for problem in problems if problem.alert]
+    to_review = [p for p in problems if not p.blocking and not p.alert]
     if blocking:
         print(
             report("Bloquant, à corriger avant write-profile :", blocking),
             file=sys.stderr,
         )
         return 1
-    if problems and not args.final:
+    if to_review and not args.final:
         print(
-            report("Textes à reprendre (une seule fois) :", problems), file=sys.stderr
+            report("Textes à reprendre (une seule fois) :", to_review),
+            file=sys.stderr,
         )
         return 1
-    if problems:
-        print(report("Textes vérifiés. À relire dans les fichiers :", problems))
-    else:
+    if to_review:
+        print(report("Textes vérifiés. À relire dans les fichiers :", to_review))
+    if alerts:
+        print(report(ALERTS_TITLE, alerts))
+    if not to_review and not alerts:
         print("Textes vérifiés : aucun problème.")
     return 0
 
