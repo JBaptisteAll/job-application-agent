@@ -1,4 +1,4 @@
-"""Archive parsing must stay free of any AI call (issues #21, #22, #23 and #26).
+"""Archive parsing must stay free of any AI call (issues #21, #22, #23, #25 and #26).
 
 The archive is read, cleaned and structured by plain code, so the result is
 the same on every run and no personal data leaves the computer at this step.
@@ -60,6 +60,7 @@ def imported_modules(path: Path) -> set[str]:
         "entries_writer.py",
         "write_profile.py",
         "text_checks.py",
+        "fact_checks.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):
