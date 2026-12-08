@@ -1,7 +1,7 @@
 """Check and normalize the onboarding answers: `uv run check-answers [--final]`.
 
 The `/init-profil` skill asks the questions of `docs/onboarding.md` and saves
-the raw answers in `work/onboarding_answers.json`. This module checks every
+the raw answers in `user_data/work/onboarding_answers.json`. This module checks every
 answer, normalizes it (case, spaces, accents of fixed choices) and applies the
 special answers, without any AI call (issue #23):
 
@@ -31,13 +31,12 @@ import sys
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.paths import ANSWERS_PATH
 
 SCHEMA_VERSION = 1
-ANSWERS_PATH = Path("work") / "onboarding_answers.json"
 
 TO_COMPLETE = "[À COMPLÉTER]"
 HIDDEN = "[NE PAS AFFICHER]"

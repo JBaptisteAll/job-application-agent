@@ -1,0 +1,65 @@
+"""Every path of a personal file, in one place (issue #81).
+
+All the personal files of the user live in `user_data/`, so the repository
+root only holds code, the user knows where their files are, and Git and the
+pre-commit hook protect them with a single rule:
+
+    user_data/
+    ├── profil.md, experiences.md, projets.md   the profile, reviewed by the user
+    ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
+    ├── cover_letters/     former cover letters, dropped by the user (optional)
+    ├── work/              work files of the commands
+    └── applications/      one folder per application: CV, cover letter, analysis
+
+`user_data/`, `linkedin_export/` and `cover_letters/` exist from the first
+clone: each holds a `README.md`, the only files of `user_data/` kept by Git.
+The other folders are created by the commands.
+
+Every module imports its paths from here: renaming a folder changes one line.
+"""
+
+from datetime import date
+from pathlib import Path
+
+from job_application_agent.identifiers import slugify
+
+USER_DATA = Path("user_data")
+
+# Folders where the user drops files.
+ARCHIVE_FOLDER = USER_DATA / "linkedin_export"
+COVER_LETTERS_FOLDER = USER_DATA / "cover_letters"
+
+# Work files written by the commands and the `/init-profil` skill.
+WORK = USER_DATA / "work"
+PROFILE_DATA_PATH = WORK / "profile_data.json"
+QUESTIONS_PATH = WORK / "questions.json"
+ANSWERS_PATH = WORK / "onboarding_answers.json"
+AI_TEXTS_PATH = WORK / "ai_texts.json"
+
+# The three profile files, reviewed and edited by the user.
+PROFIL_PATH = USER_DATA / "profil.md"
+EXPERIENCES_PATH = USER_DATA / "experiences.md"
+PROJECTS_PATH = USER_DATA / "projets.md"
+
+# One folder per application (milestone 5).
+APPLICATIONS_FOLDER = USER_DATA / "applications"
+UNKNOWN_COMPANY = "entreprise"
+
+
+def application_folder(
+    company: str | None, day: date, root: Path = APPLICATIONS_FOLDER
+) -> Path:
+    """The folder of a new application: `<company>_<YYYY-MM-DD>`.
+
+    `("Leroy Merlin", 2026-12-08)` gives `leroy-merlin_2026-12-08`. The date
+    comes year first, so folders sort by date. A second application to the
+    same company on the same day gets `_2`, then `_3`: no application ever
+    replaces another. The folder is not created here.
+    """
+    name = f"{slugify(company) or UNKNOWN_COMPANY}_{day.isoformat()}"
+    folder = root / name
+    number = 2
+    while folder.exists():
+        folder = root / f"{name}_{number}"
+        number += 1
+    return folder

@@ -1,7 +1,7 @@
 """Check the texts written by the AI: `uv run check-texts [--final]`.
 
 The `/init-profil` skill asks the AI to write its texts in
-`work/ai_texts.json` (titles, strengths, skill names, bullet points, project
+`user_data/work/ai_texts.json` (titles, strengths, skill names, bullet points, project
 summaries, translations). Before `write-profile` turns them into the three
 profile files, this module checks their **form** (issue #26) and their
 **facts** (issue #25, `fact_checks.py`), without any AI call.
@@ -10,7 +10,7 @@ Two levels of problems:
 
 - **blocking**: a file that cannot be read, a wrong type (a list of bullet
   points that is not a list) or an identifier that does not exist in
-  `work/profile_data.json`. `write-profile` would write a wrong file.
+  `user_data/work/profile_data.json`. `write-profile` would write a wrong file.
 - **to review**: a missing text, 3 to 8 bullet points not respected, a
   summary outside 120 to 150 words, a skill name absent from the archive, a
   stack tool that is not a skill of the profile. A summary shorter than 120
@@ -40,10 +40,7 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import allowed_skills
 from job_application_agent.fact_checks import check_facts
-
-WORK = Path("work")
-PROFILE_DATA_PATH = WORK / "profile_data.json"
-AI_TEXTS_PATH = WORK / "ai_texts.json"
+from job_application_agent.paths import AI_TEXTS_PATH, PROFILE_DATA_PATH
 
 MIN_BULLETS, MAX_BULLETS = 3, 8
 MIN_WORDS, MAX_WORDS = 120, 150

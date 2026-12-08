@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.paths import WORK
 from job_application_agent.write_profile import (
     AI_TEXTS_PATH,
     ANSWERS_PATH,
@@ -20,7 +21,7 @@ PROFIL, EXPERIENCES, PROJECTS = (Path(name) for name in OUTPUTS)
 def in_tmp(tmp_path, monkeypatch):
     """Run from an empty folder with the three fictional work files."""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "work").mkdir()
+    (tmp_path / WORK).mkdir(parents=True)
     for path, name in [
         (PROFILE_DATA_PATH, "profile_data_fictif.json"),
         (ANSWERS_PATH, "onboarding_answers_fictif.json"),

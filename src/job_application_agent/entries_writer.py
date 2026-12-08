@@ -1,7 +1,7 @@
 """Write `experiences.md` and `projets.md`, without AI.
 
 The layout is defined in `docs/experience-project-files.md`. The facts come
-from `work/profile_data.json` and the texts from `work/ai_texts.json`, where
+from `user_data/work/profile_data.json` and the texts from `user_data/work/ai_texts.json`, where
 the AI attaches each text to an entry by its identifier:
 
     {
