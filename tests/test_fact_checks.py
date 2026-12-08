@@ -4,7 +4,10 @@ import pytest
 
 from job_application_agent.fact_checks import (
     extract_numbers,
+    invented_names,
     invented_numbers,
+    name_candidates,
+    names_differ,
     normalize_number,
     numbers_differ,
 )
@@ -116,3 +119,85 @@ def test_translation_that_adds_a_number_is_flagged():
     french = "Tableaux de bord pour l'équipe."
     english = "5 dashboards for the team."
     assert numbers_differ(french, english) == ([], ["5"])
+
+
+# --- Finding the words shaped like a name -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Pipeline Airflow et PySpark sur S3.", ["Airflow", "PySpark", "S3"]),
+        ("Appel à GPT-4 depuis Node.js.", ["GPT-4", "Node.js"]),
+        ("Code en C++ et C#, données sous PostgreSQL.", ["C++", "C#", "PostgreSQL"]),
+        ("Mission pour L'Exemple à Exempleville.", ["Exemple", "Exempleville"]),
+        ("Développement d'un ETL d'Airflow.", ["ETL", "Airflow"]),
+        ("PySpark en début de phrase.", ["PySpark"]),
+        ("Python en début de phrase.", []),
+        ("Premier point.\nAirflow en début de ligne.", []),
+        ("Fin de phrase. Airflow ensuite.", []),
+        ("Modèles avec scikit-learn et dbt.", []),
+        ("Airflow, Airflow et encore Airflow", ["Airflow"]),
+        ("Tableaux pour Exemple SA, puis Exemple SA.", ["Exemple", "SA"]),
+        ("", []),
+        (None, []),
+    ],
+)
+def test_name_candidates(text, expected):
+    assert name_candidates(text) == expected
+
+
+# --- Comparing the names of a text with its source -----------------------------------
+
+
+def test_invented_tool_and_client_are_flagged():
+    source = "Collecte de données web et nettoyage pour une agence."
+    text = "Collecte web avec Scrapy et nettoyage pour Exemple SA."
+    assert invented_names(text, source) == ["Scrapy", "Exemple", "SA"]
+
+
+def test_name_of_the_source_passes_with_any_case():
+    source = "Orchestration des flux avec airflow et stockage s3."
+    text = "Orchestration des flux sous Airflow, stockage sur S3."
+    assert invented_names(text, source) == []
+
+
+def test_name_of_the_profile_skills_passes():
+    source = "Traitement de gros volumes de données."
+    text = "Traitement distribué de gros volumes avec PySpark."
+    assert invented_names(text, source, known=["PySpark", "Power BI"]) == []
+
+
+def test_skill_of_several_words_passes():
+    text = "Tableaux de bord sous Power BI."
+    assert invented_names(text, "Tableaux de bord.", known=["Power BI"]) == []
+
+
+def test_generic_words_never_need_a_source():
+    text = "Suivi des KPI et du ROI, réunions en English chaque March."
+    assert invented_names(text, "Suivi de l'activité.") == []
+
+
+def test_tools_are_not_generic_words():
+    assert invented_names("Requêtes SQL et flux ETL.", "Requêtes.") == ["SQL", "ETL"]
+
+
+# --- Comparing the names of a translation with its French version --------------------
+
+
+def test_faithful_translation_keeps_every_name():
+    french = "Airflow orchestre les flux de Exemple SA sur S3."
+    english = "Orchestrated Exemple SA flows on S3 with Airflow."
+    assert names_differ(french, english) == ([], [])
+
+
+def test_translation_that_loses_a_client_is_flagged():
+    french = "Tableaux Power BI pour Exemple SA."
+    english = "Power BI dashboards."
+    assert names_differ(french, english) == (["Exemple", "SA"], [])
+
+
+def test_translation_that_adds_a_tool_is_flagged():
+    french = "Nettoyage des données collectées."
+    english = "Cleaned the collected data with Pandas."
+    assert names_differ(french, english) == ([], ["Pandas"])
