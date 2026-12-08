@@ -1,0 +1,140 @@
+"""Tests for `check-ready` (issue #25). Every file is fictional."""
+
+import pytest
+
+from job_application_agent.readiness import (
+    find_gaps,
+    is_reviewed,
+    lines_label,
+    main,
+    placeholder_lines,
+)
+
+ABOUT = (
+    "> **À propos de ce fichier**\n"
+    "> - Remplace chaque `[À COMPLÉTER]` et chaque `[CHIFFRE ?]`.\n"
+)
+
+
+def profile_file(reviewed: str = "true", body: str = "Texte complet.\n") -> str:
+    return f"---\nschema_version: 1\nreviewed: {reviewed}\n---\n\n{ABOUT}\n{body}"
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    """A folder with the three files complete and reviewed."""
+    for name in ("profil.md", "experiences.md", "projets.md"):
+        (tmp_path / name).write_text(profile_file(), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def messages(gaps) -> list[tuple[str, str]]:
+    return [(gap.file, gap.message) for gap in gaps]
+
+
+# --- Reading one file --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (profile_file("true"), True),
+        (profile_file("True"), True),
+        (profile_file("false"), False),
+        (profile_file("oui"), False),
+        ("---\nschema_version: 1\n---\nreviewed: true\n", False),
+        ("reviewed: true\n", False),
+        ("", False),
+    ],
+)
+def test_is_reviewed(text, expected):
+    assert is_reviewed(text) is expected
+
+
+def test_placeholders_of_the_about_text_are_skipped():
+    text = profile_file(body="- Téléphone : [À COMPLÉTER]\n")
+    assert placeholder_lines(text, "[À COMPLÉTER]") == [9]
+    assert placeholder_lines(text, "[CHIFFRE ?]") == []
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        ([4], "ligne 4"),
+        ([4, 9], "lignes 4, 9"),
+        ([1, 2, 3, 4, 5, 6, 7], "lignes 1, 2, 3, 4, 5, …"),
+    ],
+)
+def test_lines_label(lines, expected):
+    assert lines_label(lines) == expected
+
+
+# --- The three files ---------------------------------------------------------------
+
+
+def test_complete_and_reviewed_files_have_no_gap(folder):
+    assert find_gaps(folder) == []
+
+
+def test_missing_files_are_listed(folder):
+    (folder / "projets.md").unlink()
+    assert messages(find_gaps(folder)) == [("projets.md", "fichier absent")]
+
+
+def test_every_gap_is_listed_with_its_lines(folder):
+    body = "- LinkedIn : [À COMPLÉTER]\n- GitHub : [À COMPLÉTER]\n"
+    (folder / "profil.md").write_text(profile_file("false", body), encoding="utf-8")
+    body = "- Gain de [CHIFFRE ?] heures par semaine\n"
+    (folder / "experiences.md").write_text(profile_file(body=body), encoding="utf-8")
+    assert messages(find_gaps(folder)) == [
+        ("profil.md", "pas encore relu"),
+        ("profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
+        ("experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
+    ]
+
+
+def test_every_gap_comes_with_an_advice(folder):
+    (folder / "profil.md").write_text(
+        profile_file("false", "[À COMPLÉTER] [CHIFFRE ?]\n"), encoding="utf-8"
+    )
+    (folder / "projets.md").unlink()
+    gaps = find_gaps(folder)
+    assert len(gaps) == 4
+    assert all(gap.advice for gap in gaps)
+
+
+# --- Command -----------------------------------------------------------------------
+
+
+def test_main_without_gap(folder, capsys):
+    assert main([]) == 0
+    assert "Profil prêt" in capsys.readouterr().out
+
+
+def test_main_lists_the_gaps_and_never_blocks(folder, capsys):
+    (folder / "profil.md").write_text(
+        profile_file("false", "- Téléphone : [À COMPLÉTER]\n"), encoding="utf-8"
+    )
+    (folder / "projets.md").unlink()
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "Il manque des fichiers de profil" in out
+    assert "profil.md : pas encore relu" in out
+    assert "profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
+    assert "projets.md : fichier absent" in out
+    assert "→ Lance /init-profil" in out
+
+
+def test_main_with_every_file_says_the_profile_works(folder, capsys):
+    (folder / "profil.md").write_text(profile_file("false"), encoding="utf-8")
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "Ton profil fonctionne déjà" in out
+    assert "profil.md : pas encore relu" in out
+
+
+def test_main_without_any_file_never_blocks(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main([]) == 0
+    assert capsys.readouterr().out.count("fichier absent") == 3

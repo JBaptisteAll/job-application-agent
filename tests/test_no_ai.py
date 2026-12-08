@@ -61,6 +61,7 @@ def imported_modules(path: Path) -> set[str]:
         "write_profile.py",
         "text_checks.py",
         "fact_checks.py",
+        "readiness.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):
