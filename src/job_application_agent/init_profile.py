@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.archive import ALLOWED_FILES, find_member, read_archive
+from job_application_agent.console import use_utf8_output
 from job_application_agent.onboarding_questions import build_questions
 from job_application_agent.profile_data import (
     archive_date_from_name,
@@ -100,6 +101,7 @@ def summary(data: dict[str, Any], output_path: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="init-profil",
         description="Lit l'export LinkedIn et prépare la structure du profil.",

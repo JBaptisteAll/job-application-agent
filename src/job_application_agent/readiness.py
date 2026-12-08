@@ -25,6 +25,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from job_application_agent.console import use_utf8_output
 from job_application_agent.profile_writer import TO_COMPLETE
 from job_application_agent.write_profile import MISSING_FIGURE, OUTPUTS
 
@@ -121,6 +122,7 @@ def find_gaps(root: Path = Path(".")) -> list[Gap]:
 
 def main(argv: list[str] | None = None) -> int:
     """Show the gaps. Always returns 0: a gap never blocks the agent."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="check-ready",
         description="Liste ce qui manque dans profil.md, experiences.md et "

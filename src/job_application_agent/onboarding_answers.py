@@ -34,6 +34,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.console import use_utf8_output
+
 SCHEMA_VERSION = 1
 ANSWERS_PATH = Path("work") / "onboarding_answers.json"
 
@@ -370,6 +372,7 @@ def summary(answers: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="check-answers",
         description="Vérifie et normalise les réponses de l'onboarding.",

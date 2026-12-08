@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import allowed_skills
 from job_application_agent.fact_checks import check_facts
 
@@ -380,6 +381,7 @@ def report(title: str, problems: list[Problem]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="check-texts",
         description="Vérifie la forme et les faits des textes écrits par l'IA "
