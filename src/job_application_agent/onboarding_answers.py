@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
-from job_application_agent.paths import ANSWERS_PATH
+from job_application_agent.paths import ANSWERS_PATH, PROFIL_PATH
 
 SCHEMA_VERSION = 1
 
@@ -364,7 +364,7 @@ def summary(answers: dict[str, Any]) -> str:
     if not to_complete:
         return f"Réponses vérifiées. Écrit dans {ANSWERS_PATH.as_posix()}"
     return (
-        f"Réponses vérifiées. À compléter plus tard dans profil.md : "
+        f"Réponses vérifiées. À compléter plus tard dans {PROFIL_PATH.as_posix()} : "
         f"{', '.join(to_complete)}. Écrit dans {ANSWERS_PATH.as_posix()}"
     )
 

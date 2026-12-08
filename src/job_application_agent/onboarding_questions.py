@@ -28,7 +28,7 @@ INTRO = (
     "- Réponds `passer` pour sauter une question.\n"
     "- Réponds `ne pas afficher` pour masquer une valeur de tes documents "
     "(uniquement pour LinkedIn, GitHub et le domaine d'études).\n"
-    "- Tu pourras modifier chaque réponse plus tard dans `profil.md`."
+    "- Tu pourras modifier chaque réponse plus tard dans `user_data/profil.md`."
 )
 
 OTHER_ZONE = (

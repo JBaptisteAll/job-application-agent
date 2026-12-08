@@ -82,7 +82,9 @@ def test_complete_and_reviewed_files_have_no_gap(folder):
 
 def test_missing_files_are_listed(folder):
     (folder / "projets.md").unlink()
-    assert messages(find_gaps(folder.parent)) == [("projets.md", "fichier absent")]
+    assert messages(find_gaps(folder.parent)) == [
+        ("user_data/projets.md", "fichier absent")
+    ]
 
 
 def test_every_gap_is_listed_with_its_lines(folder):
@@ -91,9 +93,9 @@ def test_every_gap_is_listed_with_its_lines(folder):
     body = "- Gain de [CHIFFRE ?] heures par semaine\n"
     (folder / "experiences.md").write_text(profile_file(body=body), encoding="utf-8")
     assert messages(find_gaps(folder.parent)) == [
-        ("profil.md", "pas encore relu"),
-        ("profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
-        ("experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
+        ("user_data/profil.md", "pas encore relu"),
+        ("user_data/profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
+        ("user_data/experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
     ]
 
 
@@ -123,9 +125,9 @@ def test_main_lists_the_gaps_and_never_blocks(folder, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "Il manque des fichiers de profil" in out
-    assert "profil.md : pas encore relu" in out
-    assert "profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
-    assert "projets.md : fichier absent" in out
+    assert "user_data/profil.md : pas encore relu" in out
+    assert "user_data/profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
+    assert "user_data/projets.md : fichier absent" in out
     assert "→ Lance /init-profil" in out
 
 
@@ -134,7 +136,7 @@ def test_main_with_every_file_says_the_profile_works(folder, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "Ton profil fonctionne déjà" in out
-    assert "profil.md : pas encore relu" in out
+    assert "user_data/profil.md : pas encore relu" in out
 
 
 def test_main_without_any_file_never_blocks(tmp_path, monkeypatch, capsys):
