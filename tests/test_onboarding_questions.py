@@ -165,6 +165,10 @@ def test_question_10_is_asked_once_per_education_entry(profile):
         "Licence Statistiques, École Exemple",
         "Université Exemple",
     ]
+    assert [item["school"] for item in questions] == [
+        "École Exemple",
+        "Université Exemple",
+    ]
     assert by_key(build_questions(profile), "misc")[0]["number"] == 12
 
 

@@ -61,6 +61,8 @@ These answers are accepted for every question where they make sense:
 
 Asked in this order, after question 0. The search questions come first, because they matter most and the user is most attentive at the start.
 
+The exact text of every message is written by Python in `work/questions.json` (`uv run init-profil`, #73), and the skill shows it as it is: two runs on the same archive always show the same messages. The location of the archive is split by code: `Paris, Île-de-France, France` proposes `Paris` on the CV and the zone `Île-de-France`.
+
 ### A. Recherche (section 2, never shown on a CV)
 
 | # | Question asked | Field | Expected format | Required |
@@ -84,7 +86,7 @@ A user can search in several areas, and the location shown on the CV depends on 
 
 Flow:
 
-1. The agent proposes the city found in the archive as the first zone: « Ton profil LinkedIn indique « Paris ». Zone 1 : Île-de-France, affichée « Paris » sur ton CV ? (`oui` ou ta correction) »
+1. The agent proposes the city and the zone found in the archive as the first zone: « Ton profil LinkedIn indique « Paris, Île-de-France, France ». Zone 1 : Île-de-France, affichée « Paris » sur ton CV ? » (`oui` or a correction)
 2. Then it asks: « Une autre zone ? (`non`, ou `zone → localisation`) ». It repeats until the user answers `non`, with 5 zones at most.
 3. When the CV location is a place where the user does not live yet, the agent suggests adding « (mobilité) ». The user decides.
 

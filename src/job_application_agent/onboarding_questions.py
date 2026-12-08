@@ -81,9 +81,9 @@ def message(number: int, total: int, question: str, expected: str) -> str:
 def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
     """Every onboarding message, in order, ready to be shown as it is."""
     educations = [
-        name
-        for name in (education_name(item) for item in profile.get("education") or [])
-        if name
+        (name, item["school"]["value"])
+        for item in profile.get("education") or []
+        if (name := education_name(item))
     ]
     total = TOTAL_QUESTIONS if educations else TOTAL_QUESTIONS - 1
     proposed_zone = split_location(
@@ -176,12 +176,13 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
             f"une URL qui commence par `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
             proposed=None,
         )
-    for name in educations:
+    for name, school in educations:
         add(
             "education_fields",
             f"Quel est le domaine d'études de « {name} » ?",
             f"texte libre, {HIDE_OR_SKIP}.",
             education=name,
+            school=school,
         )
     add(
         "style_sources",

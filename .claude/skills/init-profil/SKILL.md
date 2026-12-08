@@ -35,58 +35,27 @@ Run `uv run init-profil "$ARGUMENTS"`, or `uv run init-profil` when no argument 
 - The message starts with `Aucune archive trouvée`: ask the user for the path of the `.zip`, then run `uv run init-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
 - Any other error: show the message as it is, and stop.
 
-## Step 2: prepare the questions
+## Step 2: read the questions
 
-Read `work/profile_data.json`. Use only:
-
-- `identity.location.value`: the city proposed for zone 1 (question 3);
-- `identity.websites`: a URL that starts with `https://github.com/`, proposed for question 9;
-- `education`: the school and degree of each entry, for question 10.
+Read `work/questions.json`, written by `init-profil` (issue #73). It holds `intro` and the list `questions`, in order. Each question has a `key` (the field of `work/onboarding_answers.json`) and a `text`, the exact message to show. Python wrote these texts from the archive: never read `work/profile_data.json` to prepare a question.
 
 ## Step 3: introduction
 
-Say, in French and in a few lines: there are 12 short questions, about 5 minutes; `passer` skips a question; `ne pas afficher` hides a value from documents (LinkedIn, GitHub and field of study only); every answer can be changed later in `profil.md`.
+Show `intro` as it is.
 
 ## Step 4: the questions
 
-Ask them in this order, with the exact wording below. Show the accepted answers when the format is fixed.
+Show the `text` of each question as it is, in the order of the file, one question per message. Never reword, shorten, complete or translate a text, and never add or remove a line: the same archive must always give the same messages. A question absent from the file is not asked (question 10 without any education entry).
 
-| # | Question | Key | Accepted answers |
-| --- | --- | --- | --- |
-| 1 | Quels postes vises-tu ? (3 au maximum, par ordre de priorité) | `target_roles` | 1 to 3 titles, comma-separated |
-| 2 | Quels types de contrat ? | `contract_types` | One or more of `CDI`, `CDD`, `freelance`, `alternance`, `stage` |
-| 3 | Où cherches-tu ? | `search_zones` | See below |
-| 4 | Quel rythme de télétravail ? | `remote` | `sur site`, `hybride`, `full remote`, `indifférent` |
-| 5 | Quelle est ta disponibilité ? | `availability` | `immédiate`, `préavis` |
-| 6 | As-tu une ambition à long terme ? | `long_term_ambition` | Free text, or `aucun` |
-| 7 | Y a-t-il des postes ou des entreprises que tu ne veux pas ? | `not_wanted` | Free text, or `aucun` |
-| 8 | Quelle est l'adresse de ton profil LinkedIn ? | `linkedin_url` | URL starting with `https://www.linkedin.com/in/` |
-| 9 | As-tu un profil GitHub ? | `github_url` | URL starting with `https://github.com/` |
-| 10 | Quel est le domaine d'études de « {formation} » ? | `education_fields` | Free text, once per education entry |
-| 11 | Sur quoi puis-je m'appuyer pour reprendre ton style d'écriture ? | `style_sources` | `posts`, `lettres`, `les deux`, `aucun` |
-| 12 | As-tu des centres d'intérêt, des participations à des concours de code ou des contributions open source à mettre sur ton CV ? | `misc` | One item per line, or `aucun` |
+Rules by `key`:
 
-### Question 3: search zones
-
-1. If `identity.location.value` is set, propose it: « Ton profil LinkedIn indique « {ville} ». Zone 1 : {zone}, affichée « {ville} » sur ton CV ? (`oui` ou ta correction) ». Otherwise, ask question 3 as written.
-2. Then ask: « Une autre zone ? (`non`, ou `zone → localisation`) ». Repeat until the user answers `non`, with 5 zones at most.
-3. When the CV location is a place where the user does not live yet, suggest adding « (mobilité) ». The user decides.
-
-### Question 9: GitHub
-
-If a GitHub URL was found in step 2, propose it: « J'ai trouvé {url} dans ton profil LinkedIn. C'est bien ton profil GitHub ? (`oui` ou ta correction) ».
-
-### Question 10: field of study
-
-Ask once per entry of `education`, naming it as « {degree}, {school} » (or the school alone without a degree). Skip the question when there is no entry.
-
-### Question 11: writing style
-
-Explain the four answers in one line each: `posts` (your LinkedIn posts), `lettres` (2 or 3 former cover letters that you place in `cover_letters/`), `les deux`, `aucun` (a neutral professional style).
-
-### Question 12: miscellaneous
-
-For each item, propose one type among `open source`, `concours` and `centre d'intérêt`, and let the user confirm. Never add an item or a detail the user did not give.
+- `search_zones`:
+  - When `proposed` is set and the user answers `oui`, zone 1 is `proposed.zone`, shown as `proposed.cv_location` on the CV. Any other answer is the user's correction: save it as given.
+  - Then show `follow_up` as it is. Repeat it until the user answers `non`, with 5 zones at most.
+  - When a CV location is a place where the user does not live yet, suggest adding « (mobilité) ». The user decides.
+- `github_url`: when `proposed` is set and the user answers `oui`, save the `proposed` URL. Any other answer is saved as given.
+- `education_fields`: one message per entry. Save the answer with the `school` of that entry: `{"school": "<school>", "field": "<answer>"}`.
+- `misc`: for each item, propose one type among `open source`, `concours` and `centre d'intérêt`, and let the user confirm. Never add an item or a detail the user did not give.
 
 ## Step 5: save the answers
 
