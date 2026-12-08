@@ -1,0 +1,21 @@
+# user_data
+
+**FR** · Ce dossier contient **toutes tes données personnelles** : ton export LinkedIn, ton profil, tes candidatures. Rien de ce que tu y mets n'est envoyé sur GitHub : seuls les fichiers `README.md` font partie du dépôt.
+
+| Dossier ou fichier | Contenu | Qui le remplit |
+| --- | --- | --- |
+| `linkedin_export/` | Ton export LinkedIn (`.zip`) | Toi |
+| `cover_letters/` | 2 ou 3 anciennes lettres de motivation (optionnel) | Toi |
+| `profil.md`, `experiences.md`, `projets.md` | Ton profil, à relire et corriger | `/init-profil`, puis toi |
+| `work/` | Fichiers de travail des commandes | L'agent |
+| `applications/` | Un dossier par candidature : CV, lettre, analyse de l'offre | L'agent |
+
+Pour **tout supprimer** en gardant les `README.md`, depuis la racine du dépôt (irréversible) :
+
+```bash
+git clean -fdX user_data/
+```
+
+---
+
+**EN** · This folder holds **all your personal data**: your LinkedIn export, your profile, your applications. Nothing you put here is sent to GitHub: only the `README.md` files belong to the repository. To **delete everything** and keep the `README.md` files, run `git clean -fdX user_data/` from the repository root (this cannot be undone).

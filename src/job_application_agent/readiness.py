@@ -95,9 +95,8 @@ def lines_label(lines: list[int]) -> str:
     return f"ligne {shown}" if len(lines) == 1 else f"lignes {shown}"
 
 
-def file_gaps(path: Path) -> list[Gap]:
-    """Every gap of one profile file."""
-    name = path.name
+def file_gaps(path: Path, name: str) -> list[Gap]:
+    """Every gap of one profile file, shown to the user as `name`."""
     if not path.exists():
         return [Gap(name, MISSING_FILE, ADVICE_MISSING_FILE)]
     text = path.read_text(encoding="utf-8")
@@ -117,7 +116,9 @@ def file_gaps(path: Path) -> list[Gap]:
 
 def find_gaps(root: Path = Path(".")) -> list[Gap]:
     """Every gap of the three profile files, in the folder `root`."""
-    return [gap for path in PROFILE_FILES for gap in file_gaps(root / path)]
+    return [
+        gap for path in PROFILE_FILES for gap in file_gaps(root / path, path.as_posix())
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

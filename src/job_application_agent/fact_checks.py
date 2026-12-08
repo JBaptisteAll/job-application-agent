@@ -1,6 +1,6 @@
 """Point the user to the numbers the AI may have invented (issue #25).
 
-`check-texts` (issue #26) checks the **form** of `work/ai_texts.json`. This
+`check-texts` (issue #26) checks the **form** of `user_data/work/ai_texts.json`. This
 module lists, without any AI call, the numbers that the user should check
 while reviewing: a number of an AI text that its source text does not hold,
 or a number that differs between an English text and its French version.

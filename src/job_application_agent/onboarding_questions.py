@@ -4,7 +4,7 @@ The `/init-profil` skill used to word the questions itself, from a table:
 two runs on the same archive showed different texts, and the second one
 proposed the whole LinkedIn location (`Paris, Île-de-France, France`) as the
 location of the CV. Python now prepares every message from
-`work/profile_data.json`, and the skill shows each one as it is.
+`user_data/work/profile_data.json`, and the skill shows each one as it is.
 
 - Question 3 proposes the city and the zone found in the archive, split by
   code: `Paris, Île-de-France, France` gives the city `Paris` and the zone
@@ -28,7 +28,7 @@ INTRO = (
     "- Réponds `passer` pour sauter une question.\n"
     "- Réponds `ne pas afficher` pour masquer une valeur de tes documents "
     "(uniquement pour LinkedIn, GitHub et le domaine d'études).\n"
-    "- Tu pourras modifier chaque réponse plus tard dans `profil.md`."
+    "- Tu pourras modifier chaque réponse plus tard dans `user_data/profil.md`."
 )
 
 OTHER_ZONE = (
@@ -189,7 +189,7 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
         "Sur quoi puis-je m'appuyer pour reprendre ton style d'écriture ?\n"
         "- `posts` : tes posts LinkedIn.\n"
         "- `lettres` : 2 ou 3 anciennes lettres de motivation, que tu places "
-        "dans `cover_letters/`.\n"
+        "dans `user_data/cover_letters/`.\n"
         "- `les deux` : tes posts et tes lettres.\n"
         "- `aucun` : un style professionnel neutre.",
         "`posts`, `lettres`, `les deux` ou `aucun`.",

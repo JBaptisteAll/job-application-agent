@@ -23,20 +23,23 @@ from job_application_agent.entries_writer import (
     render_experiences,
     render_projects,
 )
+from job_application_agent.paths import (
+    AI_TEXTS_PATH,
+    ANSWERS_PATH,
+    EXPERIENCES_PATH,
+    PROFIL_PATH,
+    PROFILE_DATA_PATH,
+    PROJECTS_PATH,
+)
 from job_application_agent.profile_writer import ABOUT_FR, TO_COMPLETE, render_profil
-
-WORK = Path("work")
-PROFILE_DATA_PATH = WORK / "profile_data.json"
-ANSWERS_PATH = WORK / "onboarding_answers.json"
-AI_TEXTS_PATH = WORK / "ai_texts.json"
 
 MISSING_FIGURE = "[CHIFFRE ?]"
 
 # Each output file, with the function that builds it and its "About" text.
 OUTPUTS = {
-    Path("profil.md"): (render_profil, ABOUT_FR),
-    Path("experiences.md"): (render_experiences, ABOUT_EXPERIENCES_FR),
-    Path("projets.md"): (render_projects, ABOUT_PROJECTS_FR),
+    PROFIL_PATH: (render_profil, ABOUT_FR),
+    EXPERIENCES_PATH: (render_experiences, ABOUT_EXPERIENCES_FR),
+    PROJECTS_PATH: (render_projects, ABOUT_PROJECTS_FR),
 }
 
 
@@ -106,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     # Every file is built before any is written, so that an error leaves no
     # half-written profile.
     for path, text in texts.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
     if not ai:

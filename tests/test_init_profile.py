@@ -14,6 +14,7 @@ from job_application_agent.init_profile import (
     find_latest_archive,
     main,
 )
+from job_application_agent.paths import ARCHIVE_FOLDER
 
 FICTIONAL_FILES = {
     "Profile.csv": (
@@ -125,9 +126,7 @@ def test_main_keeps_accents_readable_in_the_json(in_tmp):
 
 
 def test_main_finds_the_archive_without_a_path(in_tmp):
-    make_archive(
-        in_tmp / "linkedin_export" / "Complete_LinkedInDataExport_11-16-2026.zip"
-    )
+    make_archive(in_tmp / ARCHIVE_FOLDER / "Complete_LinkedInDataExport_11-16-2026.zip")
     assert main([]) == 0
     assert (in_tmp / OUTPUT_PATH).is_file()
 
@@ -152,4 +151,6 @@ def test_main_writes_the_questions_with_the_city_only(in_tmp, capsys):
     questions = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
     zone = next(q for q in questions["questions"] if q["key"] == "search_zones")
     assert zone["proposed"] == {"cv_location": "Lyon", "zone": "Auvergne-Rhône-Alpes"}
-    assert "Questions prêtes dans work/questions.json" in capsys.readouterr().out
+    assert (
+        "Questions prêtes dans user_data/work/questions.json" in capsys.readouterr().out
+    )

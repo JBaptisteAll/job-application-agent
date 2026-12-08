@@ -3,8 +3,8 @@
 This is the first step of the `/init-profil` Claude Code skill (issue #23).
 It finds the LinkedIn export, reads it with `read_archive`, builds the
 profile structure with `build_profile_data`, and saves it as JSON in
-`work/profile_data.json` for the next steps. It also writes the exact text
-of every onboarding question in `work/questions.json` (issue #73), so the
+`user_data/work/profile_data.json` for the next steps. It also writes the exact text
+of every onboarding question in `user_data/work/questions.json` (issue #73), so the
 skill shows them as they are. No AI is called here.
 
 Messages are in French for now. English texts are tracked in #55.
@@ -20,14 +20,17 @@ from typing import Any
 from job_application_agent.archive import ALLOWED_FILES, find_member, read_archive
 from job_application_agent.console import use_utf8_output
 from job_application_agent.onboarding_questions import build_questions
+from job_application_agent.paths import (
+    ARCHIVE_FOLDER,
+    PROFILE_DATA_PATH,
+    QUESTIONS_PATH,
+)
 from job_application_agent.profile_data import (
     archive_date_from_name,
     build_profile_data,
 )
 
-ARCHIVE_FOLDER = Path("linkedin_export")
-OUTPUT_PATH = Path("work") / "profile_data.json"
-QUESTIONS_PATH = Path("work") / "questions.json"
+OUTPUT_PATH = PROFILE_DATA_PATH
 
 
 class InitError(Exception):
@@ -43,8 +46,8 @@ def find_latest_archive(folder: Path) -> Path:
     archives = list(folder.rglob("*.zip")) if folder.is_dir() else []
     if not archives:
         raise InitError(
-            f"Aucune archive trouvée dans {folder.as_posix()}/. "
-            "Indique le chemin du .zip."
+            f"Aucune archive trouvée dans {folder.as_posix()}/. Dépose ton "
+            "export LinkedIn (.zip) dans ce dossier, ou indique son chemin."
         )
     return max(
         archives, key=lambda path: (archive_date_from_name(path) or "", path.name)

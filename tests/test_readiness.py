@@ -2,6 +2,7 @@
 
 import pytest
 
+from job_application_agent.paths import USER_DATA
 from job_application_agent.readiness import (
     find_gaps,
     is_reviewed,
@@ -22,11 +23,13 @@ def profile_file(reviewed: str = "true", body: str = "Texte complet.\n") -> str:
 
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
-    """A folder with the three files complete and reviewed."""
+    """`user_data/`, with the three files complete and reviewed."""
+    folder = tmp_path / USER_DATA
+    folder.mkdir()
     for name in ("profil.md", "experiences.md", "projets.md"):
-        (tmp_path / name).write_text(profile_file(), encoding="utf-8")
+        (folder / name).write_text(profile_file(), encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    return tmp_path
+    return folder
 
 
 def messages(gaps) -> list[tuple[str, str]]:
@@ -74,12 +77,14 @@ def test_lines_label(lines, expected):
 
 
 def test_complete_and_reviewed_files_have_no_gap(folder):
-    assert find_gaps(folder) == []
+    assert find_gaps(folder.parent) == []
 
 
 def test_missing_files_are_listed(folder):
     (folder / "projets.md").unlink()
-    assert messages(find_gaps(folder)) == [("projets.md", "fichier absent")]
+    assert messages(find_gaps(folder.parent)) == [
+        ("user_data/projets.md", "fichier absent")
+    ]
 
 
 def test_every_gap_is_listed_with_its_lines(folder):
@@ -87,10 +92,10 @@ def test_every_gap_is_listed_with_its_lines(folder):
     (folder / "profil.md").write_text(profile_file("false", body), encoding="utf-8")
     body = "- Gain de [CHIFFRE ?] heures par semaine\n"
     (folder / "experiences.md").write_text(profile_file(body=body), encoding="utf-8")
-    assert messages(find_gaps(folder)) == [
-        ("profil.md", "pas encore relu"),
-        ("profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
-        ("experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
+    assert messages(find_gaps(folder.parent)) == [
+        ("user_data/profil.md", "pas encore relu"),
+        ("user_data/profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
+        ("user_data/experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
     ]
 
 
@@ -99,7 +104,7 @@ def test_every_gap_comes_with_an_advice(folder):
         profile_file("false", "[À COMPLÉTER] [CHIFFRE ?]\n"), encoding="utf-8"
     )
     (folder / "projets.md").unlink()
-    gaps = find_gaps(folder)
+    gaps = find_gaps(folder.parent)
     assert len(gaps) == 4
     assert all(gap.advice for gap in gaps)
 
@@ -120,9 +125,9 @@ def test_main_lists_the_gaps_and_never_blocks(folder, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "Il manque des fichiers de profil" in out
-    assert "profil.md : pas encore relu" in out
-    assert "profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
-    assert "projets.md : fichier absent" in out
+    assert "user_data/profil.md : pas encore relu" in out
+    assert "user_data/profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
+    assert "user_data/projets.md : fichier absent" in out
     assert "→ Lance /init-profil" in out
 
 
@@ -131,7 +136,7 @@ def test_main_with_every_file_says_the_profile_works(folder, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "Ton profil fonctionne déjà" in out
-    assert "profil.md : pas encore relu" in out
+    assert "user_data/profil.md : pas encore relu" in out
 
 
 def test_main_without_any_file_never_blocks(tmp_path, monkeypatch, capsys):

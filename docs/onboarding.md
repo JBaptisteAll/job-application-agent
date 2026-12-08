@@ -61,7 +61,7 @@ These answers are accepted for every question where they make sense:
 
 Asked in this order, after question 0. The search questions come first, because they matter most and the user is most attentive at the start.
 
-The exact text of every message is written by Python in `work/questions.json` (`uv run init-profil`, #73), and the skill shows it as it is: two runs on the same archive always show the same messages. The location of the archive is split by code: `Paris, Île-de-France, France` proposes `Paris` on the CV and the zone `Île-de-France`.
+The exact text of every message is written by Python in `user_data/work/questions.json` (`uv run init-profil`, #73), and the skill shows it as it is: two runs on the same archive always show the same messages. The location of the archive is split by code: `Paris, Île-de-France, France` proposes `Paris` on the CV and the zone `Île-de-France`.
 
 ### A. Recherche (section 2, never shown on a CV)
 
@@ -133,11 +133,11 @@ Cover letters written by AI tend to sound the same. The agent can instead follow
 | Answer | Source | What it brings |
 | --- | --- | --- |
 | `posts` | `Shares.csv` from the archive | Vocabulary and rhythm |
-| `lettres` | 2 or 3 former cover letters (PDF or DOCX) placed by the user in `cover_letters/` | Register and structure |
+| `lettres` | 2 or 3 former cover letters (PDF or DOCX) placed by the user in `user_data/cover_letters/` | Register and structure |
 | `les deux` | Both | Letters for register and structure, posts for vocabulary and rhythm |
 | `aucun` | None | Section 12 is left out, and cover letters use a neutral professional style |
 
-If the user answers `lettres` or `les deux` and `cover_letters/` is empty, the agent says so and builds the portrait at the next run where letters are present.
+If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is empty, the agent says so and builds the portrait at the next run where letters are present.
 
 ### How posts are used
 
@@ -156,11 +156,11 @@ If the user answers `lettres` or `les deux` and `cover_letters/` is empty, the a
 
 ### Privacy
 
-`cover_letters/` contains personal data (companies, recipients, addresses). Like the archive, `profil.md`, `experiences.md` and `projets.md`, it is excluded by `.gitignore` and blocked by the pre-commit hook that prevents committing personal data files.
+`user_data/cover_letters/` contains personal data (companies, recipients, addresses). Like the archive and the three profile files, it lives in `user_data/`, which is excluded by `.gitignore` and blocked by the pre-commit hook that prevents committing personal data files (#81).
 
 ### Later: approved generated letters
 
-After each cover letter is generated, the agent displays a reminder: the user can copy the letter into `cover_letters/` if they want it to serve as a style model. The agent never copies it itself. Rules for these letters, including how the agent avoids imitating its own style, are tracked in #54.
+After each cover letter is generated, the agent displays a reminder: the user can copy the letter into `user_data/cover_letters/` if they want it to serve as a style model. The agent never copies it itself. Rules for these letters, including how the agent avoids imitating its own style, are tracked in #54.
 
 ## Example
 

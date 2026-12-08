@@ -3,9 +3,9 @@
 The command `uv run write-profile` (module `write_profile`) calls this module
 at the end of the `/init-profil` skill (issue #26). The texts come from:
 
-- `work/profile_data.json`, the facts read from the archive (`init-profil`);
-- `work/onboarding_answers.json`, the checked answers (`check-answers`);
-- `work/ai_texts.json`, the texts written by the AI (titles, strengths,
+- `user_data/work/profile_data.json`, the facts read from the archive (`init-profil`);
+- `user_data/work/onboarding_answers.json`, the checked answers (`check-answers`);
+- `user_data/work/ai_texts.json`, the texts written by the AI (titles, strengths,
   skill names and featured skills, translations, writing style portrait).
 
 The AI never writes `profil.md` itself: it only fills `ai_texts.json`, and

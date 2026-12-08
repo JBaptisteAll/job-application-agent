@@ -2,7 +2,7 @@
 
 > Status: phase 1 specification. Related issues: #14 (this document), #15 (archive files), #16 (onboarding), #24 (contradictions), #25 (condensed texts and translations), #55 (English interface texts), #57 (experience and project files), #18 (CV template).
 
-`profil.md` is the main profile file of the user. Every later step reads it: CV, cover letter and offer scoring. Experiences and projects are stored in two companion files, `experiences.md` and `projets.md` (see [`experience-project-files.md`](experience-project-files.md)). This document defines its layout, its sections and fields, the source of each value, and how missing or hidden values are handled.
+`profil.md` is the main profile file of the user. Every later step reads it: CV, cover letter and offer scoring. Experiences and projects are stored in two companion files, `experiences.md` and `projets.md` (see [`experience-project-files.md`](experience-project-files.md)). The three files live in `user_data/`, with every other personal file (#81). This document defines its layout, its sections and fields, the source of each value, and how missing or hidden values are handled.
 
 ## Principles
 

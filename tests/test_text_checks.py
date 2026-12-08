@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.paths import WORK
 from job_application_agent.text_checks import (
     AI_TEXTS_PATH,
     PROFILE_DATA_PATH,
@@ -220,7 +221,7 @@ def test_stack_tool_outside_the_profile(profile, ai):
 def in_tmp(tmp_path, monkeypatch, profile, ai):
     """Run from an empty folder with the two fictional work files."""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "work").mkdir()
+    (tmp_path / WORK).mkdir(parents=True)
 
     def write(texts: dict) -> None:
         (tmp_path / AI_TEXTS_PATH).write_text(json.dumps(texts), encoding="utf-8")
