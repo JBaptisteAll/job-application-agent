@@ -10,6 +10,14 @@ special answers, without any AI call (issue #23):
 - `ne pas afficher` gives `[NE PAS AFFICHER]`, for LinkedIn, GitHub and the
   field of study only.
 
+Natural answers are accepted, so a clear answer never costs an extra
+question (issue #73):
+
+- the final punctuation is ignored: `indifférent.` is `indifférent`;
+- `non`, `aucune` and `rien` mean `aucun` for the optional free-text
+  questions (6, 7 and 12);
+- `non` means `ne pas afficher` for LinkedIn and GitHub (questions 8 and 9).
+
 An invalid answer is asked again once. The first run lists the invalid
 answers and changes nothing. The second run, with `--final`, replaces each
 answer that is still invalid by its placeholder, so onboarding never loops.
@@ -44,22 +52,35 @@ GITHUB_PREFIX = "https://github.com/"
 MAX_ROLES = 3
 MAX_ZONES = 5
 
+# Removed at the end of an answer: `indifférent.` is `indifférent`.
+FINAL_PUNCTUATION = " .!?;:,…"
+# Natural ways to say "nothing" or "no" (issue #73).
+NO_WORDS = ["non", "aucun", "aucune", "rien"]
+
 
 class InvalidAnswer(Exception):
     """An answer that does not match the expected format."""
 
 
 def simplify(text: str) -> str:
-    """Lowercase, remove accents and extra spaces, to compare keywords."""
+    """Lowercase, remove accents, extra spaces and the final punctuation.
+
+    Used to compare keywords: `Indifférent.` gives `indifferent`.
+    """
     without_accents = unicodedata.normalize("NFKD", text)
     without_accents = "".join(
         char for char in without_accents if not unicodedata.combining(char)
     )
-    return " ".join(without_accents.casefold().split())
+    return " ".join(without_accents.casefold().split()).rstrip(FINAL_PUNCTUATION)
 
 
 def is_keyword(answer: Any, keyword: str) -> bool:
     return isinstance(answer, str) and simplify(answer) == simplify(keyword)
+
+
+def is_no(answer: Any) -> bool:
+    """`non`, `aucun`, `aucune` or `rien`, with any case or final punctuation."""
+    return any(is_keyword(answer, word) for word in NO_WORDS)
 
 
 def is_skipped(answer: Any) -> bool:
@@ -72,10 +93,13 @@ def is_skipped(answer: Any) -> bool:
 
 
 def text(answer: Any) -> str:
-    """A non-empty text, with its extra spaces removed."""
-    if not isinstance(answer, str) or not answer.strip():
+    """A non-empty text, without extra spaces nor final punctuation."""
+    if not isinstance(answer, str):
         raise InvalidAnswer
-    return " ".join(answer.split())
+    cleaned = " ".join(answer.split()).rstrip(FINAL_PUNCTUATION)
+    if not cleaned:
+        raise InvalidAnswer
+    return cleaned
 
 
 def text_list(answer: Any) -> list[str]:
@@ -84,7 +108,11 @@ def text_list(answer: Any) -> list[str]:
         answer = answer.split(",")
     if not isinstance(answer, list):
         raise InvalidAnswer
-    items = [" ".join(item.split()) for item in answer if isinstance(item, str)]
+    items = [
+        " ".join(item.split()).rstrip(FINAL_PUNCTUATION)
+        for item in answer
+        if isinstance(item, str)
+    ]
     if len(items) != len(answer):
         raise InvalidAnswer
     return [item for item in items if item]
@@ -103,6 +131,9 @@ def choice(answer: Any, choices: list[str]) -> str:
 
 
 def check_target_roles(answer: Any) -> list[str]:
+    if is_no(answer):
+        # A required question: `non` is not a job title, it is asked again.
+        raise InvalidAnswer
     roles = text_list(answer)
     if not 1 <= len(roles) <= MAX_ROLES:
         raise InvalidAnswer
@@ -161,7 +192,7 @@ def check_education_fields(answer: Any) -> list[dict[str, str]]:
 
 
 def check_misc(answer: Any) -> list[dict[str, str]] | str:
-    if is_keyword(answer, NONE):
+    if is_no(answer):
         return NONE
     if not isinstance(answer, list):
         raise InvalidAnswer
@@ -179,7 +210,7 @@ def check_misc(answer: Any) -> list[dict[str, str]] | str:
 
 
 def check_free_text(answer: Any) -> str:
-    return NONE if is_keyword(answer, NONE) else text(answer)
+    return NONE if is_no(answer) else text(answer)
 
 
 @dataclass(frozen=True)
@@ -294,7 +325,9 @@ def check_answers(
         answer = raw.get(key)
         if is_skipped(answer):
             answers[key] = [] if key == "education_fields" else placeholder
-        elif is_keyword(answer, "ne pas afficher") and field.can_hide:
+        elif field.can_hide and (
+            is_keyword(answer, "ne pas afficher") or is_keyword(answer, "non")
+        ):
             answers[key] = HIDDEN
         else:
             try:
