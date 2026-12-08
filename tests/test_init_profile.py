@@ -8,6 +8,7 @@ import pytest
 
 from job_application_agent.init_profile import (
     OUTPUT_PATH,
+    QUESTIONS_PATH,
     InitError,
     check_archive,
     find_latest_archive,
@@ -138,3 +139,17 @@ def test_main_shows_a_clear_message_and_writes_nothing_on_error(in_tmp, capsys):
     assert "Fichier introuvable" in captured.err
     assert "Traceback" not in captured.err
     assert not (in_tmp / OUTPUT_PATH).exists()
+
+
+def test_main_writes_the_questions_with_the_city_only(in_tmp, capsys):
+    files = dict(FICTIONAL_FILES)
+    files["Profile.csv"] = (
+        "First Name,Last Name,Headline,Summary,Geo Location,Websites\n"
+        'Camille,Martin,Data Analyst,,"Lyon, Auvergne-Rhône-Alpes, France",\n'
+    )
+    zip_path = make_archive(in_tmp / "export.zip", files)
+    assert main([str(zip_path)]) == 0
+    questions = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
+    zone = next(q for q in questions["questions"] if q["key"] == "search_zones")
+    assert zone["proposed"] == {"cv_location": "Lyon", "zone": "Auvergne-Rhône-Alpes"}
+    assert "Questions prêtes dans work/questions.json" in capsys.readouterr().out

@@ -3,7 +3,9 @@
 This is the first step of the `/init-profil` Claude Code skill (issue #23).
 It finds the LinkedIn export, reads it with `read_archive`, builds the
 profile structure with `build_profile_data`, and saves it as JSON in
-`work/profile_data.json` for the next steps. No AI is called here.
+`work/profile_data.json` for the next steps. It also writes the exact text
+of every onboarding question in `work/questions.json` (issue #73), so the
+skill shows them as they are. No AI is called here.
 
 Messages are in French for now. English texts are tracked in #55.
 """
@@ -16,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.archive import ALLOWED_FILES, find_member, read_archive
+from job_application_agent.console import use_utf8_output
+from job_application_agent.onboarding_questions import build_questions
 from job_application_agent.profile_data import (
     archive_date_from_name,
     build_profile_data,
@@ -23,6 +27,7 @@ from job_application_agent.profile_data import (
 
 ARCHIVE_FOLDER = Path("linkedin_export")
 OUTPUT_PATH = Path("work") / "profile_data.json"
+QUESTIONS_PATH = Path("work") / "questions.json"
 
 
 class InitError(Exception):
@@ -65,13 +70,18 @@ def check_archive(zip_path: Path) -> None:
         raise InitError(f"Ce .zip ne ressemble pas à un export LinkedIn : {zip_path}")
 
 
+def write_json(data: dict[str, Any], path: Path) -> None:
+    """Save `data` as readable UTF-8 JSON, creating the folder if needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def write_profile_data(zip_path: Path, output_path: Path) -> dict[str, Any]:
     """Read the archive and save the profile structure as JSON."""
     data = build_profile_data(read_archive(zip_path), archive_date_from_name(zip_path))
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    write_json(data, output_path)
     return data
 
 
@@ -91,6 +101,7 @@ def summary(data: dict[str, Any], output_path: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="init-profil",
         description="Lit l'export LinkedIn et prépare la structure du profil.",
@@ -107,12 +118,14 @@ def main(argv: list[str] | None = None) -> int:
         zip_path = args.archive or find_latest_archive(ARCHIVE_FOLDER)
         check_archive(zip_path)
         data = write_profile_data(zip_path, OUTPUT_PATH)
+        write_json(build_questions(data), QUESTIONS_PATH)
     except InitError as error:
         print(error, file=sys.stderr)
         return 1
 
     print(f"Archive : {zip_path}")
     print(summary(data, OUTPUT_PATH))
+    print(f"Questions prêtes dans {QUESTIONS_PATH.as_posix()}")
     return 0
 
 

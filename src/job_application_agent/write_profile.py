@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import (
     ABOUT_EXPERIENCES_FR,
     ABOUT_PROJECTS_FR,
@@ -67,6 +68,7 @@ def count_in_body(text: str, about: str, placeholder: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="write-profile",
         description="Écrit profil.md, experiences.md et projets.md "

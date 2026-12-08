@@ -250,3 +250,63 @@ def test_main_fails_clearly_on_a_broken_file(in_tmp, capsys, content):
     write_answers(in_tmp, content)
     assert main([]) == 1
     assert "pas un objet JSON valide" in capsys.readouterr().err
+
+
+# --- Natural answers (issue #73) ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "raw", "expected"),
+    [
+        ("remote", "indifférent.", "indifférent"),
+        ("remote", "Indifférent !", "indifférent"),
+        ("availability", "préavis.", "préavis"),
+        ("style_sources", "les deux.", "les deux"),
+        ("contract_types", "CDI.", ["CDI"]),
+        ("contract_types", "CDI, alternance.", ["CDI", "alternance"]),
+        ("target_roles", "Data Analyst.", ["Data Analyst"]),
+        ("long_term_ambition", "Data Engineer.", "Data Engineer"),
+        (
+            "linkedin_url",
+            "https://www.linkedin.com/in/camille-martin.",
+            "https://www.linkedin.com/in/camille-martin",
+        ),
+    ],
+)
+def test_final_punctuation_is_ignored(key, raw, expected):
+    answers, invalid = check_answers(answers_with(**{key: raw}))
+    assert invalid == []
+    assert answers[key] == expected
+
+
+@pytest.mark.parametrize("skip", ["passer.", "Passer !"])
+def test_skip_with_punctuation_is_still_a_skip(skip):
+    answers, _ = check_answers(answers_with(remote=skip))
+    assert answers["remote"] == TO_COMPLETE
+
+
+@pytest.mark.parametrize("key", ["long_term_ambition", "not_wanted", "misc"])
+@pytest.mark.parametrize("raw", ["non", "Non.", "aucune", "rien", "aucun."])
+def test_no_means_none_for_optional_free_texts(key, raw):
+    answers, invalid = check_answers(answers_with(**{key: raw}))
+    assert invalid == []
+    assert answers[key] == NONE
+
+
+@pytest.mark.parametrize("key", ["linkedin_url", "github_url"])
+@pytest.mark.parametrize("raw", ["non", "Non.", "ne pas afficher."])
+def test_no_hides_the_links(key, raw):
+    answers, invalid = check_answers(answers_with(**{key: raw}))
+    assert invalid == []
+    assert answers[key] == HIDDEN
+
+
+@pytest.mark.parametrize("key", ["remote", "availability", "target_roles"])
+def test_no_is_still_refused_for_required_choices(key):
+    _, invalid = check_answers(answers_with(**{key: "non"}))
+    assert invalid == [key]
+
+
+def test_a_free_text_that_starts_with_no_is_kept():
+    answers, _ = check_answers(answers_with(not_wanted="Non merci aux ESN."))
+    assert answers["not_wanted"] == "Non merci aux ESN"
