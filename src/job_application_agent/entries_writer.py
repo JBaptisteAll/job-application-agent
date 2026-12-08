@@ -78,7 +78,7 @@ ABOUT_EXPERIENCES_FR = """\
 >
 > **Ce qu'il faut faire**
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.
-> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : aucun CV n'est généré tant qu'il en reste un.
+> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : tant qu'il en reste un, le point n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher une expérience ? Passe `Afficher : oui` à `Afficher : non`. Ne la supprime pas.
 > - Ne modifie jamais les identifiants (`exemple-sa-2024-03`, `b1`…) : l'agent s'en sert pour retrouver chaque point.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
@@ -92,7 +92,7 @@ ABOUT_PROJECTS_FR = """\
 >
 > **Ce qu'il faut faire**
 > - Relis chaque résumé en français **et** en anglais. Tu peux le modifier ou le compléter.
-> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule la phrase sans chiffre : aucun CV n'est généré tant qu'il en reste un.
+> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule la phrase sans chiffre : tant qu'il en reste un, la phrase n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher un projet ? Passe `Afficher : oui` à `Afficher : non`. Ne le supprime pas.
 > - Ne modifie jamais les identifiants (`suivi-ventes`…) : l'agent s'en sert pour retrouver chaque projet.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.

@@ -191,7 +191,7 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - The offer matches none of the search zones.
 - The oldest experience was removed in favour of a project, with both names.
 
-A `[CHIFFRE ?]` placeholder is different: it blocks generation, as defined in `experience-project-files.md`.
+A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
 
 ## Checks
 

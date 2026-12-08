@@ -4,6 +4,8 @@
 
 Génère des CV et des lettres de motivation adaptés à chaque offre d'emploi à partir d'une archive LinkedIn, avec relecture humaine.
 
+> **Votre responsabilité.** Les textes sont rédigés par une IA. Relisez chaque CV et chaque lettre de motivation avant de l'envoyer : vous restez responsable de son contenu. L'agent signale les chiffres à vérifier, mais il ne remplace jamais votre relecture.
+
 ## Installation pour le développement
 
 Ce dépôt utilise [pre-commit](https://pre-commit.com) pour lancer des vérifications avant chaque commit : mise en forme, analyse du code, détection de secrets, et blocage des fichiers volumineux ou contenant des données personnelles.
