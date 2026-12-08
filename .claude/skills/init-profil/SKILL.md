@@ -3,7 +3,7 @@ name: init-profil
 description: Set up the user's profile from their LinkedIn export, ask the onboarding questions, then write profil.md, experiences.md and projets.md. Run once, at the first use of the agent.
 disable-model-invocation: true
 argument-hint: "[path to the LinkedIn export .zip]"
-allowed-tools: Bash(uv run init-profil *) Bash(uv run check-answers *) Bash(uv run check-texts *) Bash(uv run write-profile *) PowerShell(uv run init-profil *) PowerShell(uv run check-answers *) PowerShell(uv run check-texts *) PowerShell(uv run write-profile *) Read Edit(work/**)
+allowed-tools: Bash(uv run init-profil *) Bash(uv run check-answers *) Bash(uv run check-texts *) Bash(uv run write-profile *) PowerShell(uv run init-profil *) PowerShell(uv run check-answers *) PowerShell(uv run check-texts *) PowerShell(uv run write-profile *) Read Edit(user_data/work/**)
 ---
 
 # /init-profil: profile setup
@@ -17,27 +17,27 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 - **Never suggest one choice over another.** When an answer matches none of the fixed choices, show all the choices again, without proposing the one you think the user meant.
 - **One question per message.** Wait for the answer before the next question.
 - **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…). Never send any data online.
-- **Write only `work/onboarding_answers.json` and `work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run write-profile` writes them.
+- **Write only `user_data/work/onboarding_answers.json` and `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run write-profile` writes them.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.
-- **If a command is refused or cannot run, stop** and tell the user why. Never go on with a `work/` file left by an earlier run: it may come from another archive.
+- **If a command is refused or cannot run, stop** and tell the user why. Never go on with a `user_data/work/` file left by an earlier run: it may come from another archive.
 
 ## Step 0: checks before starting
 
-1. If `profil.md` exists at the root of the repository, onboarding has already been done. Say so in French: the user edits `profil.md` directly to change an answer. Stop.
-2. If `work/onboarding_answers.json` exists, ask: « Des réponses d'un onboarding précédent existent déjà. Veux-tu recommencer (elles seront remplacées) ou t'arrêter ? ». Stop unless the user chooses to start again.
+1. If `user_data/profil.md` exists, onboarding has already been done. Say so in French: the user edits `user_data/profil.md` directly to change an answer. Stop.
+2. If `user_data/work/onboarding_answers.json` exists, ask: « Des réponses d'un onboarding précédent existent déjà. Veux-tu recommencer (elles seront remplacées) ou t'arrêter ? ». Stop unless the user chooses to start again.
 
 ## Step 1: read the archive
 
 Run `uv run init-profil "$ARGUMENTS"`, or `uv run init-profil` when no argument was given.
 
 - Exit code 0: go on to step 2.
-- The message starts with `Aucune archive trouvée`: ask the user for the path of the `.zip`, then run `uv run init-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
+- The message starts with `Aucune archive trouvée`: ask the user to drop the `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run init-profil`, or `uv run init-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
 - Any other error: show the message as it is, and stop.
 
 ## Step 2: read the questions
 
-Read `work/questions.json`, written by `init-profil` (issue #73). It holds `intro` and the list `questions`, in order. Each question has a `key` (the field of `work/onboarding_answers.json`) and a `text`, the exact message to show. Python wrote these texts from the archive: never read `work/profile_data.json` to prepare a question.
+Read `user_data/work/questions.json`, written by `init-profil` (issue #73). It holds `intro` and the list `questions`, in order. Each question has a `key` (the field of `user_data/work/onboarding_answers.json`) and a `text`, the exact message to show. Python wrote these texts from the archive: never read `user_data/work/profile_data.json` to prepare a question.
 
 ## Step 3: introduction
 
@@ -59,7 +59,7 @@ Rules by `key`:
 
 ## Step 5: save the answers
 
-Write `work/onboarding_answers.json`, in UTF-8, with this shape. Write `passer` for a skipped question and `ne pas afficher` when the user chose it.
+Write `user_data/work/onboarding_answers.json`, in UTF-8, with this shape. Write `passer` for a skipped question and `ne pas afficher` when the user chose it.
 
 ```json
 {
@@ -83,12 +83,12 @@ Write `work/onboarding_answers.json`, in UTF-8, with this shape. Write `passer` 
 Run `uv run check-answers`.
 
 - Exit code 0: go on to step 7.
-- Exit code 1 with `Réponses à redemander`: ask again **only** the questions listed, once each, with the expected format and the example given in the message. Update those answers in `work/onboarding_answers.json`, then run `uv run check-answers --final`. Never run `check-answers` without `--final` a second time.
+- Exit code 1 with `Réponses à redemander`: ask again **only** the questions listed, once each, with the expected format and the example given in the message. Update those answers in `user_data/work/onboarding_answers.json`, then run `uv run check-answers --final`. Never run `check-answers` without `--final` a second time.
 - Any other error: show the message as it is, and stop.
 
 ## Step 7: summary
 
-Read `work/onboarding_answers.json` again and show, in French:
+Read `user_data/work/onboarding_answers.json` again and show, in French:
 
 1. a table of the answers, as saved by `check-answers`;
 2. the fields to complete later (`[À COMPLÉTER]`), as listed by `check-answers`;
@@ -98,7 +98,7 @@ Then go on to step 8, without waiting for an answer.
 
 ## Step 8: write the texts
 
-Read `work/profile_data.json` and `work/onboarding_answers.json` again. Write `work/ai_texts.json`, in UTF-8, in three parts and in this order, reading for each part only the entries it needs:
+Read `user_data/work/profile_data.json` and `user_data/work/onboarding_answers.json` again. Write `user_data/work/ai_texts.json`, in UTF-8, in three parts and in this order, reading for each part only the entries it needs:
 
 1. the texts of `profil.md` and the skills;
 2. the experiences;
@@ -108,7 +108,7 @@ Read `work/profile_data.json` and `work/onboarding_answers.json` again. Write `w
 
 These rules come from `docs/experience-project-files.md` (no-invention rule). They apply to every text you write.
 
-- **Never add a fact** that is neither in `work/profile_data.json` nor in an answer: no tool, figure, result, responsibility or team size.
+- **Never add a fact** that is neither in `user_data/work/profile_data.json` nor in an answer: no tool, figure, result, responsibility or team size.
 - **Never estimate a figure.** When a figure would make a point stronger but is missing, write `[CHIFFRE ?]` in the point.
 - **Never inflate a role**: "a participé à" never becomes "a dirigé".
 - You may rewrite, structure and highlight, use the usual CV vocabulary and translate between French and English.
@@ -201,8 +201,8 @@ For each entry of `projects` whose `description.value` is set, add an object und
 Run `uv run check-texts`.
 
 - Exit code 0: go on to step 10.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
-- Exit code 1 with `Bloquant`: fix the listed problems in `work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
+- Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
 Never change a text because of the list `Chiffres à vérifier à la relecture`: these alerts are for the user only, and `check-texts` never asks you to fix them.
@@ -223,7 +223,7 @@ Show, in French:
 1. the counts of `[À COMPLÉTER]` and `[CHIFFRE ?]` of each file, as written by `write-profile`;
 2. the texts still to review listed by `check-texts --final`, if any;
 3. the numbers to check listed under `Chiffres à vérifier à la relecture`, if any, with their identifiers: these numbers are not in the archive, or differ between French and English, so the user checks that each one is true;
-4. the review steps: open `profil.md`, `experiences.md` and `projets.md`; check each text in French **and** in English; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
+4. the review steps: open `user_data/profil.md`, `user_data/experiences.md` and `user_data/projets.md`; check each text in French **and** in English; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
 
 End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
 

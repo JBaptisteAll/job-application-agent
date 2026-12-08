@@ -3,18 +3,17 @@
 .env.*
 !.env.example
 
-# LinkedIn archive and exports
+# Personal data: everything in user_data/ (issue #81), except the three
+# README.md files that explain the folders where the user drops files.
+user_data/**
+!user_data/**/
+!user_data/README.md
+!user_data/linkedin_export/README.md
+!user_data/cover_letters/README.md
+
+# Safety net: a LinkedIn archive or a CSV is never committed, wherever it is
 *.zip
 *.csv
-linkedin_export/
-
-# Generated personal data
-/profil.md
-/experiences.md
-/projets.md
-cover_letters/
-output/
-work/
 
 # Python
 .venv/

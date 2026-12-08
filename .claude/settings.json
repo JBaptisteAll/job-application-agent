@@ -9,7 +9,7 @@
       "PowerShell(uv run check-answers *)",
       "PowerShell(uv run check-texts *)",
       "PowerShell(uv run write-profile *)",
-      "Edit(work/**)"
+      "Edit(user_data/work/**)"
     ]
   }
 }

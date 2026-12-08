@@ -46,8 +46,8 @@ def find_latest_archive(folder: Path) -> Path:
     archives = list(folder.rglob("*.zip")) if folder.is_dir() else []
     if not archives:
         raise InitError(
-            f"Aucune archive trouvée dans {folder.as_posix()}/. "
-            "Indique le chemin du .zip."
+            f"Aucune archive trouvée dans {folder.as_posix()}/. Dépose ton "
+            "export LinkedIn (.zip) dans ce dossier, ou indique son chemin."
         )
     return max(
         archives, key=lambda path: (archive_date_from_name(path) or "", path.name)
