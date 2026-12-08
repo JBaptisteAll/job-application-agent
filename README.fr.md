@@ -6,6 +6,24 @@ Génère des CV et des lettres de motivation adaptés à chaque offre d'emploi �
 
 > **Votre responsabilité.** Les textes sont rédigés par une IA. Relisez chaque CV et chaque lettre de motivation avant de l'envoyer : vous restez responsable de son contenu. L'agent signale les chiffres à vérifier, mais il ne remplace jamais votre relecture.
 
+## Vos données personnelles
+
+Tous les fichiers personnels vivent dans `user_data/`. Rien de ce que vous y mettez n'est envoyé sur GitHub : le `.gitignore` et un hook pre-commit ne gardent que les `README.md` qui expliquent les dossiers.
+
+| Dossier ou fichier | Contenu | Rempli par |
+| --- | --- | --- |
+| `user_data/linkedin_export/` | Votre export LinkedIn (`.zip`) | Vous |
+| `user_data/cover_letters/` | 2 ou 3 anciennes lettres de motivation (optionnel) | Vous |
+| `user_data/profil.md`, `experiences.md`, `projets.md` | Votre profil, à relire et corriger | `/init-profil`, puis vous |
+| `user_data/work/` | Fichiers de travail des commandes | L'agent |
+| `user_data/applications/` | Un dossier par candidature, par exemple `decathlon_2026-12-08/` : CV, lettre, analyse de l'offre | L'agent |
+
+Pour supprimer tous les fichiers personnels en gardant les `README.md`, lancez depuis la racine du dépôt (irréversible) :
+
+```bash
+git clean -fdX user_data/
+```
+
 ## Installation pour le développement
 
 Ce dépôt utilise [pre-commit](https://pre-commit.com) pour lancer des vérifications avant chaque commit : mise en forme, analyse du code, détection de secrets, et blocage des fichiers volumineux ou contenant des données personnelles.

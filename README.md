@@ -6,6 +6,24 @@ Generates CVs and cover letters tailored to each job offer from a LinkedIn archi
 
 > **Your responsibility.** The texts are written by an AI. Read every CV and every cover letter before you send it: you remain responsible for its content. The agent lists the numbers to check, but it never replaces your review.
 
+## Your personal data
+
+Every personal file lives in `user_data/`. Nothing you put there is sent to GitHub: `.gitignore` and a pre-commit hook keep only the `README.md` files that explain the folders.
+
+| Folder or file | Content | Filled by |
+| --- | --- | --- |
+| `user_data/linkedin_export/` | Your LinkedIn export (`.zip`) | You |
+| `user_data/cover_letters/` | 2 or 3 former cover letters (optional) | You |
+| `user_data/profil.md`, `experiences.md`, `projets.md` | Your profile, to review and correct | `/init-profil`, then you |
+| `user_data/work/` | Work files of the commands | The agent |
+| `user_data/applications/` | One folder per application, such as `decathlon_2026-12-08/`: CV, cover letter, offer analysis | The agent |
+
+To delete every personal file and keep the `README.md` files, run from the repository root (this cannot be undone):
+
+```bash
+git clean -fdX user_data/
+```
+
 ## Development setup
 
 This repository uses [pre-commit](https://pre-commit.com) to run checks before every commit: formatting, linting, secret detection, and blocking of large or personal data files.

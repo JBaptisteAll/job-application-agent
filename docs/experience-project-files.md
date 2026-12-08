@@ -2,7 +2,7 @@
 
 > Status: phase 1 specification. Related issues: #57 (this document), #14 (`profil.md` structure), #16 (onboarding), #17 (editable areas), #18 (CV template), #24 (contradictions), #58 (GitHub repositories).
 
-Experiences and projects are stored in two dedicated files, `experiences.md` and `projets.md`, next to `profil.md`. The agent builds them once, at onboarding, with more content than a single CV needs. Each later application only selects, orders and adapts this content, so every CV comes from the same reviewed base. This document defines the layout and fields of both files, their identifiers, and the rule that keeps enriched texts true.
+Experiences and projects are stored in two dedicated files, `experiences.md` and `projets.md`, next to `profil.md` in `user_data/`. The agent builds them once, at onboarding, with more content than a single CV needs. Each later application only selects, orders and adapts this content, so every CV comes from the same reviewed base. This document defines the layout and fields of both files, their identifiers, and the rule that keeps enriched texts true.
 
 ## Principles
 
@@ -101,7 +101,7 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 
 ## How the files are written
 
-`uv run write-profile` writes `profil.md`, `experiences.md` and `projets.md` in one go, from the work files (#26). Python writes every line; the AI only provides its texts in `work/ai_texts.json`, attached to each entry by its identifier. For a location or a project name, the AI gives both versions; for a job title, only the English version, since the French version is always the archive title. In each case, a version identical to the archive is marked `src: linkedin`, a different one `src: ai`. The AI never fills a value missing from the archive. Bullet points are numbered `b1`, `b2`… by the code, in the order the AI gives them.
+`uv run write-profile` writes `profil.md`, `experiences.md` and `projets.md` in one go, from the work files (#26). Python writes every line; the AI only provides its texts in `user_data/work/ai_texts.json`, attached to each entry by its identifier. For a location or a project name, the AI gives both versions; for a job title, only the English version, since the French version is always the archive title. In each case, a version identical to the archive is marked `src: linkedin`, a different one `src: ai`. The AI never fills a value missing from the archive. Bullet points are numbered `b1`, `b2`… by the code, in the order the AI gives them.
 
 If one of the three files already exists, none is written without `--force`, so that the user's corrections are never lost.
 
