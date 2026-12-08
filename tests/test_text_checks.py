@@ -267,3 +267,30 @@ def test_main_unreadable_texts_are_blocking(in_tmp, tmp_path, capsys, content):
         (tmp_path / AI_TEXTS_PATH).write_text(content, encoding="utf-8")
     assert main(["--final"]) == 1
     assert "Bloquant" in capsys.readouterr().err
+
+
+def test_main_lists_number_alerts_without_asking_the_ai(in_tmp, ai, capsys):
+    bullet = ai["experiences"]["exemple-sa-2024-03"]["bullets"][0]
+    bullet["fr"] = "Conception de 12 tableaux de bord"
+    bullet["en"] = "Designed 12 dashboards"
+    in_tmp(ai)
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "Chiffres à vérifier à la relecture" in out
+    assert "exemple-sa-2024-03 · b1 FR : chiffres absents de l'archive : 12" in out
+
+
+def test_main_asks_the_ai_only_for_the_texts_to_review(in_tmp, ai, capsys):
+    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(100)
+    bullet = ai["experiences"]["exemple-sa-2024-03"]["bullets"][0]
+    bullet["fr"] = "Conception de 12 tableaux de bord"
+    bullet["en"] = "Designed 12 dashboards"
+    in_tmp(ai)
+    assert main([]) == 1
+    err = capsys.readouterr().err
+    assert "100 mots" in err
+    assert "chiffres absents" not in err
+    assert main(["--final"]) == 0
+    out = capsys.readouterr().out
+    assert "100 mots" in out
+    assert "chiffres absents de l'archive : 12" in out

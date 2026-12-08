@@ -29,7 +29,7 @@
 | `generated_on` | `2026-11-20` | Date the agent generated the file |
 | `reviewed` | `false` | Set to `true` by the user after the first review |
 
-On the first run, the agent generates `profil.md` and stops. It generates no CV or cover letter while `reviewed` is `false` (see #16). On later runs, reviewing the file is optional.
+On the first run, the agent generates `profil.md` and stops, so that the user reviews it. Later, a file with `reviewed: false` never blocks generation: the agent lists it, with an advice, among the gaps of the profile (`uv run check-ready`, #25).
 
 ## "About this file" text
 
@@ -41,7 +41,7 @@ This exact text follows the front matter (French version):
 > `profil.md` est la **source unique** de toutes tes candidatures : chaque CV et chaque lettre de motivation est généré à partir de ce fichier. Pour corriger une information (email, intitulé de poste, compétence…), corrige-la **ici**, jamais dans un CV ou une lettre déjà générés : la correction s'appliquera à tous les documents suivants.
 >
 > **Ce qu'il faut faire**
-> - Remplace chaque `[À COMPLÉTER]` : aucun CV n'est généré tant qu'il en reste un.
+> - Remplace chaque `[À COMPLÉTER]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
 > - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[NE PAS AFFICHER]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
 > - Relis les textes en français **et** en anglais.
 > - Tes expériences et tes projets sont dans `experiences.md` et `projets.md` : relis-les aussi.
@@ -75,7 +75,7 @@ Each value is followed by an HTML comment giving its source. HTML comments are h
 
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
-| `[À COMPLÉTER]` | Not answered yet | Generates no CV or cover letter while one remains |
+| `[À COMPLÉTER]` | Not answered yet | Never shown in a document: the value is left out, and the gap is listed with an advice (`uv run check-ready`) |
 | `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document, and keeps this choice when the archive changes |
 | `aucun` | Optional field with nothing to say (for example no long-term ambition) | Never blocks generation. Written when an optional onboarding question is skipped. |
 

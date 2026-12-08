@@ -4,6 +4,8 @@
 
 Generates CVs and cover letters tailored to each job offer from a LinkedIn archive, with human review.
 
+> **Your responsibility.** The texts are written by an AI. Read every CV and every cover letter before you send it: you remain responsible for its content. The agent lists the numbers to check, but it never replaces your review.
+
 ## Development setup
 
 This repository uses [pre-commit](https://pre-commit.com) to run checks before every commit: formatting, linting, secret detection, and blocking of large or personal data files.

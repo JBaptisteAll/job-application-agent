@@ -236,7 +236,9 @@ Run `uv run check-texts`.
 - Exit code 1 with `Bloquant`: fix the listed problems in `work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
-Keep the list of texts still to review shown by `check-texts --final`, for step 11.
+Never change a text because of the list `Chiffres à vérifier à la relecture`: these alerts are for the user only, and `check-texts` never asks you to fix them.
+
+Keep, for step 11, the list of texts still to review shown by `check-texts --final`, and the list `Chiffres à vérifier à la relecture` shown by the last `check-texts` run.
 
 ## Step 10: write the profile files
 
@@ -251,6 +253,9 @@ Show, in French:
 
 1. the counts of `[À COMPLÉTER]` and `[CHIFFRE ?]` of each file, as written by `write-profile`;
 2. the texts still to review listed by `check-texts --final`, if any;
-3. the review steps: open `profil.md`, `experiences.md` and `projets.md`; check each text in French **and** in English; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
+3. the numbers to check listed under `Chiffres à vérifier à la relecture`, if any, with their identifiers: these numbers are not in the archive, or differ between French and English, so the user checks that each one is true;
+4. the review steps: open `profil.md`, `experiences.md` and `projets.md`; check each text in French **and** in English; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
+
+End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
 
 Then stop. Never open, change or summarize the three files yourself.

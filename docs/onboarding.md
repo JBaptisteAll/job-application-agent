@@ -14,7 +14,7 @@ Onboarding is the short conversation the agent has with the user on the first ru
 
 ## When onboarding runs
 
-- **First run:** the agent parses the archive, pre-fills `profil.md`, asks the questions below and writes the answers. It then builds `experiences.md` (bullet point banks) and `projets.md` (project summaries), which needs no question. Finally, it stops and asks the user to review the three files. No CV or cover letter is generated while one of them still has `reviewed: false`.
+- **First run:** the agent parses the archive, pre-fills `profil.md`, asks the questions below and writes the answers. It then builds `experiences.md` (bullet point banks) and `projets.md` (project summaries), which needs no question. Finally, it stops and asks the user to review the three files. A file not reviewed yet never blocks generation: the agent lists it among the gaps of the profile, with an advice (`uv run check-ready`, #25).
 - **Cost:** the first run is the most expensive one, because the AI writes every bullet point and summary once. Later runs only select and adapt this content, so they are cheaper.
 - **Later runs:** no questions. The user edits `profil.md` directly. If a new archive adds an entry with missing values (for example a new education without a field of study), the agent writes `[À COMPLÉTER]` and lists the fields to complete, without asking. A new position or project gets its bullet points or summary, and `reviewed` goes back to `false` in the file concerned.
 

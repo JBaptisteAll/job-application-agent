@@ -3,9 +3,8 @@
 The `/init-profil` skill asks the AI to write its texts in
 `work/ai_texts.json` (titles, strengths, skill names, bullet points, project
 summaries, translations). Before `write-profile` turns them into the three
-profile files, this module checks their **form**, without any AI call
-(issue #26). Whether the texts tell the truth (numbers, tools) is checked by
-issue #25.
+profile files, this module checks their **form** (issue #26) and their
+**facts** (issue #25, `fact_checks.py`), without any AI call.
 
 Two levels of problems:
 
@@ -18,10 +17,14 @@ Two levels of problems:
   words is only flagged when the archive text of the project has 120 words
   or more: a short source gives a short summary, and asking for more words
   would push the AI to fill it.
+- **alerts**: a number that the source text does not hold, or that differs
+  between an English text and its French version (`fact_checks.py`). The AI
+  never fixes them: they are only listed for the user's review.
 
-The AI fixes the listed texts once. The second run, with `--final`, only
+The AI fixes the texts to review once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
-the skill never loops. This command never changes a file.
+the skill never loops. Alerts never stop a run: they are listed whenever the
+command succeeds. This command never changes a file.
 
 Messages are in French for now. English texts are tracked in #55.
 """
@@ -35,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.entries_writer import allowed_skills
+from job_application_agent.fact_checks import check_facts
 
 WORK = Path("work")
 PROFILE_DATA_PATH = WORK / "profile_data.json"
@@ -66,6 +70,7 @@ class Problem:
     field: str
     message: str
     blocking: bool = False
+    alert: bool = False
 
     def __str__(self) -> str:
         return f"- {self.where} · {self.field} : {self.message}"
@@ -338,6 +343,7 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
         *check_skills(profile, ai),
         *check_experiences(profile, ai),
         *check_projects(profile, ai),
+        *(Problem(*fact, alert=True) for fact in check_facts(profile, ai)),
     ]
 
 
@@ -362,6 +368,12 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
+ALERTS_TITLE = (
+    "Chiffres à vérifier à la relecture (absents de l'archive ou différents "
+    "entre FR et EN) :"
+)
+
+
 def report(title: str, problems: list[Problem]) -> str:
     return "\n".join([title, *(str(problem) for problem in problems)])
 
@@ -370,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
     parser = argparse.ArgumentParser(
         prog="check-texts",
-        description="Vérifie la forme des textes écrits par l'IA "
+        description="Vérifie la forme et les faits des textes écrits par l'IA "
         "avant l'écriture du profil.",
     )
     parser.add_argument(
@@ -390,20 +402,25 @@ def main(argv: list[str] | None = None) -> int:
 
     problems = check_texts(profile, ai)
     blocking = [problem for problem in problems if problem.blocking]
+    alerts = [problem for problem in problems if problem.alert]
+    to_review = [p for p in problems if not p.blocking and not p.alert]
     if blocking:
         print(
             report("Bloquant, à corriger avant write-profile :", blocking),
             file=sys.stderr,
         )
         return 1
-    if problems and not args.final:
+    if to_review and not args.final:
         print(
-            report("Textes à reprendre (une seule fois) :", problems), file=sys.stderr
+            report("Textes à reprendre (une seule fois) :", to_review),
+            file=sys.stderr,
         )
         return 1
-    if problems:
-        print(report("Textes vérifiés. À relire dans les fichiers :", problems))
-    else:
+    if to_review:
+        print(report("Textes vérifiés. À relire dans les fichiers :", to_review))
+    if alerts:
+        print(report(ALERTS_TITLE, alerts))
+    if not to_review and not alerts:
         print("Textes vérifiés : aucun problème.")
     return 0
 

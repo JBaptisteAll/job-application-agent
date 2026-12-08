@@ -9,7 +9,7 @@ Experiences and projects are stored in two dedicated files, `experiences.md` and
 1. **Built once, selected many times.** Onboarding writes rich content: a bank of bullet points for each experience, a full summary for each project. For each job offer, the agent picks the most relevant content. What it may change on a CV is defined in #17.
 2. **Each piece of information in one place.** Company names, job titles, locations and dates of positions are written only in `experiences.md`. Project names, links and dates are written only in `projets.md`. `profil.md` only points to these files (see [`profil-structure.md`](profil-structure.md)).
 3. **Enriched, never invented.** The agent may rewrite and highlight, but every fact comes from the archive or from the user (see [No-invention rule](#no-invention-rule)).
-4. **Reviewed before use.** No CV or cover letter is generated while one of the three files still has `reviewed: false`.
+4. **Reviewed, never blocked.** The user reviews the three files and stays responsible for what they send. A file with `reviewed: false` or a placeholder never blocks generation: the agent lists each gap with an advice (`uv run check-ready`, #25), and a placeholder never ends up in a CV.
 5. **Same conventions as `profil.md`.** Front matter, "About this file" text, `<!-- src: ... -->` comments, placeholders, `YYYY-MM` dates, labels in the interface language with fixed internal keys, French and English texts. Everything defined in [`profil-structure.md`](profil-structure.md) applies here unless this document says otherwise.
 6. **No real data in the repository.** Like `profil.md`, the real files are never committed. This document only contains fictional examples.
 
@@ -28,7 +28,7 @@ This text follows the front matter of `experiences.md` (French version). `projet
 >
 > **Ce qu'il faut faire**
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.
-> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : aucun CV n'est généré tant qu'il en reste un.
+> - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : tant qu'il en reste un, le point n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher une expérience ? Passe `Afficher : oui` à `Afficher : non`. Ne la supprime pas.
 > - Ne modifie jamais les identifiants (`exemple-sa-2024-03`, `b1`…) : l'agent s'en sert pour retrouver chaque point.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
@@ -122,6 +122,19 @@ This rule applies to every text the AI writes in both files: bullet points, proj
 - inflates a role: "took part in" never becomes "led";
 - uses a skill missing from section 6 of `profil.md`.
 
+### Number alerts
+
+Before the files are written, `uv run check-texts` lists the numbers to check during the review (#25):
+
+- a number of a French text that its source does not hold: the experience's description, company, title, location and dates, the project's title and description, or the whole archive for the title and strengths;
+- a number that differs between an English text and its French version.
+
+The same number written another way is not listed: `825 000+`, `825,000` and `plus de 825 000` give the same value, and a unit glued after a number is ignored (`138K`, `4h`, `10x`).
+
+These are **alerts for the user**, never fixed by the AI and never blocking. Known limits: numbers written in words (`trois`) are not read, and a suffix is not a multiplier (`825k` is read as `825`).
+
+Names (tools, companies, places) are not checked by code: they change between languages (`Japon` and `Japan`, `SI` and `IT`, `J+1` and `D+1`), and a test on a real archive gave mostly false alerts. The user's review covers them.
+
 Example, from the archive text *"Création de tableaux de bord pour les équipes commerciales"*:
 
 | Bullet point | Verdict |
@@ -136,7 +149,7 @@ These files add one placeholder to those of [`profil-structure.md`](profil-struc
 
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
-| `[CHIFFRE ?]` | A figure the agent could not find | Generates no CV while one remains. The user replaces it with the real figure, or rewrites the point without it. |
+| `[CHIFFRE ?]` | A figure the agent could not find | The point or sentence is left out of every CV while one remains, and the gap is listed with an advice. The user replaces it with the real figure, or rewrites the point without it. |
 
 ## Later runs
 

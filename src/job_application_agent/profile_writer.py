@@ -141,7 +141,7 @@ ABOUT_FR = """\
 > `profil.md` est la **source unique** de toutes tes candidatures : chaque CV et chaque lettre de motivation est généré à partir de ce fichier. Pour corriger une information (email, intitulé de poste, compétence…), corrige-la **ici**, jamais dans un CV ou une lettre déjà générés : la correction s'appliquera à tous les documents suivants.
 >
 > **Ce qu'il faut faire**
-> - Remplace chaque `[À COMPLÉTER]` : aucun CV n'est généré tant qu'il en reste un.
+> - Remplace chaque `[À COMPLÉTER]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
 > - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[NE PAS AFFICHER]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
 > - Relis les textes en français **et** en anglais.
 > - Tes expériences et tes projets sont dans `experiences.md` et `projets.md` : relis-les aussi.
