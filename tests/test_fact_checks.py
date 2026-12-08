@@ -1,8 +1,12 @@
 """Tests for the fact checks of the AI texts (issue #25). Every text is fictional."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from job_application_agent.fact_checks import (
+    check_facts,
     extract_numbers,
     invented_names,
     invented_numbers,
@@ -201,3 +205,91 @@ def test_translation_that_adds_a_tool_is_flagged():
     french = "Nettoyage des données collectées."
     english = "Cleaned the collected data with Pandas."
     assert names_differ(french, english) == ([], ["Pandas"])
+
+
+# --- Placeholders --------------------------------------------------------------------
+
+
+def test_placeholders_are_not_facts():
+    text = "Gain de [CHIFFRE ?] heures pour [À COMPLÉTER]."
+    assert extract_numbers(text) == set()
+    assert name_candidates(text) == []
+
+
+# --- Every text of ai_texts.json -----------------------------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load(name: str) -> dict:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def profile():
+    data = load("profile_data_fictif.json")
+    data["experiences"][0]["description"]["value"] = (
+        "Tableaux de bord pour 3 équipes commerciales, suivi de 40 magasins."
+    )
+    return data
+
+
+@pytest.fixture
+def ai():
+    return load("ai_texts_fictif.json")
+
+
+def bullet(ai: dict, number: int) -> dict:
+    return ai["experiences"]["exemple-sa-2024-03"]["bullets"][number - 1]
+
+
+def test_faithful_fictional_texts_have_no_fact_problem(profile, ai):
+    assert check_facts(profile, ai) == []
+
+
+def test_bullet_may_use_company_dates_and_skills(profile, ai):
+    bullet(ai, 1)["fr"] = "Chez Exemple SA depuis 2024, tableaux sous Power BI et dbt"
+    bullet(ai, 1)["en"] = "At Exemple SA since 2024, Power BI and dbt dashboards"
+    assert check_facts(profile, ai) == []
+
+
+def test_invented_number_and_tool_in_a_bullet_are_flagged(profile, ai):
+    bullet(ai, 2)["fr"] = "Suivi de 40 magasins et 12 rapports, collecte avec Scrapy"
+    bullet(ai, 2)["en"] = "Tracked 40 stores and 12 reports, collected with Scrapy"
+    assert check_facts(profile, ai) == [
+        ("exemple-sa-2024-03", "b2 FR", "chiffres absents de la source : 12"),
+        ("exemple-sa-2024-03", "b2 FR", "noms absents de la source : Scrapy"),
+    ]
+
+
+def test_translation_of_a_bullet_that_differs_is_flagged(profile, ai):
+    bullet(ai, 2)["fr"] = "Suivi de 40 magasins pour 3 équipes"
+    bullet(ai, 2)["en"] = "Tracked 40 stores for Exemple SA"
+    assert check_facts(profile, ai) == [
+        ("exemple-sa-2024-03", "b2 EN", "chiffres de la version FR perdus : 3"),
+        (
+            "exemple-sa-2024-03",
+            "b2 EN",
+            "noms absents de la version FR : Exemple, SA",
+        ),
+    ]
+
+
+def test_invented_fact_in_a_project_summary_is_flagged(profile, ai):
+    project = ai["projects"]["suivi-des-ventes"]
+    project["summary_fr"] = "Tableau de bord Python et Kubernetes pour 25 régions."
+    project["summary_en"] = "Python and Kubernetes dashboard for 25 regions."
+    assert check_facts(profile, ai) == [
+        ("suivi-des-ventes", "summary_fr", "chiffres absents de la source : 25"),
+        ("suivi-des-ventes", "summary_fr", "noms absents de la source : Kubernetes"),
+    ]
+
+
+def test_title_and_strengths_are_checked_against_the_whole_archive(profile, ai):
+    ai["strengths_fr"] = (
+        "Analyste formée à l'École Exemple, bénévole chez Exempleville."
+    )
+    ai["strengths_en"] = "Analyst trained at École Exemple, volunteer at Exempleville."
+    assert check_facts(profile, ai) == [
+        ("ai_texts.json", "strengths_fr", "noms absents de la source : Exempleville"),
+    ]

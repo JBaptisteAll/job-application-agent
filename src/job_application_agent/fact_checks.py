@@ -47,6 +47,7 @@ Known limit: a plain capitalized tool name at the start of a sentence
 """
 
 import re
+from typing import Any
 
 # A number with thousands separators (space, non-breaking spaces, comma, dot)
 # followed by optional decimals, or a plain number with optional decimals.
@@ -56,7 +57,16 @@ _NUMBER = re.compile(
     r"(?:\d{1,3}(?:[   ,.]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
     r"(?![\w]|[.,]\d)"
 )
+# The placeholders written by the AI or the code are not facts.
+PLACEHOLDERS = ("[CHIFFRE ?]", "[À COMPLÉTER]")
 _THOUSANDS = re.compile(r"[   ,.](?=\d{3}(?:\D|$))")
+
+
+def without_placeholders(text: str) -> str:
+    """`"Gain de [CHIFFRE ?] heures"` gives `"Gain de   heures"`."""
+    for placeholder in PLACEHOLDERS:
+        text = text.replace(placeholder, " ")
+    return text
 
 
 def normalize_number(raw: str) -> str:
@@ -76,6 +86,7 @@ def extract_numbers(text: str | None) -> set[str]:
     """
     if not text:
         return set()
+    text = without_placeholders(text)
     return {normalize_number(match) for match in _NUMBER.findall(text)}
 
 
@@ -137,6 +148,7 @@ def _tokens(text: str | None) -> list[tuple[str, bool]]:
     """Each word of `text`, with `True` when it starts a sentence or a line."""
     if not text:
         return []
+    text = without_placeholders(text)
     found = []
     for match in _WORD_TOKEN.finditer(text):
         if text[match.end() : match.end() + 1] in ("'", "’"):
@@ -201,3 +213,142 @@ def names_differ(french: str | None, english: str | None) -> tuple[list, list]:
     `(["Exemple", "SA"], [])`: the client was lost in the translation.
     """
     return invented_names(french, english), invented_names(english, french)
+
+
+# --- Checking every text of ai_texts.json --------------------------------------------
+
+# A fact problem: (entry identifier, field, message), turned into a `Problem`
+# by `check-texts`. Plain tuples keep this module free of any import cycle.
+FactProblem = tuple[str, str, str]
+
+FILE_LABEL = "ai_texts.json"
+
+
+def _value(field: Any) -> str:
+    """The text of a `{value, source}` field of `profile_data.json`, or `""`."""
+    if isinstance(field, dict) and isinstance(field.get("value"), str):
+        return field["value"]
+    return ""
+
+
+def _all_values(data: Any) -> list[str]:
+    """Every text value of the archive, read from `profile_data.json`."""
+    if isinstance(data, dict):
+        if "value" in data and "source" in data:
+            return [data["value"]] if isinstance(data["value"], str) else []
+        return [text for item in data.values() for text in _all_values(item)]
+    if isinstance(data, list):
+        return [text for item in data for text in _all_values(item)]
+    return []
+
+
+def known_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
+    """Every skill name of the profile: archive names and the AI's FR/EN names."""
+    names = [_value(item) for item in profile.get("skills") or []]
+    for skill in ai.get("skills") or []:
+        names += [skill.get("name_fr"), skill.get("name_en")]
+        names += skill.get("merged") or []
+    return [name for name in names if isinstance(name, str) and name]
+
+
+def _joined(*texts: str) -> str:
+    """Texts joined as separate lines, so no word starts a sentence by mistake."""
+    return "\n".join(text for text in texts if text)
+
+
+def _check_source(
+    where: str, field: str, text: Any, source: str, known: list[str]
+) -> list[FactProblem]:
+    """A French text holds no number and no name missing from its source."""
+    if not isinstance(text, str):
+        return []
+    problems = []
+    numbers = invented_numbers(text, source)
+    if numbers:
+        problems.append(
+            (where, field, f"chiffres absents de la source : {', '.join(numbers)}")
+        )
+    names = invented_names(text, source, known)
+    if names:
+        problems.append(
+            (where, field, f"noms absents de la source : {', '.join(names)}")
+        )
+    return problems
+
+
+def _check_translation(
+    where: str, field: str, french: Any, english: Any
+) -> list[FactProblem]:
+    """An English text holds the same numbers and names as its French version."""
+    if not isinstance(french, str) or not isinstance(english, str):
+        return []
+    problems = []
+    for kind, (lost, added) in (
+        ("chiffres", numbers_differ(french, english)),
+        ("noms", names_differ(french, english)),
+    ):
+        if added:
+            problems.append(
+                (where, field, f"{kind} absents de la version FR : {', '.join(added)}")
+            )
+        if lost:
+            problems.append(
+                (where, field, f"{kind} de la version FR perdus : {', '.join(lost)}")
+            )
+    return problems
+
+
+def check_facts(profile: dict[str, Any], ai: dict[str, Any]) -> list[FactProblem]:
+    """Every fact problem of `ai_texts.json`, compared with `profile_data.json`.
+
+    - title and strengths: the French text against the whole archive;
+    - bullet points of an experience: against its description, company,
+      title, location and dates;
+    - project summary: against its title and description;
+    - every English text: against its French version.
+
+    Every French text may also use the profile skills. Locations, English
+    titles and project names are translations of a single field and are not
+    checked: `Londres` and `London` are the same fact.
+    """
+    known = known_skills(profile, ai)
+    archive = _joined(*_all_values(profile))
+    problems: list[FactProblem] = []
+
+    for base in ("title", "strengths"):
+        french, english = ai.get(f"{base}_fr"), ai.get(f"{base}_en")
+        problems += _check_source(FILE_LABEL, f"{base}_fr", french, archive, known)
+        problems += _check_translation(FILE_LABEL, f"{base}_en", french, english)
+
+    experiences = ai.get("experiences") or {}
+    for item in profile.get("experiences") or []:
+        texts = experiences.get(item.get("id"))
+        if not isinstance(texts, dict):
+            continue
+        source = _joined(
+            *(
+                _value(item.get(key))
+                for key in ("description", "company", "title", "location")
+            ),
+            *(_value(item.get(key)) for key in ("start", "end")),
+        )
+        for number, bullet in enumerate(texts.get("bullets") or [], start=1):
+            if not isinstance(bullet, dict):
+                continue
+            french, english = bullet.get("fr"), bullet.get("en")
+            where = item["id"]
+            problems += _check_source(where, f"b{number} FR", french, source, known)
+            problems += _check_translation(where, f"b{number} EN", french, english)
+
+    projects = ai.get("projects") or {}
+    for item in profile.get("projects") or []:
+        texts = projects.get(item.get("id"))
+        if not isinstance(texts, dict):
+            continue
+        source = _joined(_value(item.get("title")), _value(item.get("description")))
+        french, english = texts.get("summary_fr"), texts.get("summary_en")
+        where = item["id"]
+        problems += _check_source(where, "summary_fr", french, source, known)
+        problems += _check_translation(where, "summary_en", french, english)
+
+    return problems

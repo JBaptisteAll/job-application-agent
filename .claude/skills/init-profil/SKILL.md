@@ -233,6 +233,8 @@ Run `uv run check-texts`.
 
 - Exit code 0: go on to step 10.
 - Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
+  - A fact problem (`chiffres absents de la source`, `noms absents de la source`): remove the number or the name from the text, or replace the number with `[CHIFFRE ?]`. Never keep it, never look for another source to justify it.
+  - A translation problem (`absents de la version FR`, `de la version FR perdus`): make the English text hold the same numbers and names as the French one. Never change the French text to match the English one.
 - Exit code 1 with `Bloquant`: fix the listed problems in `work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 

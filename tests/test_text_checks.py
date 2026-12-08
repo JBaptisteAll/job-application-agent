@@ -267,3 +267,16 @@ def test_main_unreadable_texts_are_blocking(in_tmp, tmp_path, capsys, content):
         (tmp_path / AI_TEXTS_PATH).write_text(content, encoding="utf-8")
     assert main(["--final"]) == 1
     assert "Bloquant" in capsys.readouterr().err
+
+
+def test_main_lists_fact_problems_with_identifiers_for_review(in_tmp, ai, capsys):
+    bullet = ai["experiences"]["exemple-sa-2024-03"]["bullets"][0]
+    bullet["fr"] = "Conception de 12 tableaux de bord avec Scrapy"
+    bullet["en"] = "Designed 12 dashboards with Scrapy"
+    in_tmp(ai)
+    assert main([]) == 1
+    assert "Textes à reprendre (une seule fois)" in capsys.readouterr().err
+    assert main(["--final"]) == 0
+    out = capsys.readouterr().out
+    assert "exemple-sa-2024-03 · b1 FR : chiffres absents de la source : 12" in out
+    assert "exemple-sa-2024-03 · b1 FR : noms absents de la source : Scrapy" in out

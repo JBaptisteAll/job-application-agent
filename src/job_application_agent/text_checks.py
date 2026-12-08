@@ -3,9 +3,8 @@
 The `/init-profil` skill asks the AI to write its texts in
 `work/ai_texts.json` (titles, strengths, skill names, bullet points, project
 summaries, translations). Before `write-profile` turns them into the three
-profile files, this module checks their **form**, without any AI call
-(issue #26). Whether the texts tell the truth (numbers, tools) is checked by
-issue #25.
+profile files, this module checks their **form** (issue #26) and their
+**facts** (issue #25, `fact_checks.py`), without any AI call.
 
 Two levels of problems:
 
@@ -18,6 +17,9 @@ Two levels of problems:
   words is only flagged when the archive text of the project has 120 words
   or more: a short source gives a short summary, and asking for more words
   would push the AI to fill it.
+- **to review** too: a number or a name that the source text does not hold,
+  or an English text whose numbers and names differ from its French version
+  (`fact_checks.py`).
 
 The AI fixes the listed texts once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
@@ -35,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.entries_writer import allowed_skills
+from job_application_agent.fact_checks import check_facts
 
 WORK = Path("work")
 PROFILE_DATA_PATH = WORK / "profile_data.json"
@@ -338,6 +341,7 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
         *check_skills(profile, ai),
         *check_experiences(profile, ai),
         *check_projects(profile, ai),
+        *(Problem(*fact) for fact in check_facts(profile, ai)),
     ]
 
 
@@ -370,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
     parser = argparse.ArgumentParser(
         prog="check-texts",
-        description="Vérifie la forme des textes écrits par l'IA "
+        description="Vérifie la forme et les faits des textes écrits par l'IA "
         "avant l'écriture du profil.",
     )
     parser.add_argument(
