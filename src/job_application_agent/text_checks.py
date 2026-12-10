@@ -21,6 +21,13 @@ Two levels of problems:
   between an English text and its French version (`fact_checks.py`). The AI
   never fixes them: they are only listed for the user's review.
 
+With `--update` (issue #24), the command checks the texts of
+`/update-profil` instead: only the new experiences, projects and skills listed
+in `user_data/work/update_changes.json`, and the suggestions written for the
+descriptions that changed on LinkedIn (same rules: 3 to 8 points, 120 to 150
+words, numbers checked against the new text). The other entries are already
+in the profile: their texts are never asked again.
+
 The AI fixes the texts to review once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
 the skill never loops. Alerts never stop a run: they are listed whenever the
@@ -40,7 +47,11 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import allowed_skills
 from job_application_agent.fact_checks import check_facts
-from job_application_agent.paths import AI_TEXTS_PATH, PROFILE_DATA_PATH
+from job_application_agent.paths import (
+    AI_TEXTS_PATH,
+    PROFILE_DATA_PATH,
+    UPDATE_CHANGES_PATH,
+)
 
 MIN_BULLETS, MAX_BULLETS = 3, 8
 MIN_WORDS, MAX_WORDS = 120, 150
@@ -345,6 +356,141 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
     ]
 
 
+# --- Update mode (`--update`, issue #24) ---------------------------------------
+
+
+def only(entries: list[dict[str, Any]], ids: list[str]) -> list[dict[str, Any]]:
+    return [item for item in entries if item.get("id") in ids]
+
+
+def check_suggestions_structure(
+    suggestions: Any, expected: dict[str, str]
+) -> list[Problem]:
+    """`suggestions`: an object indexed by the identifiers of changed entries."""
+    if suggestions is None:
+        return []
+    if not isinstance(suggestions, dict):
+        return [wrong_type(FILE_LABEL, "suggestions", "objet indexé par identifiant")]
+    problems = []
+    for entry_id, texts in suggestions.items():
+        if entry_id not in expected:
+            problems.append(
+                Problem(
+                    entry_id,
+                    "suggestions",
+                    "aucune description modifiée pour cet identifiant",
+                    True,
+                )
+            )
+        elif not isinstance(texts, dict):
+            problems.append(wrong_type(entry_id, "suggestions", "objet"))
+        elif expected[entry_id] == "experiences":
+            problems += check_bullets_structure(texts.get("bullets"), entry_id)
+        else:
+            problems += check_optional_text(
+                texts, ["summary_fr", "summary_en"], entry_id
+            )
+    return problems
+
+
+def check_suggestions(
+    profile: dict[str, Any], suggestions: dict[str, Any], expected: dict[str, str]
+) -> list[Problem]:
+    """Each changed description gets 3 to 8 points, or a 120 to 150 word summary."""
+    problems = []
+    descriptions = {
+        item["id"]: item["description"]["value"]
+        for section in ("experiences", "projects")
+        for item in profile[section]
+    }
+    for entry_id, section in expected.items():
+        where = f"{entry_id} (suggestion)"
+        texts = suggestions.get(entry_id)
+        if texts is None:
+            problems.append(missing(where, "suggestions"))
+            continue
+        if section == "projects":
+            words = count_words(descriptions.get(entry_id) or "")
+            for field in ("summary_fr", "summary_en"):
+                problems += check_summary(where, field, texts.get(field), words)
+            continue
+        bullets = texts.get("bullets") or []
+        if not MIN_BULLETS <= len(bullets) <= MAX_BULLETS:
+            problems.append(
+                Problem(
+                    where,
+                    "bullets",
+                    f"{len(bullets)} points (attendu {MIN_BULLETS} à {MAX_BULLETS})",
+                )
+            )
+        for number, bullet in enumerate(bullets, start=1):
+            for language in ("fr", "en"):
+                if is_missing(bullet.get(language)):
+                    problems.append(missing(where, f"b{number} {language.upper()}"))
+    return problems
+
+
+def check_update_texts(
+    profile: dict[str, Any], ai: dict[str, Any], plan: dict[str, Any]
+) -> list[Problem]:
+    """Every problem of the texts written by `/update-profil`.
+
+    `profile` is the data of the new archive, `plan` the content of
+    `update_changes.json`. Only the new entries and the suggestions are
+    checked: the texts of `profil.md` (title, strengths) are not asked.
+    """
+    expected = {
+        item["id"]: item["section"]
+        for item in plan.get("suggestions") or []
+        if isinstance(item, dict) and item.get("id")
+    }
+    blocking = [
+        *check_structure(profile, ai),
+        *check_suggestions_structure(ai.get("suggestions"), expected),
+    ]
+    if blocking:
+        return blocking
+
+    new_skills = set(plan.get("new_skills") or [])
+    new_entries = {
+        **profile,
+        "experiences": only(profile["experiences"], plan.get("new_experiences") or []),
+        "projects": only(profile["projects"], plan.get("new_projects") or []),
+    }
+    skills_only = {
+        **profile,
+        "skills": [item for item in profile["skills"] if item["value"] in new_skills],
+    }
+    suggestions = ai.get("suggestions") or {}
+    suggested = {
+        **profile,
+        "experiences": only(profile["experiences"], list(expected)),
+        "projects": only(profile["projects"], list(expected)),
+    }
+    suggestion_facts = check_facts(
+        suggested,
+        {
+            "experiences": {
+                k: v for k, v in suggestions.items() if expected.get(k) == "experiences"
+            },
+            "projects": {
+                k: v for k, v in suggestions.items() if expected.get(k) == "projects"
+            },
+        },
+    )
+    return [
+        *check_skills(skills_only, ai),
+        *check_experiences(new_entries, ai),
+        *check_projects(new_entries, ai),
+        *check_suggestions(profile, suggestions, expected),
+        *(Problem(*fact, alert=True) for fact in check_facts(new_entries, ai)),
+        *(
+            Problem(f"{fact[0]} (suggestion)", *fact[1:], alert=True)
+            for fact in suggestion_facts
+        ),
+    ]
+
+
 # --- Command ------------------------------------------------------------------
 
 
@@ -390,22 +536,33 @@ def main(argv: list[str] | None = None) -> int:
         help="ne s'arrête que sur les problèmes bloquants et liste les autres "
         "pour la relecture",
     )
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="vérifie seulement les textes de /update-profil (nouvelles entrées "
+        "et suggestions)",
+    )
     args = parser.parse_args(argv)
 
     try:
         profile = read_json(PROFILE_DATA_PATH)
         ai = read_json(AI_TEXTS_PATH)
+        plan = read_json(UPDATE_CHANGES_PATH) if args.update else {}
     except ReadError as error:
         print(f"Bloquant : {error}", file=sys.stderr)
         return 1
 
-    problems = check_texts(profile, ai)
+    if args.update:
+        problems = check_update_texts(profile, ai, plan)
+    else:
+        problems = check_texts(profile, ai)
+    next_step = "update-profil --apply" if args.update else "write-profile"
     blocking = [problem for problem in problems if problem.blocking]
     alerts = [problem for problem in problems if problem.alert]
     to_review = [p for p in problems if not p.blocking and not p.alert]
     if blocking:
         print(
-            report("Bloquant, à corriger avant write-profile :", blocking),
+            report(f"Bloquant, à corriger avant {next_step} :", blocking),
             file=sys.stderr,
         )
         return 1

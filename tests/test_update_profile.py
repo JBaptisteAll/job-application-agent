@@ -377,3 +377,18 @@ def test_apply_with_files_of_another_run_stops(written, capsys):
     assert main(["--apply"]) == 1
     assert "ne correspondent pas" in capsys.readouterr().err
     assert all(path.read_text("utf-8") == text for path, text in written.items())
+
+
+def test_removed_description_asks_no_suggestion(in_tmp):
+    positions = (
+        "Company Name,Title,Description,Location,Started On,Finished On\n"
+        "Exemple SA,Data Analyst,,Lyon,Mar 2024,\n"
+    )
+    (ARCHIVE_FOLDER / NEW_NAME).unlink()
+    make_archive(
+        ARCHIVE_FOLDER / NEW_NAME, {**PREVIOUS_FILES, "Positions.csv": positions}
+    )
+    assert main([]) == 0
+    changes = json.loads(UPDATE_CHANGES_PATH.read_text(encoding="utf-8"))
+    assert changes["suggestions"] == []
+    assert "Description modifiée sur LinkedIn" in report()

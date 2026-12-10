@@ -197,7 +197,11 @@ def changes_for_ai(
         "suggestions": [
             {"section": c.section, "id": c.label, "before": c.before, "after": c.after}
             for c in changes
-            if c.kind == CHANGED and (c.section, c.field) in SUGGESTION_FIELDS
+            # A description removed on LinkedIn gives no suggestion: the
+            # AI would have nothing to write from.
+            if c.kind == CHANGED
+            and (c.section, c.field) in SUGGESTION_FIELDS
+            and c.after
         ],
     }
 
