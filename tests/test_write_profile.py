@@ -1,10 +1,11 @@
 """Tests for the `write-profile` command. Every value comes from fictional fixtures."""
 
+import json
 from pathlib import Path
 
 import pytest
 
-from job_application_agent.paths import WORK
+from job_application_agent.paths import SNAPSHOT_PATH, WORK
 from job_application_agent.write_profile import (
     AI_TEXTS_PATH,
     ANSWERS_PATH,
@@ -82,3 +83,29 @@ def test_main_stops_on_invalid_json(in_tmp, capsys):
     (in_tmp / PROFILE_DATA_PATH).write_text("[1, 2]", encoding="utf-8")
     assert main([]) == 1
     assert "objet JSON valide" in capsys.readouterr().err
+
+
+def test_main_saves_the_profile_data_as_snapshot(in_tmp):
+    assert main([]) == 0
+    snapshot = json.loads((in_tmp / SNAPSHOT_PATH).read_text(encoding="utf-8"))
+    profile = json.loads((in_tmp / PROFILE_DATA_PATH).read_text(encoding="utf-8"))
+    assert snapshot == profile
+
+
+def test_main_saves_the_snapshot_with_force(in_tmp):
+    (in_tmp / PROFIL).write_text("mes corrections", encoding="utf-8")
+    assert main(["--force"]) == 0
+    assert (in_tmp / SNAPSHOT_PATH).exists()
+
+
+def test_main_keeps_the_snapshot_when_it_writes_nothing(in_tmp):
+    (in_tmp / PROFIL).write_text("mes corrections", encoding="utf-8")
+    (in_tmp / SNAPSHOT_PATH).write_text("ancienne copie", encoding="utf-8")
+    assert main([]) == 1
+    assert (in_tmp / SNAPSHOT_PATH).read_text(encoding="utf-8") == "ancienne copie"
+
+
+def test_main_saves_no_snapshot_on_error(in_tmp):
+    (in_tmp / ANSWERS_PATH).unlink()
+    assert main([]) == 1
+    assert not (in_tmp / SNAPSHOT_PATH).exists()
