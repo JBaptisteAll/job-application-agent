@@ -54,9 +54,9 @@ Read `user_data/work/profile_data.json`, the data of the new archive, but only t
 - `experiences`: for each identifier of `new_experiences`, the fields of "Experience texts" in the writing rules.
 - `projects`: for each identifier of `new_projects`, the fields of "Project texts" in the writing rules. The stack uses only the skill names of `skills` in `user_data/work/profile_data.json`.
 - `skills`: for each name of `new_skills`, an object with `name` copied **exactly**, `name_fr` and `name_en` (write the missing version). Never add `featured`: the user decides. Never add a skill that is not in `new_skills`.
-- `suggestions`: for each entry of `suggestions` in the plan, an object under its `id`, written **from the `after` text only**:
-  - an experience gets `bullets`: 3 to 8 points, each with `fr` and `en`, as in "Experience texts";
-  - a project gets `summary_fr` and `summary_en`, as in "Project texts".
+- `suggestions`: for each entry of `suggestions` in the plan, an object under its `id`. Compare `before` and `after` first: the user already has texts written from `before`, so a suggestion is only worth something for what changed.
+  - an experience gets `bullets`: **1 to 8** points, each with `fr` and `en`, **only for the facts that are new or changed in `after`**. Never repeat a fact that `before` already held: the user's bank already has it. One added sentence gives one point; a description rewritten from start to end can give more.
+  - a project gets `summary_fr` and `summary_en`, rewritten from the whole `after` text, as in "Project texts": a summary is one text, so it is written again in full.
 
   These are suggestions: they only go to the report, and the user copies what they like. Never write a fact of the `before` text that the `after` text no longer holds.
 
@@ -90,7 +90,7 @@ Write nothing else: no title, no strengths, no texts for entries that are alread
 Run `uv run check-texts --update`.
 
 - Exit code 0: go on to step 5.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. Never run `check-texts --update` without `--final` a second time. Never add facts to reach a number. When you change a text, change both languages.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. A suggestion with too few points is fixed with a point on a new fact of `after`, never with a fact `before` already held. Never run `check-texts --update` without `--final` a second time. Never add facts to reach a number. When you change a text, change both languages.
 - Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier, a suggestion for an entry that did not change, a wrong type), then run `uv run check-texts --update --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 

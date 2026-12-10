@@ -24,8 +24,9 @@ Two levels of problems:
 With `--update` (issue #24), the command checks the texts of
 `/update-profil` instead: only the new experiences, projects and skills listed
 in `user_data/work/update_changes.json`, and the suggestions written for the
-descriptions that changed on LinkedIn (same rules: 3 to 8 points, 120 to 150
-words, numbers checked against the new text). The other entries are already
+descriptions that changed on LinkedIn (1 to 8 points, for the new facts
+only; 120 to 150 words for a project summary; numbers checked against the
+new text). The other entries are already
 in the profile: their texts are never asked again.
 
 The AI fixes the texts to review once. The second run, with `--final`, only
@@ -54,6 +55,9 @@ from job_application_agent.paths import (
 )
 
 MIN_BULLETS, MAX_BULLETS = 3, 8
+# A suggestion only covers what changed in a description: one added sentence
+# gives one point (issue #24).
+MIN_SUGGESTED_BULLETS = 1
 MIN_WORDS, MAX_WORDS = 120, 150
 
 # The texts of `profil.md` that every profile needs.
@@ -396,7 +400,12 @@ def check_suggestions_structure(
 def check_suggestions(
     profile: dict[str, Any], suggestions: dict[str, Any], expected: dict[str, str]
 ) -> list[Problem]:
-    """Each changed description gets 3 to 8 points, or a 120 to 150 word summary."""
+    """Each changed description gets 1 to 8 points, or a 120 to 150 word summary.
+
+    Points only cover the facts that are new in the description, so one
+    added sentence gives one point. A project summary is one text: it is
+    written again in full.
+    """
     problems = []
     descriptions = {
         item["id"]: item["description"]["value"]
@@ -415,12 +424,13 @@ def check_suggestions(
                 problems += check_summary(where, field, texts.get(field), words)
             continue
         bullets = texts.get("bullets") or []
-        if not MIN_BULLETS <= len(bullets) <= MAX_BULLETS:
+        if not MIN_SUGGESTED_BULLETS <= len(bullets) <= MAX_BULLETS:
+            expected_range = f"{MIN_SUGGESTED_BULLETS} à {MAX_BULLETS}"
             problems.append(
                 Problem(
                     where,
                     "bullets",
-                    f"{len(bullets)} points (attendu {MIN_BULLETS} à {MAX_BULLETS})",
+                    f"{len(bullets)} points (attendu {expected_range})",
                 )
             )
         for number, bullet in enumerate(bullets, start=1):

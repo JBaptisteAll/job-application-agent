@@ -9,6 +9,8 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 - **Never add a fact** that is not in the sources the skill names (`user_data/work/profile_data.json`, the onboarding answers or `profil.md`): no tool, figure, result, responsibility or team size.
 - **Never estimate a figure.** When a figure would make a point stronger but is missing, write `[CHIFFRE ?]` in the point.
 - **Never inflate a role**: "a participé à" never becomes "a dirigé".
+- **Never state a result the source does not state.** A result verb (fiabilisé, amélioré, réduit, optimisé, sécurisé, accéléré, augmenté; improved, reduced, optimized, secured) needs that result written in the source. "Mise en place d'un suivi de la qualité des données" gives "Mis en place un suivi de la qualité des données", never "Fiabilisé la donnée": setting up monitoring is the fact, a more reliable data is a result nobody wrote.
+- **Never add an intensifier** the source does not hold: "en lien avec le CTO" never becomes "en lien direct avec le CTO"; no "complet", "entièrement", "fortement", "significativement" that the source does not say.
 - You may rewrite, structure and highlight, use the usual CV vocabulary and translate between French and English.
 - Write French texts in French and English texts in English, whatever the language of the archive.
 - The French and English versions of a text always contain the same facts.
@@ -19,11 +21,11 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 
 The texts are read by a recruiter who spends a few seconds on each CV. Your job is to make the **facts already present** sell, not to copy the description in other words.
 
-- **Show what each task brought**, using only what the description says or shows: time or money saved, revenue, a decision made easier, quality, client satisfaction, a risk avoided. A task without its purpose is a weak point.
+- **Show what each task brought, only when the source says it**: time or money saved, revenue, a decision made easier, quality, client satisfaction, a risk avoided, as written in the description (its purpose, its users, its result). When the description gives no purpose and no result, describe the action precisely and stop there, or add `[CHIFFRE ?]` where a measured impact would belong. Never deduce a result from an action.
 - **Put the strongest fact first**: the result when the description gives one, then how it was reached, then the tools.
 - **Aim at the target roles** given by the skill. Bring forward what they look for: in a data position, the business problem and its result; in a position outside data, what transfers to the target roles (analysis, KPIs, reporting, automation, client or commercial impact), when the description contains it.
 - **Regroup and rank** the facts of the description. Never rewrite it sentence by sentence, in its order.
-- **Use strong, precise verbs** (conçu, automatisé, réduit, fiabilisé, piloté when the role was leading). Avoid "Participé à", "Aidé à", "Chargé de" and "Responsable de": name the concrete contribution instead. Never turn a participation into a leading role.
+- **Use strong, precise verbs** for the action itself (conçu, automatisé, modélisé, déployé, piloté when the role was leading). A result verb follows the rule above: only with a result written in the source. Avoid "Participé à", "Aidé à", "Chargé de" and "Responsable de": name the concrete contribution instead. Never turn a participation into a leading role.
 - **Vary the openings.** Do not start every summary with a question, or every point with the same verb.
 
 Example, from a fictional description: *"Création de tableaux de bord pour les équipes commerciales. Mise à jour chaque semaine des fichiers de ventes. Réponse aux demandes de chiffres de la direction."*
@@ -34,6 +36,7 @@ Example, from a fictional description: *"Création de tableaux de bord pour les 
 | Donné aux équipes commerciales une vision des ventes mise à jour chaque semaine, grâce à des tableaux de bord dédiés | Good: same facts, what it brought first |
 | Fourni à la direction les chiffres de vente nécessaires à ses décisions, en `[CHIFFRE ?]` jours au lieu de `[CHIFFRE ?]` | Good: the impact is asked, not invented |
 | Augmenté les ventes de 15 % grâce à des tableaux de bord | Forbidden: result invented |
+| Fiabilisé les décisions de la direction grâce aux tableaux de bord | Forbidden: result deduced from the action |
 
 Example outside data, from *"Accueil des clients, gestion des réservations et traitement des réclamations."*: "Géré la relation client de la réservation au traitement des réclamations" sells the same facts better than "Accueilli les clients et géré les réservations".
 

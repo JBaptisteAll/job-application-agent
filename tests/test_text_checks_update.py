@@ -121,8 +121,22 @@ def test_missing_suggestion(profile, ai, plan):
     assert problem.where == "exemple-sa-2024-03 (suggestion)"
 
 
-def test_too_few_suggested_points(profile, ai, plan):
-    ai["suggestions"]["exemple-sa-2024-03"]["bullets"] = bullets("Un seul point")
+def test_one_suggested_point_is_enough(profile, ai, plan):
+    # One added sentence gives one point: the others are already in the bank.
+    ai["suggestions"]["exemple-sa-2024-03"]["bullets"] = bullets(
+        "Tableaux de bord pour 5 équipes"
+    )
+    assert check_update_texts(profile, ai, plan) == []
+
+
+def test_no_suggested_point(profile, ai, plan):
+    ai["suggestions"]["exemple-sa-2024-03"]["bullets"] = []
+    [problem] = check_update_texts(profile, ai, plan)
+    assert problem.message == "0 points (attendu 1 à 8)"
+
+
+def test_new_experience_still_needs_three_points(profile, ai, plan):
+    ai["experiences"]["autre-sa-2027-03"]["bullets"] = bullets("Un seul point")
     [problem] = check_update_texts(profile, ai, plan)
     assert problem.message == "1 points (attendu 3 à 8)"
 
