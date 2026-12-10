@@ -1,0 +1,119 @@
+---
+name: update-profil
+description: Bring a newer LinkedIn export into the existing profile. Adds the new experiences, projects, skills and certifications to profil.md, experiences.md and projets.md without changing any existing line, and reports what changed for the user to decide.
+disable-model-invocation: true
+argument-hint: "[path to the new LinkedIn export .zip]"
+allowed-tools: Bash(uv run update-profil *) Bash(uv run check-texts *) PowerShell(uv run update-profil *) PowerShell(uv run check-texts *) Read Edit(user_data/work/**)
+---
+
+# /update-profil: profile update from a newer archive
+
+You bring a newer LinkedIn export into a profile made by `/init-profil` (issue #24). Python compares the new archive with the previous one, adds the new entries to the profile files and writes the report. Your job is only to write the texts of the new entries, and suggestions for the descriptions that changed on LinkedIn.
+
+The rule of this update: **no existing line of the profile files ever changes**. What is new is added; what changed is reported, and the user decides.
+
+## Rules
+
+- **Speak French only.** Every message is in French. English texts are tracked in #55.
+- **Ask no onboarding question.** The answers of the onboarding live in `user_data/profil.md`: the user edits them there.
+- **Read only what this skill names.** Never open the export `.zip`, any other archive file, or `user_data/experiences.md` and `user_data/projets.md`. Never send any data online.
+- **Write only `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run update-profil --apply` adds to them.
+- **Never skip a step** and never run a command that this skill does not name.
+- **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.
+- **If a command is refused or cannot run, stop** and tell the user why.
+
+## Step 0: check before starting
+
+If `user_data/profil.md` does not exist, there is no profile to update. Say so in French: the first use goes through `/init-profil`. Stop.
+
+## Step 1: compare the archives
+
+Run `uv run update-profil "$ARGUMENTS"`, or `uv run update-profil` when no argument was given.
+
+- Exit code 0 with `déjà à jour` or `Rien n'a changé`: show the message as it is, and stop.
+- Exit code 0 with `nouveauté(s)`: go on to step 2.
+- The message starts with `Aucune archive trouvée`: ask the user to drop the new `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run update-profil`, or `uv run update-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
+- Any other error (no copy of the previous archive, an older archive…): show the message as it is, and stop.
+
+## Step 2: read the plan
+
+Read `user_data/work/update_changes.json`, written by step 1. It lists:
+
+- `new_experiences` and `new_projects`: the identifiers of the new entries;
+- `new_skills`: the archive names of the new skills;
+- `suggestions`: the experiences and projects whose description changed on LinkedIn, with the text `before` and `after`.
+
+Then read the line `Postes visés` of `user_data/profil.md`: these are the target roles. Read nothing else of this file.
+
+## Step 3: write the texts
+
+Read `.claude/skills/shared/writing-rules.md` in full, and apply every rule to every text you write. The target roles are the ones of step 2.
+
+Read `user_data/work/profile_data.json`, the data of the new archive, but only the entries listed in the plan. Then write `user_data/work/ai_texts.json` **from scratch**, in UTF-8, even when the plan lists nothing to write (then write `{}`): a file left by `/init-profil` holds other texts and must never be used here.
+
+- `experiences`: for each identifier of `new_experiences`, the fields of "Experience texts" in the writing rules.
+- `projects`: for each identifier of `new_projects`, the fields of "Project texts" in the writing rules. The stack uses only the skill names of `skills` in `user_data/work/profile_data.json`.
+- `skills`: for each name of `new_skills`, an object with `name` copied **exactly**, `name_fr` and `name_en` (write the missing version). Never add `featured`: the user decides. Never add a skill that is not in `new_skills`.
+- `suggestions`: for each entry of `suggestions` in the plan, an object under its `id`, written **from the `after` text only**:
+  - an experience gets `bullets`: 3 to 8 points, each with `fr` and `en`, as in "Experience texts";
+  - a project gets `summary_fr` and `summary_en`, as in "Project texts".
+
+  These are suggestions: they only go to the report, and the user copies what they like. Never write a fact of the `before` text that the `after` text no longer holds.
+
+Write nothing else: no title, no strengths, no texts for entries that are already in the profile.
+
+### Shape of the file
+
+```json
+{
+  "experiences": {
+    "autre-sa-2027-03": {
+      "title_en": "Analytics Engineer",
+      "location_fr": "Paris, France",
+      "location_en": "Paris, France",
+      "bullets": [{"fr": "...", "en": "..."}]
+    }
+  },
+  "projects": {},
+  "skills": [
+    {"name": "dbt", "name_fr": "dbt", "name_en": "dbt"}
+  ],
+  "suggestions": {
+    "exemple-sa-2024-03": {"bullets": [{"fr": "...", "en": "..."}]},
+    "suivi-des-ventes": {"summary_fr": "...", "summary_en": "..."}
+  }
+}
+```
+
+## Step 4: check the texts
+
+Run `uv run check-texts --update`.
+
+- Exit code 0: go on to step 5.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. Never run `check-texts --update` without `--final` a second time. Never add facts to reach a number. When you change a text, change both languages.
+- Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier, a suggestion for an entry that did not change, a wrong type), then run `uv run check-texts --update --final`. If it is still blocked, show the message as it is, and stop.
+- Any other error: show the message as it is, and stop.
+
+Never change a text because of the list `Chiffres à vérifier à la relecture`: these alerts are for the user only.
+
+Keep, for step 6, the texts still to review shown by `--final`, and the list `Chiffres à vérifier à la relecture` shown by the last run.
+
+## Step 5: add the new entries
+
+Run `uv run update-profil --apply`.
+
+- Exit code 0: go on to step 6.
+- Any error: show the message as it is, and stop. Never run step 1 again on your own.
+
+## Step 6: review
+
+Read `user_data/work/update_report.md` and show, in French:
+
+1. what was added, as listed under `Ajouté automatiquement`, and the files to review again (`reviewed: false`), as printed by `--apply`;
+2. the number of changes to report by hand, by section, and the entries missing from the new archive, in one line each: the details are in the report;
+3. the texts still to review listed by `check-texts --update --final`, if any, and the numbers to check listed under `Chiffres à vérifier à la relecture`, if any;
+4. where the full report is: `user_data/work/update_report.md`, with the suggestions to copy.
+
+End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
+
+Then stop. Never open, change or summarize the three profile files yourself.

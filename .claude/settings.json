@@ -5,10 +5,12 @@
       "Bash(uv run check-answers *)",
       "Bash(uv run check-texts *)",
       "Bash(uv run write-profile *)",
+      "Bash(uv run update-profil *)",
       "PowerShell(uv run init-profil *)",
       "PowerShell(uv run check-answers *)",
       "PowerShell(uv run check-texts *)",
       "PowerShell(uv run write-profile *)",
+      "PowerShell(uv run update-profil *)",
       "Edit(user_data/work/**)"
     ]
   }
