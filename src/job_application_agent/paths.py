@@ -36,6 +36,8 @@ PROFILE_DATA_PATH = WORK / "profile_data.json"
 QUESTIONS_PATH = WORK / "questions.json"
 ANSWERS_PATH = WORK / "onboarding_answers.json"
 AI_TEXTS_PATH = WORK / "ai_texts.json"
+UPDATE_CHANGES_PATH = WORK / "update_changes.json"
+UPDATE_REPORT_PATH = WORK / "update_report.md"
 
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
