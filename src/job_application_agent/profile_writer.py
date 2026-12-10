@@ -153,7 +153,7 @@ ABOUT_FR = """\
 > - `src: user` : saisie par toi ;
 > - `src: ai` : texte rédigé ou traduit par l'IA, à relire avec attention.
 >
-> Ils permettent à l'agent de savoir d'où vient chaque valeur, et de te signaler une contradiction quand ton archive LinkedIn change. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur : l'agent repère lui-même tes changements en comparant avec l'archive."""
+> Ils permettent à l'agent de savoir d'où vient chaque valeur. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur. Quand tu apportes une archive LinkedIn plus récente avec `/update-profil`, aucune de tes lignes n'est modifiée : les nouveautés sont ajoutées et les changements te sont listés dans un rapport."""
 
 
 # --- Small helpers ------------------------------------------------------------

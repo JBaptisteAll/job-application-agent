@@ -6,6 +6,7 @@ pre-commit hook protect them with a single rule:
 
     user_data/
     ├── profil.md, experiences.md, projets.md   the profile, reviewed by the user
+    ├── archive_snapshot.json   the profile data the profile was written from
     ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
     ├── cover_letters/     former cover letters, dropped by the user (optional)
     ├── work/              work files of the commands
@@ -35,11 +36,17 @@ PROFILE_DATA_PATH = WORK / "profile_data.json"
 QUESTIONS_PATH = WORK / "questions.json"
 ANSWERS_PATH = WORK / "onboarding_answers.json"
 AI_TEXTS_PATH = WORK / "ai_texts.json"
+UPDATE_CHANGES_PATH = WORK / "update_changes.json"
+UPDATE_REPORT_PATH = WORK / "update_report.md"
 
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
 PROJECTS_PATH = USER_DATA / "projets.md"
+
+# The profile data `write-profile` used, kept outside `work/` so that it
+# survives cleanups. `update-profil` compares a newer archive with it (#24).
+SNAPSHOT_PATH = USER_DATA / "archive_snapshot.json"
 
 # One folder per application (milestone 5).
 APPLICATIONS_FOLDER = USER_DATA / "applications"

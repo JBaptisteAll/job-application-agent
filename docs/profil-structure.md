@@ -1,6 +1,6 @@
 # `profil.md` structure
 
-> Status: phase 1 specification. Related issues: #14 (this document), #15 (archive files), #16 (onboarding), #24 (contradictions), #25 (condensed texts and translations), #55 (English interface texts), #57 (experience and project files), #18 (CV template).
+> Status: phase 1 specification. Related issues: #14 (this document), #15 (archive files), #16 (onboarding), #24 (profile update), #25 (condensed texts and translations), #55 (English interface texts), #57 (experience and project files), #18 (CV template).
 
 `profil.md` is the main profile file of the user. Every later step reads it: CV, cover letter and offer scoring. Experiences and projects are stored in two companion files, `experiences.md` and `projets.md` (see [`experience-project-files.md`](experience-project-files.md)). The three files live in `user_data/`, with every other personal file (#81). This document defines its layout, its sections and fields, the source of each value, and how missing or hidden values are handled.
 
@@ -8,7 +8,7 @@
 
 1. **Single source of truth.** `profil.md`, `experiences.md` and `projets.md` replace the three files of the current workflow (see [Replaced files](#replaced-files)). Every piece of information is written in one place only: `profil.md` points to the two other files instead of repeating their content.
 2. **Pre-filled, then corrected by the user.** The agent fills everything it can from the LinkedIn archive (see [`archive-files.md`](archive-files.md)). The user corrects `profil.md` itself, never a generated CV or cover letter, so every later document stays consistent.
-3. **Every value records its source.** This lets the agent detect contradictions when the archive changes (#24).
+3. **Every value records its source.** The user knows what to review (`src: ai`), and the agent knows where each value comes from. A newer archive never rewrites a value: see [`profile-update.md`](profile-update.md) (#24).
 4. **Facts once, texts in two languages.** Names, dates, links and contact details are written once. Texts used in documents have a French and an English version. The agent picks the version that matches the language of the job offer.
 5. **Labels in the interface language.** Section titles, field labels and the "About this file" text are written in the interface language chosen at onboarding (`interface_language`, see [`onboarding.md`](onboarding.md)). Code never relies on a label: every field has a fixed internal key, mapped to its label in each language. Only French labels exist for now; English labels are tracked in #55.
 6. **No real data in the repository.** The real `profil.md` is never committed. This document only contains a fictional example.
@@ -53,7 +53,7 @@ This exact text follows the front matter (French version):
 > - `src: user` : saisie par toi ;
 > - `src: ai` : texte rédigé ou traduit par l'IA, à relire avec attention.
 >
-> Ils permettent à l'agent de savoir d'où vient chaque valeur, et de te signaler une contradiction quand ton archive LinkedIn change. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur : l'agent repère lui-même tes changements en comparant avec l'archive.
+> Ils permettent à l'agent de savoir d'où vient chaque valeur. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur. Quand tu apportes une archive LinkedIn plus récente avec `/update-profil`, aucune de tes lignes n'est modifiée : les nouveautés sont ajoutées et les changements te sont listés dans un rapport.
 ```
 
 ## Source comments
@@ -69,14 +69,14 @@ Each value is followed by an HTML comment giving its source. HTML comments are h
 - For a single value, the comment is placed at the end of the line.
 - For a block of text, the comment is placed at the end of the line that introduces the block.
 - For a table row, the comment is placed inside the last cell, so the table still renders correctly.
-- The user never has to edit these comments. The agent detects user changes by comparing values with the archive (#24).
+- The user never has to edit these comments. When a newer archive is brought in, `/update-profil` compares it with the previous archive, never with the user's files, and never rewrites a line (see [`profile-update.md`](profile-update.md), #24).
 
 ## Placeholders and the required minimum
 
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
 | `[À COMPLÉTER]` | Not answered yet | Never shown in a document: the value is left out, and the gap is listed with an advice (`uv run check-ready`) |
-| `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document, and keeps this choice when the archive changes |
+| `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document. `/update-profil` never rewrites it. |
 | `aucun` | Optional field with nothing to say (for example no long-term ambition) | Never blocks generation. Written when an optional onboarding question is skipped. |
 
 - **Required minimum:** first name, last name, and at least one contact method among email, phone and LinkedIn. If all three contact methods are hidden, the agent explains why it cannot generate a CV.

@@ -1,6 +1,6 @@
 # Experience and project files
 
-> Status: phase 1 specification. Related issues: #57 (this document), #14 (`profil.md` structure), #16 (onboarding), #17 (editable areas), #18 (CV template), #24 (contradictions), #58 (GitHub repositories).
+> Status: phase 1 specification. Related issues: #57 (this document), #14 (`profil.md` structure), #16 (onboarding), #17 (editable areas), #18 (CV template), #24 (profile update), #58 (GitHub repositories).
 
 Experiences and projects are stored in two dedicated files, `experiences.md` and `projets.md`, next to `profil.md` in `user_data/`. The agent builds them once, at onboarding, with more content than a single CV needs. Each later application only selects, orders and adapts this content, so every CV comes from the same reviewed base. This document defines the layout and fields of both files, their identifiers, and the rule that keeps enriched texts true.
 
@@ -153,8 +153,11 @@ These files add one placeholder to those of [`profil-structure.md`](profil-struc
 
 ## Later runs
 
-- A new position or project in a new archive adds a new entry, with its own identifier and `reviewed` set back to `false` in the file concerned.
-- The agent never overwrites a point, a summary or a value written or corrected by the user. When the archive text of an existing entry changes, it flags the difference instead (#24).
+A newer archive is brought in with `/update-profil` (#24, see [`profile-update.md`](profile-update.md)):
+
+- A new position or project adds a new entry, with its own identifier, its AI texts and `reviewed` set back to `false` in the file concerned. It is inserted at its place, before the next known entry, or at the end of the file.
+- The agent never overwrites a point, a summary or a value written or corrected by the user. When the archive text of an existing entry changes, the report shows the text before and after, with AI suggestions for the new facts only. The user copies what they want.
+- An entry missing from the new archive is listed, never deleted: the user can set `Afficher : non`.
 
 ## Fictional examples
 

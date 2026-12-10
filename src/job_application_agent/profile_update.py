@@ -1,0 +1,135 @@
+"""Add new entries to the profile files without touching the user's lines (#24).
+
+`uv run update-profil --apply` calls these functions to bring the new
+entries of a newer archive into `profil.md`, `experiences.md` and
+`projets.md`. They work on the text of a file and return a new text: nothing
+here reads or writes a file, and no AI is called.
+
+The rule is that every existing line stays as it is, in the same order. New
+content is only inserted: whole entries before an existing entry, table rows
+after the last row of a table. Three kinds of lines may change:
+
+- `archive_date` and `reviewed` in the front matter;
+- a line that only says there is nothing yet (`aucun`, or the
+  "Aucune expérience dans l'archive." line), replaced by the new content.
+
+When the place to insert is not found, because the user renamed a section
+title, nothing is inserted at random: the caller lists the entry in the
+report, for the user to add.
+"""
+
+from collections.abc import Sequence
+
+FRONT_MATTER_LIMIT = "---"
+
+
+def split_lines(text: str) -> list[str]:
+    return text.split("\n")
+
+
+def join_lines(lines: list[str]) -> str:
+    return "\n".join(lines)
+
+
+def front_matter_end(lines: list[str]) -> int:
+    """Index of the closing `---` line, or -1 without a front matter."""
+    if not lines or lines[0] != FRONT_MATTER_LIMIT:
+        return -1
+    for index in range(1, len(lines)):
+        if lines[index] == FRONT_MATTER_LIMIT:
+            return index
+    return -1
+
+
+def set_front_matter(text: str, archive_date: str | None, unreviewed: bool) -> str:
+    """Set `archive_date`, and `reviewed: false` when `unreviewed` is True.
+
+    Only the lines of the front matter are read, so a line of the body that
+    looks the same is never changed.
+    """
+    lines = split_lines(text)
+    end = front_matter_end(lines)
+    for index in range(1, max(end, 1)):
+        if lines[index].startswith("archive_date:"):
+            lines[index] = f"archive_date: {archive_date or 'null'}"
+        elif unreviewed and lines[index].startswith("reviewed:"):
+            lines[index] = "reviewed: false"
+    return join_lines(lines)
+
+
+def heading_index(lines: list[str], entry_id: str) -> int:
+    """Index of the `### <id> : ...` line of an entry, or -1."""
+    prefix = f"### {entry_id} :"
+    for index, line in enumerate(lines):
+        if line.startswith(prefix):
+            return index
+    return -1
+
+
+def insert_entry(
+    text: str,
+    entry_id: str,
+    block: list[str],
+    order: Sequence[str],
+    empty_line: str,
+) -> str:
+    """Insert the block of a new entry, at its place in `order`.
+
+    `order` lists every identifier of the new archive, in the order of the
+    file. The block goes right before the first entry that follows it in
+    `order` and is already in the file. Without one, it goes at the end. A
+    file that only holds `empty_line` gets the block in place of that line.
+    An entry already in the file is never added twice.
+    """
+    lines = split_lines(text)
+    if heading_index(lines, entry_id) >= 0:
+        return text
+    position = list(order).index(entry_id) if entry_id in order else len(order)
+    for following in order[position + 1 :]:
+        index = heading_index(lines, following)
+        if index >= 0:
+            return join_lines(lines[:index] + block + [""] + lines[index:])
+    if empty_line in lines:
+        index = lines.index(empty_line)
+        return join_lines(lines[:index] + block + lines[index + 1 :])
+    while lines and lines[-1] == "":
+        lines.pop()
+    return join_lines([*lines, "", *block, ""])
+
+
+def section_bounds(lines: list[str], title: str) -> tuple[int, int] | None:
+    """First and last index (excluded) of a `## <title>` section, or None."""
+    heading = f"## {title}"
+    if heading not in lines:
+        return None
+    start = lines.index(heading)
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith("## "):
+        end += 1
+    return start, end
+
+
+def append_rows(
+    text: str, title: str, header: list[str], rows: list[str], empty_line: str
+) -> str | None:
+    """Add rows at the end of the table of a section of `profil.md`.
+
+    A section that only holds `empty_line` gets the header and the rows in
+    place of that line. Returns None when the section, or a place for the
+    rows, is not found: nothing is then inserted.
+    """
+    if not rows:
+        return text
+    lines = split_lines(text)
+    bounds = section_bounds(lines, title)
+    if bounds is None:
+        return None
+    start, end = bounds
+    table = [index for index in range(start + 1, end) if lines[index].startswith("|")]
+    if table:
+        last = table[-1]
+        return join_lines(lines[: last + 1] + rows + lines[last + 1 :])
+    for index in range(start + 1, end):
+        if lines[index] == empty_line:
+            return join_lines(lines[:index] + header + rows + lines[index + 1 :])
+    return None

@@ -7,6 +7,10 @@ each file are built by `profile_writer` and `entries_writer`, without AI.
 An existing profile file is never replaced without `--force`, so that the
 user's corrections are not lost. If one file exists, none is written: the
 three files always come from the same run.
+
+Once the three files are written, the profile data they come from is saved to
+`user_data/archive_snapshot.json`. A later `update-profil` compares a newer
+archive with this copy, to find what changed since (issue #24).
 """
 
 import argparse
@@ -30,6 +34,7 @@ from job_application_agent.paths import (
     PROFIL_PATH,
     PROFILE_DATA_PATH,
     PROJECTS_PATH,
+    SNAPSHOT_PATH,
 )
 from job_application_agent.profile_writer import ABOUT_FR, TO_COMPLETE, render_profil
 
@@ -67,6 +72,14 @@ def read_json(path: Path, required: bool = True) -> dict[str, Any]:
 def count_in_body(text: str, about: str, placeholder: str) -> int:
     """Count a placeholder, leaving out the "About" text that mentions it."""
     return text.count(placeholder) - about.count(placeholder)
+
+
+def save_snapshot(profile: dict[str, Any], path: Path = SNAPSHOT_PATH) -> None:
+    """Keep the profile data the files were written from, for `update-profil`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -111,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     for path, text in texts.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    save_snapshot(profile)
 
     if not ai:
         print(
