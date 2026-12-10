@@ -27,6 +27,12 @@ from typing import Any
 
 from job_application_agent.archive import read_archive
 from job_application_agent.console import use_utf8_output
+from job_application_agent.entries_writer import LABELS_FR as ENTRY_LABELS_FR
+from job_application_agent.entries_writer import (
+    allowed_skills,
+    experience_entry,
+    project_entry,
+)
 from job_application_agent.init_profile import (
     InitError,
     check_archive,
@@ -34,8 +40,12 @@ from job_application_agent.init_profile import (
     write_json,
 )
 from job_application_agent.paths import (
+    AI_TEXTS_PATH,
     ARCHIVE_FOLDER,
+    EXPERIENCES_PATH,
+    PROFIL_PATH,
     PROFILE_DATA_PATH,
+    PROJECTS_PATH,
     SNAPSHOT_PATH,
     UPDATE_CHANGES_PATH,
     UPDATE_REPORT_PATH,
@@ -51,7 +61,21 @@ from job_application_agent.profile_data import (
     archive_date_from_name,
     build_profile_data,
 )
-from job_application_agent.profile_writer import LABELS_FR
+from job_application_agent.profile_update import (
+    append_rows,
+    insert_entry,
+    set_front_matter,
+)
+from job_application_agent.profile_writer import (
+    LABELS_FR,
+    NONE,
+    cell,
+    header,
+    row,
+    src_linkedin,
+    src_of,
+)
+from job_application_agent.write_profile import save_snapshot
 
 # New entries of these sections are added to the profile files by `--apply`.
 # New entries of the other sections are listed, for the user to add.
@@ -231,7 +255,26 @@ def quoted(text: Any) -> list[str]:
     return [f"  > {line}" if line else "  >" for line in shown(text).splitlines()]
 
 
-def describe_changed(change: Change) -> list[str]:
+def suggestion_lines(texts: Any) -> list[str]:
+    """The AI suggestions for a changed description, ready to copy."""
+    texts = texts if isinstance(texts, dict) else {}
+    lines = []
+    bullets = texts.get("bullets")
+    if isinstance(bullets, list) and bullets:
+        lines.append("  Suggestions de points, à copier si elles te plaisent :")
+        for bullet in bullets:
+            bullet = bullet if isinstance(bullet, dict) else {}
+            lines.append(f"  - FR : {shown(bullet.get('fr'))}")
+            lines.append(f"    EN : {shown(bullet.get('en'))}")
+    for key, name in (("summary_fr", "FR"), ("summary_en", "EN")):
+        if texts.get(key):
+            lines += [f"  Suggestion de résumé ({name}) :", *quoted(texts[key])]
+    return lines or ["  Aucune suggestion rédigée."]
+
+
+def describe_changed(
+    change: Change, applied: bool = False, suggestions: dict[str, Any] | None = None
+) -> list[str]:
     """The lines of a changed value, with before and after."""
     label = FIELD_LABELS.get(change.field, change.field)
     prefix = (
@@ -250,7 +293,11 @@ def describe_changed(change: Change) -> list[str]:
             *quoted(change.before),
             "  Après :",
             *quoted(change.after),
-            "  Suggestions : ajoutées par l'étape suivante (`--apply`).",
+            *(
+                suggestion_lines((suggestions or {}).get(change.label))
+                if applied
+                else ["  Suggestions : ajoutées par l'étape suivante (`--apply`)."]
+            ),
         ]
     if change.field == "summary":
         return [
@@ -283,8 +330,16 @@ def render_report(
     previous: str | None,
     current: str | None,
     applied: bool = False,
+    suggestions: dict[str, Any] | None = None,
+    not_added: dict[tuple[str, str], list[str]] | None = None,
 ) -> str:
-    """The update report, in Markdown, grouped as the user acts on it."""
+    """The update report, in Markdown, grouped as the user acts on it.
+
+    With `applied`, the report tells what `--apply` added and shows the AI
+    suggestions. `not_added` holds the new entries `--apply` could not place,
+    with their lines, for the user to copy.
+    """
+    not_added = not_added or {}
     lines = [
         (
             f"# Mise à jour du profil : archive du {current or 'sans date'} "
@@ -295,7 +350,13 @@ def render_report(
     if not changes:
         return "\n".join([*lines, "Rien n'a changé : ton profil est à jour.", ""])
 
-    added = [c for c in changes if c.kind == NEW and c.section in ADDED_SECTIONS]
+    added = [
+        c
+        for c in changes
+        if c.kind == NEW
+        and c.section in ADDED_SECTIONS
+        and (c.section, c.label) not in not_added
+    ]
     to_report = [
         c
         for c in changes
@@ -332,8 +393,29 @@ def render_report(
                         f"- Nouvelle entrée, à ajouter : {describe_new(change)}"
                     )
                 else:
-                    lines += describe_changed(change)
+                    lines += describe_changed(change, applied, suggestions)
             lines.append("")
+
+    if not_added:
+        lines += [
+            "## ⚠️ Pas pu être ajouté automatiquement",
+            "",
+            (
+                "Le titre de section ou l'entrée qui sert de repère a changé dans "
+                "ton fichier : rien n'a été inséré au hasard. Copie ces lignes à "
+                "la bonne place si tu veux les garder."
+            ),
+            "",
+        ]
+        for (section, label), content in not_added.items():
+            lines += [
+                f"- {ENTRY_NAMES[section]} : {label}",
+                "",
+                "```markdown",
+                *content,
+                "```",
+                "",
+            ]
 
     if missing:
         lines += ["## 🗑️ Absent de la nouvelle archive (rien n'a été supprimé)", ""]
@@ -341,6 +423,233 @@ def render_report(
         lines.append("")
 
     return "\n".join(lines)
+
+
+# --- Applying the update -----------------------------------------------------
+
+
+def read_work_json(path: Path, required: bool = True) -> dict[str, Any]:
+    """A work file of the update. An optional missing file gives `{}`."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if not required:
+            return {}
+        raise UpdateError(
+            f"Fichier introuvable : {path.as_posix()}. Lance d'abord "
+            "`uv run update-profil`."
+        ) from None
+    except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict):
+        raise UpdateError(
+            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
+        )
+    return data
+
+
+def skill_row(name: str, ai: dict[str, Any]) -> str:
+    """A row of the skills table, with the names written by the AI.
+
+    The French name defaults to the archive name. A new skill is never
+    featured: the user decides.
+    """
+    texts = next(
+        (
+            skill
+            for skill in ai.get("skills") or []
+            if isinstance(skill, dict) and skill.get("name") == name
+        ),
+        {},
+    )
+    cells = [cell(texts.get("name_fr") or name), cell(texts.get("name_en")), "non"]
+    return row(cells, src_linkedin("Skills.csv"))
+
+
+def certification_row(entry: dict[str, Any]) -> str:
+    cells = [
+        cell(entry["name"]["value"]),
+        cell(entry["authority"]["value"]),
+        cell(entry["start"]["value"]),
+        cell(entry["url"]["value"], placeholder=NONE),
+    ]
+    return row(cells, src_of(entry["name"]))
+
+
+SKILLS_HEADER = header(["skill_fr", "skill_en", "featured"])
+CERTIFICATIONS_HEADER = header(
+    ["certification", "authority", "certification_date", "url"]
+)
+
+
+@dataclass
+class Applied:
+    """The new texts of the three files, and what could not be placed."""
+
+    texts: dict[Path, str]
+    not_added: dict[tuple[str, str], list[str]]
+    touched: list[Path] = field(default_factory=list)
+
+
+def add_entries(
+    text: str,
+    new: list[Change],
+    order: list[str],
+    block_of: Any,
+    empty_line: str,
+) -> tuple[str, bool]:
+    """Insert the new entries of `experiences.md` or `projets.md`.
+
+    An entry always finds a place: before the next known entry, or at the
+    end of the file.
+    """
+    changed = False
+    for change in new:
+        if f"### {change.label} :" in text:
+            continue  # Already added by the user: never twice.
+        text = insert_entry(
+            text, change.label, block_of(change.entry), order, empty_line
+        )
+        changed = True
+    return text, changed
+
+
+def add_rows(
+    text: str,
+    section: str,
+    labels: list[str],
+    rows: list[str],
+    table_header: list[str],
+    not_added: dict[tuple[str, str], list[str]],
+) -> tuple[str, bool]:
+    """Add the rows of new skills or certifications to `profil.md`."""
+    if not rows:
+        return text, False
+    result = append_rows(text, LABELS_FR[section], table_header, rows, NONE)
+    if result is None:
+        for label, line in zip(labels, rows, strict=True):
+            not_added[(section, label)] = [line]
+        return text, False
+    return result, True
+
+
+def apply_changes(
+    files: dict[Path, str],
+    changes: list[Change],
+    new_data: dict[str, Any],
+    ai: dict[str, Any],
+) -> Applied:
+    """The three files with the new entries added. Nothing is written here."""
+    not_added: dict[tuple[str, str], list[str]] = {}
+
+    def new_in(section: str) -> list[Change]:
+        return [c for c in changes if c.kind == NEW and c.section == section]
+
+    experiences, experiences_changed = add_entries(
+        files[EXPERIENCES_PATH],
+        new_in("experiences"),
+        [item["id"] for item in new_data["experiences"]],
+        lambda entry: experience_entry(entry, ai),
+        ENTRY_LABELS_FR["no_experience"],
+    )
+    allowed = allowed_skills(new_data, ai)
+    projects, projects_changed = add_entries(
+        files[PROJECTS_PATH],
+        new_in("projects"),
+        [item["id"] for item in new_data["projects"]],
+        lambda entry: project_entry(entry, ai, allowed),
+        ENTRY_LABELS_FR["no_project"],
+    )
+    skills = new_in("skills")
+    profil, skills_changed = add_rows(
+        files[PROFIL_PATH],
+        "skills",
+        [c.label for c in skills],
+        [skill_row(c.label, ai) for c in skills],
+        SKILLS_HEADER,
+        not_added,
+    )
+    certifications = new_in("certifications")
+    profil, certifications_changed = add_rows(
+        profil,
+        "certifications",
+        [c.label for c in certifications],
+        [certification_row(c.entry) for c in certifications],
+        CERTIFICATIONS_HEADER,
+        not_added,
+    )
+
+    date = new_data.get("archive_date")
+    touched = {
+        PROFIL_PATH: skills_changed or certifications_changed,
+        EXPERIENCES_PATH: experiences_changed,
+        PROJECTS_PATH: projects_changed,
+    }
+    texts = {
+        PROFIL_PATH: profil,
+        EXPERIENCES_PATH: experiences,
+        PROJECTS_PATH: projects,
+    }
+    return Applied(
+        texts={
+            path: set_front_matter(text, date, touched[path])
+            for path, text in texts.items()
+        },
+        not_added=not_added,
+        touched=[path for path, changed in touched.items() if changed],
+    )
+
+
+def apply_update() -> tuple[list[Change], Applied]:
+    """Add the new entries, replace the snapshot and complete the report.
+
+    The work files must come from the same `update-profil` run as the
+    snapshot: otherwise nothing is written. The three files are built before
+    any is written, so an error leaves no half-updated profile.
+    """
+    plan = read_work_json(UPDATE_CHANGES_PATH)
+    new_data = read_work_json(PROFILE_DATA_PATH)
+    ai = read_work_json(AI_TEXTS_PATH, required=False)
+    snapshot = read_snapshot()
+    previous, current = plan.get("previous_archive_date"), plan.get("archive_date")
+    if (
+        new_data.get("archive_date") != current
+        or snapshot.get("archive_date") != previous
+    ):
+        raise UpdateError(
+            "Les fichiers de travail ne correspondent pas à ton profil. "
+            "Relance `uv run update-profil`, puis la rédaction des textes. "
+            "Aucun fichier n'a été modifié."
+        )
+    missing = [
+        path.as_posix()
+        for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH)
+        if not path.exists()
+    ]
+    if missing:
+        raise UpdateError(
+            f"Fichier(s) du profil introuvable(s) : {', '.join(missing)}. "
+            "Aucun fichier n'a été modifié."
+        )
+
+    changes = compare_profiles(snapshot, new_data)
+    files = {
+        path: path.read_text(encoding="utf-8")
+        for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH)
+    }
+    applied = apply_changes(files, changes, new_data, ai)
+    for path, text in applied.texts.items():
+        if text != files[path]:
+            path.write_text(text, encoding="utf-8")
+    save_snapshot(new_data)
+    suggestions = (
+        ai.get("suggestions") if isinstance(ai.get("suggestions"), dict) else {}
+    )
+    UPDATE_REPORT_PATH.write_text(
+        render_report(changes, previous, current, True, suggestions, applied.not_added),
+        encoding="utf-8",
+    )
+    return changes, applied
 
 
 # --- Command -----------------------------------------------------------------
@@ -391,7 +700,16 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
     )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="ajoute les nouvelles entrées à ton profil, une fois les textes "
+        "IA rédigés et vérifiés",
+    )
     args = parser.parse_args(argv)
+
+    if args.apply:
+        return main_apply()
 
     try:
         zip_path = args.archive or find_latest_archive(ARCHIVE_FOLDER)
@@ -424,6 +742,35 @@ def main(argv: list[str] | None = None) -> int:
         f"{counts[MISSING]} absence(s). Rapport : {UPDATE_REPORT_PATH.as_posix()}"
     )
     print(f"Textes à rédiger : {UPDATE_CHANGES_PATH.as_posix()}")
+    return 0
+
+
+def main_apply() -> int:
+    """Run `update-profil --apply` and print what was added."""
+    try:
+        changes, applied = apply_update()
+    except UpdateError as error:
+        print(error, file=sys.stderr)
+        return 1
+    added = sum(
+        c.kind == NEW
+        and c.section in ADDED_SECTIONS
+        and (c.section, c.label) not in applied.not_added
+        for c in changes
+    )
+    print(
+        f"{added} entrée(s) ajoutée(s) à ton profil. Aucune ligne existante n'a changé."
+    )
+    if applied.not_added:
+        print(
+            f"{len(applied.not_added)} entrée(s) à placer toi-même : voir le rapport."
+        )
+    unreviewed = [path.as_posix() for path in applied.touched]
+    print(f"Rapport : {UPDATE_REPORT_PATH.as_posix()}")
+    if unreviewed:
+        print(
+            f"Relis les nouvelles entrées, puis passe reviewed à true : {', '.join(unreviewed)}"
+        )
     return 0
 
 

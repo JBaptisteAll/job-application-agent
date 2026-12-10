@@ -1,5 +1,6 @@
-"""Tests for `update-profil`, first step (issue #24). Every value is fictional."""
+"""Tests for `update-profil` and `--apply` (issue #24). Every value is fictional."""
 
+import difflib
 import json
 from pathlib import Path
 
@@ -214,3 +215,165 @@ def test_archive_given_as_argument(in_tmp):
     other = make_archive(Path("ailleurs") / NEW_NAME, NEW_FILES)
     assert main([str(other)]) == 0
     assert UPDATE_REPORT_PATH.exists()
+
+
+# --- `--apply` ---------------------------------------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+NEW_AI_TEXTS = {
+    "experiences": {
+        "autre-sa-2027-03": {
+            "title_en": "Analytics Engineer",
+            "location_fr": "Paris",
+            "location_en": "Paris",
+            "bullets": [{"fr": "Création de modèles dbt", "en": "Built dbt models"}],
+        }
+    },
+    "projects": {},
+    "skills": [{"name": "dbt", "name_fr": "dbt", "name_en": "dbt"}],
+    "suggestions": {
+        "exemple-sa-2024-03": {
+            "bullets": [
+                {
+                    "fr": "Tableaux de bord pour 5 équipes",
+                    "en": "Dashboards for 5 teams",
+                }
+            ]
+        }
+    },
+}
+
+
+@pytest.fixture
+def written(tmp_path, monkeypatch):
+    """A real profile written from the previous archive, reviewed and edited."""
+    from job_application_agent.paths import AI_TEXTS_PATH, ANSWERS_PATH
+    from job_application_agent.write_profile import main as write_profile
+
+    monkeypatch.chdir(tmp_path)
+    previous = make_archive(tmp_path / "ancienne" / PREVIOUS_NAME, PREVIOUS_FILES)
+    data = build_profile_data(read_archive(previous), "2026-11-16")
+    PROFILE_DATA_PATH.parent.mkdir(parents=True)
+    PROFILE_DATA_PATH.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    ANSWERS_PATH.write_text(
+        (FIXTURES / "onboarding_answers_fictif.json").read_text("utf-8"), "utf-8"
+    )
+    assert write_profile([]) == 0
+    AI_TEXTS_PATH.unlink(missing_ok=True)
+    # The user reviews and corrects the three files.
+    for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH):
+        text = path.read_text("utf-8").replace("reviewed: false", "reviewed: true")
+        path.write_text(text.replace("[À COMPLÉTER]", "ma correction"), "utf-8")
+    make_archive(ARCHIVE_FOLDER / NEW_NAME, NEW_FILES)
+    assert main([]) == 0
+    AI_TEXTS_PATH.write_text(json.dumps(NEW_AI_TEXTS, ensure_ascii=False), "utf-8")
+    return {
+        path: path.read_text("utf-8")
+        for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH)
+    }
+
+
+FRONT_MATTER_KEYS = ("archive_date:", "reviewed:")
+EMPTY_LINES = {
+    "aucun",
+    "Aucune expérience dans l'archive.",
+    "Aucun projet dans l'archive.",
+}
+
+
+def only_insertions(old: str, new: str) -> list[str]:
+    """The old lines that `--apply` removed or changed, when it should not have.
+
+    Allowed: inserting lines anywhere, changing `archive_date` and `reviewed`,
+    and replacing a line that only says there is nothing yet.
+    """
+    matcher = difflib.SequenceMatcher(
+        a=old.split("\n"), b=new.split("\n"), autojunk=False
+    )
+    wrong = []
+    for tag, start, end, _, _ in matcher.get_opcodes():
+        if tag in ("replace", "delete"):
+            wrong += [
+                line
+                for line in matcher.a[start:end]
+                if not line.startswith(FRONT_MATTER_KEYS) and line not in EMPTY_LINES
+            ]
+    return wrong
+
+
+def test_apply_keeps_every_existing_line_in_order(written):
+    assert main(["--apply"]) == 0
+    for path, before in written.items():
+        assert only_insertions(before, path.read_text("utf-8")) == [], path
+
+
+def test_apply_adds_the_new_experience_first(written):
+    assert main(["--apply"]) == 0
+    text = EXPERIENCES_PATH.read_text("utf-8")
+    assert text.index("### autre-sa-2027-03 : Autre SA") < text.index(
+        "### exemple-sa-2024-03 : Exemple SA"
+    )
+    assert "- `b1` FR : Création de modèles dbt" in text
+
+
+def test_apply_adds_skill_and_certification_rows(written):
+    assert main(["--apply"]) == 0
+    text = PROFIL_PATH.read_text("utf-8")
+    assert "| dbt | dbt | non <!-- src: linkedin, Skills.csv --> |" in text
+    assert "| Azure Fundamentals | Microsoft | 2027-02 | aucun" in text
+
+
+def test_apply_updates_the_front_matter(written):
+    assert main(["--apply"]) == 0
+    for path in (PROFIL_PATH, EXPERIENCES_PATH):
+        text = path.read_text("utf-8")
+        assert "archive_date: 2027-04-01" in text and "reviewed: false" in text
+    # No project was added: the user's review still stands.
+    projects = PROJECTS_PATH.read_text("utf-8")
+    assert "archive_date: 2027-04-01" in projects and "reviewed: true" in projects
+
+
+def test_apply_replaces_the_snapshot(written):
+    assert main(["--apply"]) == 0
+    snapshot = json.loads(SNAPSHOT_PATH.read_text("utf-8"))
+    assert snapshot["archive_date"] == "2027-04-01"
+
+
+def test_apply_completes_the_report(written):
+    assert main(["--apply"]) == 0
+    text = report()
+    assert "## ✅ Ajouté automatiquement" in text
+    assert "Suggestions de points, à copier si elles te plaisent :" in text
+    assert "  - FR : Tableaux de bord pour 5 équipes" in text
+    assert "    EN : Dashboards for 5 teams" in text
+
+
+def test_second_update_with_the_same_archive_reports_nothing(written, capsys):
+    assert main(["--apply"]) == 0
+    assert main([]) == 0
+    assert "déjà à jour" in capsys.readouterr().out
+
+
+def test_renamed_section_is_listed_not_inserted(written):
+    text = written[PROFIL_PATH].replace("## 6. Compétences", "## Mes compétences")
+    PROFIL_PATH.write_text(text, "utf-8")
+    assert main(["--apply"]) == 0
+    assert "| dbt | dbt |" not in PROFIL_PATH.read_text("utf-8")
+    assert "## ⚠️ Pas pu être ajouté automatiquement" in report()
+    assert "- Compétence : dbt" in report()
+
+
+def test_apply_without_update_files_stops(written, capsys):
+    UPDATE_CHANGES_PATH.unlink()
+    assert main(["--apply"]) == 1
+    assert "Lance d'abord" in capsys.readouterr().err
+    assert all(path.read_text("utf-8") == text for path, text in written.items())
+
+
+def test_apply_with_files_of_another_run_stops(written, capsys):
+    data = json.loads(PROFILE_DATA_PATH.read_text("utf-8"))
+    data["archive_date"] = "2027-05-01"
+    PROFILE_DATA_PATH.write_text(json.dumps(data), "utf-8")
+    assert main(["--apply"]) == 1
+    assert "ne correspondent pas" in capsys.readouterr().err
+    assert all(path.read_text("utf-8") == text for path, text in written.items())
