@@ -17,6 +17,7 @@ The user made their profile with `/init-profil`, then corrected it by hand. Mont
 | --- | --- |
 | New experience or project | Added to `experiences.md` or `projets.md`, with its AI texts, before the next known entry or at the end of the file |
 | New skill | Row added at the end of the skills table, featured `non` |
+| Tool named in a new experience or project, absent from the skills | Row added at the end of the skills table, featured `non`, with the entries where it was found (#75). Skipped when the table already has it, under any of its names |
 | New certification | Row added at the end of the certifications table |
 | New education, language or volunteering | Listed in the report, for the user to add |
 | Changed value (email, end date, title…) | Listed as "before → after", never written |

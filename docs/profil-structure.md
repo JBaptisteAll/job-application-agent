@@ -164,7 +164,9 @@ A table with one row per skill.
 | Compétence (EN) | `Skills.csv`, or ai | The archive mixes French and English names: the AI writes the missing version |
 | Mise en avant | ai suggestion, then user | `oui` or `non`, chosen from the target roles. The order of `Skills.csv` is not used: it does not follow the "Top skills" of the profile. |
 
-The AI only chooses among the names of the archive: it never adds a skill. A skill it forgets is still written under its archive name, with `[À COMPLÉTER]` for the missing values.
+The AI only chooses among the names of the archive for these rows: it never adds a skill. A skill it forgets is still written under its archive name, with `[À COMPLÉTER]` for the missing values.
+
+**Skills found in the texts** (issue #75): a tool named in the title or description of an experience or a project, but absent from `Skills.csv`, gets a row after the archive skills. The AI proposes it, and the code keeps it only when its name appears as a whole word in the text of that entry (case ignored). The row is never featured, and its source names the entries: `<!-- src: ai, trouvée dans exemple-sa-2024-03 -->`. A rejected name is listed by `check-texts`.
 
 Skills have no category here. The CV shows only 4 or 5 lines of skills, chosen for each offer, so the agent groups the chosen skills into categories when it builds each CV (see [`editable-areas.md`](editable-areas.md)).
 
@@ -286,6 +288,7 @@ Voir [`experiences.md`](experiences.md).
 | --- | --- | --- |
 | SQL | SQL | oui <!-- src: linkedin, Skills.csv --> |
 | Modélisation des données | Data Modeling | oui <!-- src: linkedin, Skills.csv --> |
+| PySpark | PySpark | non <!-- src: ai, trouvée dans exemple-sa-2024-03 --> |
 
 ## 11. Références
 

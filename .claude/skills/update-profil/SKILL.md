@@ -52,7 +52,8 @@ Read `.claude/skills/shared/writing-rules.md` in full, and apply every rule to e
 Read `user_data/work/profile_data.json`, the data of the new archive, but only the entries listed in the plan. Then write `user_data/work/ai_texts.json` **from scratch**, in UTF-8, even when the plan lists nothing to write (then write `{}`): a file left by `/init-profil` holds other texts and must never be used here.
 
 - `experiences`: for each identifier of `new_experiences`, the fields of "Experience texts" in the writing rules.
-- `projects`: for each identifier of `new_projects`, the fields of "Project texts" in the writing rules. The stack uses only the skill names of `skills` in `user_data/work/profile_data.json`.
+- `projects`: for each identifier of `new_projects`, the fields of "Project texts" in the writing rules. The stack uses only the skill names of `skills` in `user_data/work/profile_data.json` and the names of `found_skills`.
+- `found_skills`: the tools named by the new experiences and projects that are not skills of `user_data/work/profile_data.json`, as in "Found skills" in the writing rules. `found_in` only holds identifiers of `new_experiences` and `new_projects`: never look for tools in the other entries or in the suggestions. The code skips a tool that the profile already has.
 - `skills`: for each name of `new_skills`, an object with `name` copied **exactly**, `name_fr` and `name_en` (write the missing version). Never add `featured`: the user decides. Never add a skill that is not in `new_skills`.
 - `suggestions`: for each entry of `suggestions` in the plan, an object under its `id`. Compare `before` and `after` first: the user already has texts written from `before`, so a suggestion is only worth something for what changed.
   - an experience gets `bullets`: **1 to 8** points, each with `fr` and `en`, **only for the facts that are new or changed in `after`**. Never repeat a fact that `before` already held: the user's bank already has it. One added sentence gives one point; a description rewritten from start to end can give more.
@@ -77,6 +78,9 @@ Write nothing else: no title, no strengths, no texts for entries that are alread
   "projects": {},
   "skills": [
     {"name": "dbt", "name_fr": "dbt", "name_en": "dbt"}
+  ],
+  "found_skills": [
+    {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["autre-sa-2027-03"]}
   ],
   "suggestions": {
     "exemple-sa-2024-03": {"bullets": [{"fr": "...", "en": "..."}]},

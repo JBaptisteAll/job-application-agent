@@ -53,5 +53,23 @@ Only for an experience whose `description.value` is set: an experience with no d
 Only for a project whose `description.value` is set.
 
 - `name_fr` and `name_en`: the project name without emojis. A proper name can stay the same in both languages.
-- `stack`: the **tools** of the project that the description names: languages, software, libraries, platforms (Python, dbt, Power BI, Databricks). Never methods or fields such as data analysis, data cleaning, data modeling or medallion architecture. Choose them **only** among the skill names the skill allows. When the description names no tool, leave the stack empty: never fill it.
+- `stack`: the **tools** of the project that the description names: languages, software, libraries, platforms (Python, dbt, Power BI, Databricks). Never methods or fields such as data analysis, data cleaning, data modeling or medallion architecture. Choose them **only** among the skill names the skill allows and the names of `found_skills`. When the description names no tool, leave the stack empty: never fill it.
 - `summary_fr` and `summary_en`: **120 to 150 words** each: the business problem, the solution, the stack, then the result told as business value (who it helps and how). When the description is too short, write a shorter summary rather than filling it. Both summaries contain exactly the same facts.
+
+## Found skills
+
+A description often names a tool that is not among the archive skills: "pipeline built with PySpark" while PySpark is not a skill. List these tools in `found_skills` (issue #75), so that no real skill is missing from the CV.
+
+- Only **tools**, as for a stack: languages, software, libraries, platforms (PySpark, Airflow, Looker Studio). Never methods, fields or soft skills (Agile, data analysis, data modeling, communication).
+- Write `name` **exactly as the description writes it**: the code keeps a found skill only when its name appears as a whole word in the title or description of the entries listed in `found_in`. A translated, completed or corrected name is rejected.
+- `found_in`: the identifiers of every entry, among those the skill gives you, whose title or description names the tool.
+- `name_fr` and `name_en`: the name to show in each language; a tool name is usually the same in both.
+- Never add a tool that is already an archive skill, under any of its names (a merged name or its translation): it is already in the profile.
+- Never add `featured`: the user decides.
+- Never deduce a tool: "tableaux de bord" does not give Power BI, "pipeline" does not give Airflow. When no description names a new tool, leave `found_skills` out.
+
+```json
+"found_skills": [
+  {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["exemple-sa-2024-03"]}
+]
+```

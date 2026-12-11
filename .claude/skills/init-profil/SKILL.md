@@ -121,9 +121,11 @@ Do not write `style_portrait`: it comes later (#76).
 
 For each entry of `experiences` whose `description.value` is set, add an object under its `id`, with the fields of "Experience texts" in the writing rules. Skip the entries with no description: the user describes them.
 
+While reading each entry, add to `found_skills` the tools its title or description names that are not archive skills, as in "Found skills" in the writing rules.
+
 ### Part 3: projects
 
-For each entry of `projects` whose `description.value` is set, add an object under its `id`, with the fields of "Project texts" in the writing rules. Skip the others. The stack uses only the skill names of part 1, written as you named them there.
+For each entry of `projects` whose `description.value` is set, add an object under its `id`, with the fields of "Project texts" in the writing rules. Skip the others. Complete `found_skills` as in part 2: a tool already listed gets this project's identifier in its `found_in`. The stack uses only the skill names of part 1 and the names of `found_skills`, written as you named them there.
 
 ### Shape of the file
 
@@ -135,6 +137,9 @@ For each entry of `projects` whose `description.value` is set, add an object und
   "strengths_en": "...",
   "skills": [
     {"name": "Power BI", "name_fr": "Power BI", "name_en": "Power BI", "featured": true, "merged": ["Microsoft Power BI"]}
+  ],
+  "found_skills": [
+    {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["exemple-sa-2024-03"]}
   ],
   "misc_en": ["Hiking"],
   "experiences": {
