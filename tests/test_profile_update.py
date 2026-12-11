@@ -7,6 +7,7 @@ from job_application_agent.profile_update import (
     append_rows,
     insert_entry,
     set_front_matter,
+    table_names,
 )
 
 FRONT = [
@@ -186,3 +187,35 @@ def test_section_without_table_nor_none_inserts_nothing():
 
 def test_no_rows_changes_nothing():
     assert append_rows(PROFIL, "6. Compétences", HEADER, [], "aucun") == PROFIL
+
+
+# --- Names already in a table (issue #75) ------------------------------------
+
+
+SKILLS_LINES = [
+    "## 6. Compétences",
+    "",
+    "| Compétence (FR) | Compétence (EN) | Mise en avant |",
+    "|---|---|---|",
+    "| Statistiques | Statistics | non <!-- src: linkedin, Skills.csv --> |",
+    "| PySpark | PySpark | non <!-- src: ai, trouvée dans x --> |",
+    "",
+    "## 7. Certifications",
+    "",
+    "| Certification | Organisme |",
+    "|---|---|",
+    "| Azure | Microsoft |",
+]
+SKILLS_TEXT = "\n".join(SKILLS_LINES)
+
+
+def test_table_names_read_both_names_in_lowercase():
+    assert table_names(SKILLS_TEXT, "6. Compétences") == {
+        "statistiques",
+        "statistics",
+        "pyspark",
+    }
+
+
+def test_table_names_of_a_missing_section_is_empty():
+    assert table_names(SKILLS_TEXT, "Mes compétences") == set()

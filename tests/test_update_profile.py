@@ -392,3 +392,72 @@ def test_removed_description_asks_no_suggestion(in_tmp):
     changes = json.loads(UPDATE_CHANGES_PATH.read_text(encoding="utf-8"))
     assert changes["suggestions"] == []
     assert "Description modifiée sur LinkedIn" in report()
+
+
+# --- Skills found in the new entries (issue #75) -----------------------------
+
+
+def find_pyspark(text: str, found_in: list[str]) -> None:
+    """The new experience names PySpark, and the AI lists it as found."""
+    data = json.loads(PROFILE_DATA_PATH.read_text("utf-8"))
+    for item in data["experiences"]:
+        if item["id"] == "autre-sa-2027-03":
+            item["description"]["value"] = text
+    PROFILE_DATA_PATH.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    from job_application_agent.paths import AI_TEXTS_PATH
+
+    ai = {
+        **NEW_AI_TEXTS,
+        "found_skills": [
+            {
+                "name": "PySpark",
+                "name_fr": "PySpark",
+                "name_en": "PySpark",
+                "found_in": found_in,
+            }
+        ],
+    }
+    AI_TEXTS_PATH.write_text(json.dumps(ai, ensure_ascii=False), "utf-8")
+
+
+FOUND_ROW = (
+    "| PySpark | PySpark | non <!-- src: ai, trouvée dans autre-sa-2027-03 --> |"
+)
+
+
+def test_apply_adds_a_skill_found_in_a_new_entry(written, capsys):
+    find_pyspark("Modèles dbt et calculs PySpark", ["autre-sa-2027-03"])
+    assert main(["--apply"]) == 0
+    text = PROFIL_PATH.read_text("utf-8")
+    assert FOUND_ROW in text
+    assert text.index("| dbt | dbt |") < text.index(FOUND_ROW)
+    assert only_insertions(written[PROFIL_PATH], text) == []
+    assert "Compétences trouvées dans les textes : PySpark" in report()
+    assert "trouvée(s) dans les textes et ajoutée(s) : PySpark" in (
+        capsys.readouterr().out
+    )
+
+
+def test_apply_ignores_a_skill_found_in_an_old_entry(written):
+    find_pyspark("Modèles dbt", ["exemple-sa-2024-03"])
+    assert main(["--apply"]) == 0
+    assert "PySpark" not in PROFIL_PATH.read_text("utf-8")
+    assert "Compétences trouvées" not in report()
+
+
+def test_apply_never_adds_a_skill_already_in_the_table(written):
+    text = written[PROFIL_PATH].replace(
+        "| Python |", "| pyspark | PySpark | oui <!-- src: user --> |\n| Python |", 1
+    )
+    PROFIL_PATH.write_text(text, "utf-8")
+    find_pyspark("Modèles dbt et calculs PySpark", ["autre-sa-2027-03"])
+    assert main(["--apply"]) == 0
+    assert PROFIL_PATH.read_text("utf-8").count("PySpark") == 1
+
+
+def test_found_skill_is_listed_when_the_section_was_renamed(written):
+    text = written[PROFIL_PATH].replace("## 6. Compétences", "## Mes compétences")
+    PROFIL_PATH.write_text(text, "utf-8")
+    find_pyspark("Modèles dbt et calculs PySpark", ["autre-sa-2027-03"])
+    assert main(["--apply"]) == 0
+    assert "- Compétence : PySpark" in report()

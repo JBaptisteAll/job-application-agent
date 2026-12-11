@@ -109,6 +109,28 @@ def section_bounds(lines: list[str], title: str) -> tuple[int, int] | None:
     return start, end
 
 
+def table_names(text: str, title: str, columns: int = 2) -> set[str]:
+    """The values of the first `columns` cells of a section table, in lowercase.
+
+    Used to skip a skill already in `profil.md`, under any of its names,
+    including a row the user added or renamed. The header row, the separator
+    row and the source comments are left out.
+    """
+    lines = split_lines(text)
+    bounds = section_bounds(lines, title)
+    if bounds is None:
+        return set()
+    rows = [line for line in lines[bounds[0] + 1 : bounds[1]] if line.startswith("|")]
+    names = set()
+    for line in rows[2:]:
+        cells = line.strip().strip("|").split("|")[:columns]
+        for value in cells:
+            value = value.split("<!--")[0].strip().lower()
+            if value:
+                names.add(value)
+    return names
+
+
 def append_rows(
     text: str, title: str, header: list[str], rows: list[str], empty_line: str
 ) -> str | None:
