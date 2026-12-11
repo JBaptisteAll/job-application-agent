@@ -13,7 +13,8 @@ and writes three work files:
 
 Nothing here changes `profil.md`, `experiences.md` or `projets.md`: new
 entries are only added by `uv run update-profil --apply`, once the AI texts
-are written and checked. No AI is called here.
+are written and checked. `--apply` also adds the skills found in the texts
+of the new entries (issue #75), unless the skills table already has them. No AI is called here.
 
 Messages are in French for now. English texts are tracked in #55.
 """
@@ -33,6 +34,7 @@ from job_application_agent.entries_writer import (
     experience_entry,
     project_entry,
 )
+from job_application_agent.found_skills import sort_found_skills
 from job_application_agent.init_profile import (
     InitError,
     check_archive,
@@ -65,6 +67,7 @@ from job_application_agent.profile_update import (
     append_rows,
     insert_entry,
     set_front_matter,
+    table_names,
 )
 from job_application_agent.profile_writer import (
     LABELS_FR,
@@ -72,6 +75,7 @@ from job_application_agent.profile_writer import (
     cell,
     header,
     row,
+    src_found,
     src_linkedin,
     src_of,
 )
@@ -336,12 +340,14 @@ def render_report(
     applied: bool = False,
     suggestions: dict[str, Any] | None = None,
     not_added: dict[tuple[str, str], list[str]] | None = None,
+    found_skills: list[str] | None = None,
 ) -> str:
     """The update report, in Markdown, grouped as the user acts on it.
 
     With `applied`, the report tells what `--apply` added and shows the AI
     suggestions. `not_added` holds the new entries `--apply` could not place,
-    with their lines, for the user to copy.
+    with their lines, for the user to copy. `found_skills` holds the skills
+    found in the texts of the new entries and added by `--apply` (#75).
     """
     not_added = not_added or {}
     lines = [
@@ -368,7 +374,7 @@ def render_report(
     ]
     missing = [c for c in changes if c.kind == MISSING]
 
-    if added:
+    if added or found_skills:
         title = (
             "Ajouté automatiquement"
             if applied
@@ -381,6 +387,11 @@ def render_report(
             lines.append(
                 f"- Compétences : {', '.join(skills)} (mise en avant : non, "
                 "à changer si tu veux)"
+            )
+        if found_skills:
+            lines.append(
+                f"- Compétences trouvées dans les textes : {', '.join(found_skills)} "
+                "(absentes de tes compétences LinkedIn, mise en avant : non)"
             )
         lines.append("")
 
@@ -470,6 +481,33 @@ def skill_row(name: str, ai: dict[str, Any]) -> str:
     return row(cells, src_linkedin("Skills.csv"))
 
 
+def new_found_skills(
+    profil: str, new_data: dict[str, Any], ai: dict[str, Any], ids: list[str]
+) -> list[dict[str, Any]]:
+    """The skills found in the texts of the new entries (issue #75).
+
+    A skill already in the table of `profil.md`, under any of its names, is
+    left out: found by an earlier run, or added by the user.
+    """
+    known = table_names(profil, LABELS_FR["skills"])
+    return [
+        skill
+        for skill in sort_found_skills(new_data, ai, ids).kept
+        if not {
+            name.lower()
+            for name in (skill["name"], skill["name_fr"], skill["name_en"])
+            if name
+        }
+        & known
+    ]
+
+
+def found_skill_row(skill: dict[str, Any]) -> str:
+    """A row of the skills table for a found skill, never featured."""
+    cells = [cell(skill["name_fr"]), cell(skill["name_en"]), "non"]
+    return row(cells, src_found(skill["found_in"]))
+
+
 def certification_row(entry: dict[str, Any]) -> str:
     cells = [
         cell(entry["name"]["value"]),
@@ -493,6 +531,8 @@ class Applied:
     texts: dict[Path, str]
     not_added: dict[tuple[str, str], list[str]]
     touched: list[Path] = field(default_factory=list)
+    # Skills found in the texts of the new entries and added (issue #75).
+    found_skills: list[str] = field(default_factory=list)
 
 
 def add_entries(
@@ -556,7 +596,14 @@ def apply_changes(
         lambda entry: experience_entry(entry, ai),
         ENTRY_LABELS_FR["no_experience"],
     )
-    allowed = allowed_skills(new_data, ai)
+    # Found skills only count in the new entries: the others are already in
+    # the profile, with the skills of their time (issue #75).
+    new_ids = [
+        c.label
+        for c in changes
+        if c.kind == NEW and c.section in ("experiences", "projects")
+    ]
+    allowed = allowed_skills(new_data, ai, new_ids)
     projects, projects_changed = add_entries(
         files[PROJECTS_PATH],
         new_in("projects"),
@@ -573,6 +620,15 @@ def apply_changes(
         SKILLS_HEADER,
         not_added,
     )
+    found = new_found_skills(profil, new_data, ai, new_ids)
+    profil, found_changed = add_rows(
+        profil,
+        "skills",
+        [skill["name_fr"] for skill in found],
+        [found_skill_row(skill) for skill in found],
+        SKILLS_HEADER,
+        not_added,
+    )
     certifications = new_in("certifications")
     profil, certifications_changed = add_rows(
         profil,
@@ -585,7 +641,7 @@ def apply_changes(
 
     date = new_data.get("archive_date")
     touched = {
-        PROFIL_PATH: skills_changed or certifications_changed,
+        PROFIL_PATH: skills_changed or found_changed or certifications_changed,
         EXPERIENCES_PATH: experiences_changed,
         PROJECTS_PATH: projects_changed,
     }
@@ -601,6 +657,7 @@ def apply_changes(
         },
         not_added=not_added,
         touched=[path for path, changed in touched.items() if changed],
+        found_skills=[skill["name_fr"] for skill in found] if found_changed else [],
     )
 
 
@@ -650,7 +707,15 @@ def apply_update() -> tuple[list[Change], Applied]:
         ai.get("suggestions") if isinstance(ai.get("suggestions"), dict) else {}
     )
     UPDATE_REPORT_PATH.write_text(
-        render_report(changes, previous, current, True, suggestions, applied.not_added),
+        render_report(
+            changes,
+            previous,
+            current,
+            True,
+            suggestions,
+            applied.not_added,
+            applied.found_skills,
+        ),
         encoding="utf-8",
     )
     return changes, applied
@@ -765,6 +830,11 @@ def main_apply() -> int:
     print(
         f"{added} entrée(s) ajoutée(s) à ton profil. Aucune ligne existante n'a changé."
     )
+    if applied.found_skills:
+        print(
+            "Compétence(s) trouvée(s) dans les textes et ajoutée(s) : "
+            f"{', '.join(applied.found_skills)}"
+        )
     if applied.not_added:
         print(
             f"{len(applied.not_added)} entrée(s) à placer toi-même : voir le rapport."

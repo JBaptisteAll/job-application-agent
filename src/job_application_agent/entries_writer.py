@@ -29,13 +29,15 @@ Rules applied by the code:
 - the AI never fills a value missing from the archive: a missing title or
   location stays `[À COMPLÉTER]`, and a position with no text gets no points;
 - bullet points are numbered `b1`, `b2`… by the code, in the order given;
-- a tool of the stack that is not a skill of the archive is removed;
+- a tool of the stack that is not a skill of the profile (archive skills
+  and skills found in the archive texts, issue #75) is removed;
 - a project with no text in the archive gets no AI summary and no stack.
 """
 
 import unicodedata
 from typing import Any
 
+from job_application_agent.found_skills import sort_found_skills
 from job_application_agent.profile_writer import (
     NONE,
     PRESENT,
@@ -228,19 +230,28 @@ def render_experiences(
 # --- projets.md ---------------------------------------------------------------
 
 
-def allowed_skills(profile: dict[str, Any], ai: dict[str, Any]) -> dict[str, str]:
+def allowed_skills(
+    profile: dict[str, Any], ai: dict[str, Any], ids: list[str] | None = None
+) -> dict[str, str]:
     """The names a stack may use, in lowercase, mapped to how they are written.
 
-    These are the skills of `profil.md`, section 6, in French and English.
+    These are the skills of `profil.md`, section 6, in French and English,
+    the skills found in the archive texts included (issue #75).
     The archive name of a skill and the names merged into it are accepted
     too, and written with the name shown in section 6: the AI often writes
     `Microsoft Power BI` in a stack after naming the skill `Power BI`.
+    With `ids`, only the skills found in these entries are accepted (the new
+    entries of `/update-profil`).
     """
     names: dict[str, str] = {}
     for skill in skills_rows(profile, ai):
         for name in (skill["name_fr"], skill["name_en"]):
             if name:
                 names.setdefault(name.lower(), name)
+    for skill in sort_found_skills(profile, ai, ids).kept:
+        for name in (skill["name_fr"], skill["name_en"], skill["name"]):
+            if name:
+                names.setdefault(name.lower(), skill["name_fr"])
     for skill in ai.get("skills") or []:
         shown = names.get((skill.get("name_fr") or skill.get("name") or "").lower())
         if shown is None:
