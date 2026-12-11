@@ -13,7 +13,8 @@ Two levels of problems:
   `user_data/work/profile_data.json`. `write-profile` would write a wrong file.
 - **to review**: a missing text, 3 to 8 bullet points not respected, a
   summary outside 120 to 150 words, a skill name absent from the archive, a
-  stack tool that is not a skill of the profile. A summary shorter than 120
+  found skill that the archive text does not name (issue #75,
+  `found_skills.py`), a stack tool that is not a skill of the profile. A summary shorter than 120
   words is only flagged when the archive text of the project has 120 words
   or more: a short source gives a short summary, and asking for more words
   would push the AI to fill it.
@@ -23,7 +24,8 @@ Two levels of problems:
 
 With `--update` (issue #24), the command checks the texts of
 `/update-profil` instead: only the new experiences, projects and skills listed
-in `user_data/work/update_changes.json`, and the suggestions written for the
+in `user_data/work/update_changes.json` (a found skill only counts in a new
+entry), and the suggestions written for the
 descriptions that changed on LinkedIn (1 to 8 points, for the new facts
 only; 120 to 150 words for a project summary; numbers checked against the
 new text). The other entries are already
@@ -48,6 +50,7 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import allowed_skills
 from job_application_agent.fact_checks import check_facts
+from job_application_agent.found_skills import sort_found_skills
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     PROFILE_DATA_PATH,
@@ -195,6 +198,35 @@ def check_entries_structure(
     return problems
 
 
+def check_found_skills_structure(found: Any, entry_ids: list[str]) -> list[Problem]:
+    """`found_skills`: objects with a name and the entries that name it."""
+    if found is None:
+        return []
+    if not isinstance(found, list):
+        return [wrong_type(FILE_LABEL, "found_skills", "liste")]
+    problems = []
+    for number, skill in enumerate(found, start=1):
+        where = f"found_skills[{number}]"
+        if not isinstance(skill, dict):
+            problems.append(wrong_type(where, "found_skills", "objet"))
+            continue
+        if not isinstance(skill.get("name"), str):
+            problems.append(wrong_type(where, "name", "texte"))
+        problems += check_optional_text(skill, ["name_fr", "name_en"], where)
+        found_in = skill.get("found_in")
+        if not isinstance(found_in, list) or not all(
+            isinstance(v, str) for v in found_in
+        ):
+            problems.append(wrong_type(where, "found_in", "liste de textes"))
+            continue
+        problems += [
+            Problem(where, "found_in", f"identifiant inconnu : « {entry_id} »", True)
+            for entry_id in found_in
+            if entry_id not in entry_ids
+        ]
+    return problems
+
+
 def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
     """Every blocking problem: wrong types and unknown identifiers."""
     experience_ids = [item["id"] for item in profile["experiences"]]
@@ -203,6 +235,9 @@ def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem
         *check_optional_text(ai, TOP_LEVEL_TEXTS, FILE_LABEL),
         *check_text_list(ai.get("misc_en"), FILE_LABEL, "misc_en"),
         *check_skills_structure(ai.get("skills")),
+        *check_found_skills_structure(
+            ai.get("found_skills"), [*experience_ids, *project_ids]
+        ),
         *check_entries_structure(
             ai.get("experiences"), experience_ids, "experiences", EXPERIENCE_TEXTS
         ),
@@ -241,6 +276,20 @@ def check_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
             problems.append(missing(where, "name_en"))
     for name in sorted(archive - named):
         problems.append(Problem("skills", "name", f"« {name} » de l'archive oublié"))
+    return problems
+
+
+def check_found_skills(
+    profile: dict[str, Any], ai: dict[str, Any], ids: list[str] | None = None
+) -> list[Problem]:
+    """Found skills that the archive texts do not name, and missing names."""
+    found = sort_found_skills(profile, ai, ids)
+    problems = [Problem(where, "name", message) for where, message in found.rejected]
+    problems += [
+        missing(f"found_skills « {skill['name']} »", "name_en")
+        for skill in found.kept
+        if is_missing(skill["name_en"])
+    ]
     return problems
 
 
@@ -354,6 +403,7 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
     return [
         *check_main_texts(ai),
         *check_skills(profile, ai),
+        *check_found_skills(profile, ai),
         *check_experiences(profile, ai),
         *check_projects(profile, ai),
         *(Problem(*fact, alert=True) for fact in check_facts(profile, ai)),
@@ -490,6 +540,11 @@ def check_update_texts(
     )
     return [
         *check_skills(skills_only, ai),
+        *check_found_skills(
+            profile,
+            ai,
+            [*(plan.get("new_experiences") or []), *(plan.get("new_projects") or [])],
+        ),
         *check_experiences(new_entries, ai),
         *check_projects(new_entries, ai),
         *check_suggestions(profile, suggestions, expected),
