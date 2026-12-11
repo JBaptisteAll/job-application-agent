@@ -18,6 +18,9 @@ question (issue #73):
   questions (6, 7 and 12);
 - `non` means `ne pas afficher` for LinkedIn and GitHub (questions 8 and 9).
 
+A successful run prints the summary of every answer, written by Python so
+that the skill shows it as it is (issue #82).
+
 An invalid answer is asked again once. The first run lists the invalid
 answers and changes nothing. The second run, with `--final`, replaces each
 answer that is still invalid by its placeholder, so onboarding never loops.
@@ -353,20 +356,84 @@ def problems_message(invalid: list[str]) -> str:
     return "\n".join(lines)
 
 
-def summary(answers: dict[str, Any]) -> str:
-    """Return the one-line summary shown at the end of a successful run."""
-    to_complete = [key for key in FIELDS if answers[key] == TO_COMPLETE]
-    to_complete += [
-        f"education_fields ({entry['school']})"
+# Short French labels of the summary table, in the order of the questions.
+LABELS: dict[str, str] = {
+    "target_roles": "Postes visés",
+    "contract_types": "Types de contrat",
+    "search_zones": "Zones de recherche",
+    "remote": "Télétravail",
+    "availability": "Disponibilité",
+    "long_term_ambition": "Ambition à long terme",
+    "not_wanted": "Postes ou entreprises à éviter",
+    "linkedin_url": "LinkedIn",
+    "github_url": "GitHub",
+    "education_fields": "Domaine d'études",
+    "style_sources": "Style d'écriture",
+    "misc": "Divers",
+}
+
+
+def cell(value: str) -> str:
+    """A value safe for one cell of a Markdown table."""
+    return " ".join(value.split()).replace("|", "\\|")
+
+
+def shown(key: str, value: Any) -> str:
+    """The saved value of one answer, as shown in the summary.
+
+    Placeholders (`[À COMPLÉTER]`, `[NE PAS AFFICHER]`, `aucun`) are shown
+    as they are. Several items share one cell, separated by « ; ».
+    """
+    if isinstance(value, str):
+        return value
+    if not value:
+        return NONE
+    if key == "search_zones":
+        items = [f"{zone['zone']} → {zone['cv_location']}" for zone in value]
+    elif key == "education_fields":
+        items = [f"{entry['school']} : {entry['field']}" for entry in value]
+    elif key == "misc":
+        items = [f"{item['type']} : {item['text_fr']}" for item in value]
+    else:
+        return ", ".join(value)
+    return " ; ".join(items)
+
+
+def to_complete(answers: dict[str, Any]) -> list[str]:
+    """The answers to complete later in `profil.md`, by their French label."""
+    labels = [LABELS[key] for key in FIELDS if answers[key] == TO_COMPLETE]
+    labels += [
+        f"{LABELS['education_fields'].lower()} ({entry['school']})"
         for entry in answers["education_fields"]
         if entry["field"] == TO_COMPLETE
     ]
-    if not to_complete:
-        return f"Réponses vérifiées. Écrit dans {ANSWERS_PATH.as_posix()}"
-    return (
-        f"Réponses vérifiées. À compléter plus tard dans {PROFIL_PATH.as_posix()} : "
-        f"{', '.join(to_complete)}. Écrit dans {ANSWERS_PATH.as_posix()}"
-    )
+    return labels
+
+
+def summary(answers: dict[str, Any]) -> str:
+    """The summary shown at the end of a successful run (issue #82).
+
+    Written by Python, so that the `/init-profil` skill shows it as it is:
+    the same answers always give the same text, word for word.
+    """
+    lines = [
+        "Récapitulatif de tes réponses :",
+        "",
+        "| # | Question | Ta réponse |",
+        "|---|---|---|",
+    ]
+    for key, field in FIELDS.items():
+        value = cell(shown(key, answers[key]))
+        lines.append(f"| {field.question} | {LABELS[key]} | {value} |")
+    lines.append("")
+    missing = to_complete(answers)
+    if missing:
+        lines.append(
+            f"À compléter plus tard dans {PROFIL_PATH.as_posix()} : "
+            f"{', '.join(missing)}."
+        )
+    lines.append(f"Écrit dans {ANSWERS_PATH.as_posix()}")
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
