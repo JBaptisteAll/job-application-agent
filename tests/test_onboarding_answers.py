@@ -1,6 +1,7 @@
 """Tests for the onboarding answers check. All answers are fictional."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -210,8 +211,9 @@ def test_main_rewrites_the_normalized_answers(in_tmp, capsys):
 
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["remote"] == "hybride"
-    assert "Réponses vérifiées" in capsys.readouterr().out
-    assert "github_url" in summary(saved)
+    out = capsys.readouterr().out
+    assert "Récapitulatif de tes réponses :" in out
+    assert "| 9 | GitHub | [À COMPLÉTER] |" in out
 
 
 def test_main_lists_invalid_answers_and_changes_nothing(in_tmp, capsys):
@@ -310,3 +312,83 @@ def test_no_is_still_refused_for_required_choices(key):
 def test_a_free_text_that_starts_with_no_is_kept():
     answers, _ = check_answers(answers_with(not_wanted="Non merci aux ESN."))
     assert answers["not_wanted"] == "Non merci aux ESN"
+
+
+# --- Summary written by Python (issue #82) ----------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def fictional_answers():
+    return json.loads((FIXTURES / "onboarding_answers_fictif.json").read_text("utf-8"))
+
+
+def test_summary_shows_every_answer_in_order():
+    lines = summary(fictional_answers()).split("\n")
+    assert lines[:4] == [
+        "Récapitulatif de tes réponses :",
+        "",
+        "| # | Question | Ta réponse |",
+        "|---|---|---|",
+    ]
+    assert lines[4:16] == [
+        "| 1 | Postes visés | Data Analyst, Analytics Engineer |",
+        "| 2 | Types de contrat | CDI |",
+        (
+            "| 3 | Zones de recherche | Lyon et alentours → Lyon ; "
+            "Île-de-France → Paris (mobilité) |"
+        ),
+        "| 4 | Télétravail | hybride |",
+        "| 5 | Disponibilité | préavis |",
+        "| 6 | Ambition à long terme | Data Engineer |",
+        "| 7 | Postes ou entreprises à éviter | aucun |",
+        "| 8 | LinkedIn | https://www.linkedin.com/in/camille-martin |",
+        "| 9 | GitHub | [NE PAS AFFICHER] |",
+        "| 10 | Domaine d'études | École Exemple : Statistiques |",
+        "| 11 | Style d'écriture | posts |",
+        (
+            "| 12 | Divers | centre d'intérêt : Escalade et randonnée ; "
+            "concours : Advent of Code 2025, 30 étoiles |"
+        ),
+    ]
+
+
+def test_summary_without_anything_to_complete():
+    text = summary(fictional_answers())
+    assert "À compléter" not in text
+    assert text.endswith(f"Écrit dans {ANSWERS_PATH.as_posix()}")
+
+
+def test_summary_lists_what_to_complete_in_french():
+    answers, _ = check_answers({}, final=True)
+    answers["education_fields"] = [
+        {"school": "Jedha Bootcamp", "field": "[À COMPLÉTER]"}
+    ]
+    text = summary(answers)
+    assert "| 8 | LinkedIn | [À COMPLÉTER] |" in text
+    assert "| 6 | Ambition à long terme | aucun |" in text
+    assert "| 10 | Domaine d'études | Jedha Bootcamp : [À COMPLÉTER] |" in text
+    assert (
+        "À compléter plus tard dans user_data/profil.md : Postes visés, "
+        "Types de contrat, Zones de recherche, Télétravail, Disponibilité, "
+        "LinkedIn, GitHub, domaine d'études (Jedha Bootcamp)."
+    ) in text
+
+
+def test_summary_without_education_shows_none():
+    answers = fictional_answers()
+    answers["education_fields"] = []
+    assert "| 10 | Domaine d'études | aucun |" in summary(answers)
+
+
+def test_summary_keeps_the_table_intact():
+    answers = fictional_answers()
+    answers["not_wanted"] = "ESN | grands groupes\nsans télétravail"
+    assert (
+        "| 7 | Postes ou entreprises à éviter | ESN \\| grands groupes "
+        "sans télétravail |"
+    ) in summary(answers)
+
+
+def test_same_answers_give_the_same_summary_word_for_word():
+    assert summary(fictional_answers()) == summary(fictional_answers())

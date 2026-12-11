@@ -88,11 +88,9 @@ Run `uv run check-answers`.
 
 ## Step 7: summary
 
-Read `user_data/work/onboarding_answers.json` again and show, in French:
+Show the summary printed by the last successful `check-answers` run (with or without `--final`), **exactly as it is**: the table of the 12 answers, the line `À compléter plus tard…` when there is one, and the line `Écrit dans…`. Never reword, shorten, reorder or comment it, and never build your own summary: Python writes it, so that the same answers always give the same text (issue #82).
 
-1. a table of the answers, as saved by `check-answers`;
-2. the fields to complete later (`[À COMPLÉTER]`), as listed by `check-answers`;
-3. the next step, in one line: « J'écris maintenant les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
+Then add the next step, in one line: « J'écris maintenant les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
 
 Then go on to step 8, without waiting for an answer.
 

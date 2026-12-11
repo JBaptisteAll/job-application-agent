@@ -57,6 +57,8 @@ These answers are accepted for every question where they make sense:
 
 **Invalid answer:** the agent rephrases the question once, with an example. If the second answer is still invalid, it writes `[À COMPLÉTER]` for a required question, or `aucun` for an optional one, and moves on. It never loops.
 
+**Summary:** once the answers are checked, `uv run check-answers` prints a table of the 12 answers, with `[À COMPLÉTER]`, `[NE PAS AFFICHER]` and `aucun` shown as they are, followed by the fields to complete later. Python writes it, and the skill shows it as it is, so the same answers always give the same summary (#82).
+
 ## Questions
 
 Asked in this order, after question 0. The search questions come first, because they matter most and the user is most attentive at the start.
