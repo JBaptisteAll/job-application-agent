@@ -60,11 +60,13 @@ Only for a project whose `description.value` is set.
 
 A description often names a tool that is not among the archive skills: "pipeline built with PySpark" while PySpark is not a skill. List these tools in `found_skills` (issue #75), so that no real skill is missing from the CV.
 
-- Only **tools**, as for a stack: languages, software, libraries, platforms (PySpark, Airflow, Looker Studio). Never methods, fields or soft skills (Agile, data analysis, data modeling, communication).
+- Only **tools**, as for a stack: languages, software, libraries, platforms (PySpark, Airflow, Looker Studio). Never methods, fields or soft skills (Agile, Merise, data analysis, data modeling, communication).
+- **An API or web service that the project calls** counts as a tool: OpenWeatherMap, Google Maps, OpenStreetMap (Nominatim). Be consistent: when one API of an entry is listed, list every API the same entry calls. A website that is only scraped (Booking.com), the name of a certificate (Google Analytics Certificate) or a generic technology (LLM, API, cloud) is not a tool.
+- **A component of an archive skill is a tool of its own** and gets its own line: Docker Compose next to Docker, DAX next to Power BI. Job offers and ATS ask for these exact names.
 - Write `name` **exactly as the description writes it**: the code keeps a found skill only when its name appears as a whole word in the title or description of the entries listed in `found_in`. A translated, completed or corrected name is rejected.
 - `found_in`: the identifiers of every entry, among those the skill gives you, whose title or description names the tool.
 - `name_fr` and `name_en`: the name to show in each language; a tool name is usually the same in both.
-- Never add a tool that is already an archive skill, under any of its names (a merged name or its translation): it is already in the profile.
+- Never add a tool that is already an archive skill, under any of its names (a merged name, its translation, a short form such as Postgres for PostgreSQL or Azure for Microsoft Azure): it is already in the profile. Only the **same** tool counts as a duplicate, never a component (see above).
 - Never add `featured`: the user decides.
 - Never deduce a tool: "tableaux de bord" does not give Power BI, "pipeline" does not give Airflow. When no description names a new tool, leave `found_skills` out.
 
