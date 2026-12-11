@@ -8,11 +8,14 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.entries_writer import allowed_skills, stack_line
 from job_application_agent.found_skills import (
     entry_texts,
+    known_names,
     mentions,
     sort_found_skills,
 )
+from job_application_agent.profile_writer import skills_section
 from job_application_agent.text_checks import check_texts, check_update_texts
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -214,3 +217,64 @@ def test_update_mode_only_searches_new_entries(profile):
         f"- found_skills[1] · name : « {EXPERIENCE} » n'est pas une nouvelle entrée, "
         "retiré"
     ) in problems
+
+
+# --- profil.md and projets.md -------------------------------------------------
+
+
+def test_known_names_hold_the_names_given_by_the_ai(profile):
+    ai = json.loads((FIXTURES / "ai_texts_fictif.json").read_text("utf-8"))
+    names = known_names(profile, ai)
+    assert {"statistiques", "statistics", "microsoft power bi"} <= names
+
+
+def test_english_name_of_an_archive_skill_is_not_found_again(profile):
+    ai = json.loads((FIXTURES / "ai_texts_fictif.json").read_text("utf-8"))
+    profile["experiences"][0]["description"]["value"] += " Statistics."
+    ai["found_skills"] = [found("Statistics", EXPERIENCE)]
+    assert sort_found_skills(profile, ai).kept == []
+
+
+@pytest.fixture
+def ai_texts():
+    """The fictional AI texts, with PySpark found in the experience."""
+    texts = json.loads((FIXTURES / "ai_texts_fictif.json").read_text("utf-8"))
+    texts["found_skills"] = [found("PySpark", EXPERIENCE, name_en="PySpark")]
+    return texts
+
+
+def test_found_skill_is_written_after_the_archive_skills(profile, ai_texts):
+    lines = skills_section(profile, ai_texts)
+    assert lines[-1] == (
+        f"| PySpark | PySpark | non <!-- src: ai, trouvée dans {EXPERIENCE} --> |"
+    )
+    assert "Statistiques" in lines[-2]
+
+
+def test_found_skill_is_never_featured(profile, ai_texts):
+    ai_texts["found_skills"][0]["featured"] = True
+    assert "| PySpark | PySpark | non " in skills_section(profile, ai_texts)[-1]
+
+
+def test_rejected_skill_is_not_written(profile, ai_texts):
+    ai_texts["found_skills"] = [found("Airflow", EXPERIENCE)]
+    assert not any("Airflow" in line for line in skills_section(profile, ai_texts))
+
+
+def test_found_skill_alone_still_gives_a_table(profile, ai_texts):
+    profile["skills"] = []
+    ai_texts["skills"] = []
+    lines = skills_section(profile, ai_texts)
+    assert lines[2].startswith("| Compétence (FR)")
+    assert "PySpark" in lines[-1]
+
+
+def test_found_skill_is_accepted_in_a_stack(profile, ai_texts):
+    allowed = allowed_skills(profile, ai_texts)
+    assert stack_line(["Python", "pyspark", "Airflow"], allowed) == "Python · PySpark"
+
+
+def test_found_skill_in_a_stack_is_not_flagged(profile, ai_texts):
+    ai_texts["projects"][PROJECT]["stack"] = ["PySpark"]
+    stack_problems = [p for p in check_texts(profile, ai_texts) if p.field == "stack"]
+    assert stack_problems == []

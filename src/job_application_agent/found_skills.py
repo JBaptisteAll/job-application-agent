@@ -18,7 +18,9 @@ archive text (title and description) holds its name **as a whole word**,
 case ignored: "R" is not found inside "Recherche", "C++" is found in
 "en C++ et". An entry that does not hold the name is removed from
 `found_in`; a skill left with no entry is rejected. A skill that is already
-in `Skills.csv` is ignored without a message: it is already in the profile.
+in `Skills.csv`, or that is the French or English name the AI gave to one
+of its skills (`Statistics` for `Statistiques`), is ignored without a
+message: it is already in the profile.
 
 Rejections are listed by `check-texts`, never blocking. A found skill is
 never featured: the user features it in `profil.md` if they want.
@@ -68,6 +70,22 @@ def entry_texts(
     return texts
 
 
+def known_names(profile: dict[str, Any], ai: dict[str, Any]) -> set[str]:
+    """The skills already in the profile, in lowercase.
+
+    The archive names, and the names the AI gave them in `skills`: French,
+    English and merged names.
+    """
+    names = {item["value"] for item in profile["skills"] if item["value"]}
+    for skill in ai.get("skills") or []:
+        if not isinstance(skill, dict) or skill.get("name") not in names:
+            continue
+        aliases = [skill.get("name_fr"), skill.get("name_en")]
+        aliases += skill.get("merged") or []
+        names.update(alias for alias in aliases if isinstance(alias, str))
+    return {name.strip().lower() for name in names if name.strip()}
+
+
 def sort_found_skills(
     profile: dict[str, Any], ai: dict[str, Any], ids: list[str] | None = None
 ) -> FoundSkills:
@@ -78,7 +96,7 @@ def sort_found_skills(
     the same name (case ignored) become one, with the entries of both.
     """
     texts = entry_texts(profile, ids)
-    archive = {item["value"].lower() for item in profile["skills"] if item["value"]}
+    archive = known_names(profile, ai)
     result = FoundSkills()
     by_name: dict[str, dict[str, Any]] = {}
     for number, skill in enumerate(ai.get("found_skills") or [], start=1):

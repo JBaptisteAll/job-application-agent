@@ -18,6 +18,9 @@ Rules applied by the code:
 - an empty end date of a volunteering entry becomes `présent`;
 - every value is followed by a comment giving its source
   (`linkedin, <file>`, `user` or `ai`);
+- a skill named in an experience or project text but absent from
+  `Skills.csv` is added after the archive skills, never featured, with the
+  entries where it was found (issue #75, `found_skills.py`);
 - the file starts with `reviewed: false`.
 
 Labels are in French for now. Each field has a fixed English key, mapped to
@@ -25,6 +28,8 @@ its label in `LABELS_FR`, so English labels can be added later (#55).
 """
 
 from typing import Any
+
+from job_application_agent.found_skills import sort_found_skills
 
 SCHEMA_VERSION = 1
 
@@ -377,10 +382,21 @@ def skills_rows(profile: dict[str, Any], ai: dict[str, Any]) -> list[dict[str, A
     ]
 
 
+def src_found(found_in: list[str]) -> str:
+    """The source of a skill found in experience or project texts (#75)."""
+    return f"<!-- src: ai, trouvée dans {', '.join(found_in)} -->"
+
+
 def skills_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
+    """The skills of `Skills.csv`, then the skills found in the texts.
+
+    A found skill is never featured: the user changes `non` into `oui` if
+    they want it on every CV.
+    """
     lines = [f"## {LABELS_FR['skills']}", ""]
     skills = skills_rows(profile, ai)
-    if not skills:
+    found = sort_found_skills(profile, ai).kept
+    if not skills and not found:
         return [*lines, NONE]
     lines += header(["skill_fr", "skill_en", "featured"])
     for skill in skills:
@@ -391,6 +407,9 @@ def skills_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
             featured,
         ]
         lines.append(row(cells, src_linkedin("Skills.csv")))
+    for skill in found:
+        cells = [cell(skill["name_fr"]), cell(skill["name_en"]), LABELS_FR["no"]]
+        lines.append(row(cells, src_found(skill["found_in"])))
     return lines
 
 
