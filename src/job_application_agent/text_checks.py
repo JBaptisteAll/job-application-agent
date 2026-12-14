@@ -24,8 +24,8 @@ Two levels of problems:
 
 The style portrait (issue #76) is checked against
 `user_data/work/style_sources.json`: it must exist when sources are ready,
-hold 80 to 200 words, and never copy 8 words in a row from a post or a
-letter. It describes a style, never the content of the sources.
+hold 120 to 250 words in 5 fixed sections, and never copy 8 words in a row
+from a post or a letter. It describes a style, never the content of the sources.
 
 With `--update` (issue #24), the command checks the texts of
 `/update-profil` instead: only the new experiences, projects and skills listed
@@ -70,7 +70,17 @@ MIN_SUGGESTED_BULLETS = 1
 MIN_WORDS, MAX_WORDS = 120, 150
 # The style portrait (issue #76): short enough to be read before each cover
 # letter, long enough to describe tone, sentences, words and structure.
-MIN_PORTRAIT_WORDS, MAX_PORTRAIT_WORDS = 80, 200
+MIN_PORTRAIT_WORDS, MAX_PORTRAIT_WORDS = 120, 250
+# The fixed sections of the portrait, each written `**<section>** :` at the
+# start of a line, so that every aspect of the style is covered and the user
+# can correct one section without rewriting the rest.
+PORTRAIT_SECTIONS = [
+    "Ton et registre",
+    "Phrases et rythme",
+    "Vocabulaire",
+    "Structure d'une lettre",
+    "À éviter",
+]
 # Words in a row taken from a source that count as a copied sentence.
 COPIED_WORDS = 8
 
@@ -427,8 +437,8 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
     """The portrait of section 12 against the sources it was written from.
 
     No `style_sources.json` (the user answered `aucun`) or no source ready:
-    nothing to check. Otherwise the portrait must exist, hold 80 to 200
-    words and copy no run of 8 words from a source.
+    nothing to check. Otherwise the portrait must exist, hold its 5
+    sections and 120 to 250 words, and copy no run of 8 words from a source.
     """
     if not style.get("ready"):
         return []
@@ -436,6 +446,22 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
     if is_missing(portrait):
         return [missing(FILE_LABEL, "style_portrait")]
     problems = []
+    absent = [
+        section
+        for section in PORTRAIT_SECTIONS
+        if not re.search(
+            rf"^\W*\*\*{re.escape(section)}\*\*", portrait, re.MULTILINE | re.IGNORECASE
+        )
+    ]
+    if absent:
+        problems.append(
+            Problem(
+                FILE_LABEL,
+                "style_portrait",
+                "rubrique(s) manquante(s) : "
+                + ", ".join(f"**{section}**" for section in absent),
+            )
+        )
     words = count_words(portrait)
     if not MIN_PORTRAIT_WORDS <= words <= MAX_PORTRAIT_WORDS:
         problems.append(

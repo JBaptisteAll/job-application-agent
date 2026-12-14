@@ -161,7 +161,8 @@ If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is em
 ### Style portrait
 
 - The AI reads the selected sources **once** and writes a short style portrait in section 12 of `profil.md`, with `<!-- src: ai -->`: tone, sentence length, recurring words, structure of a letter. The rules are in `.claude/skills/shared/writing-rules.md`.
-- `uv run check-texts` checks it: 80 to 200 words, and no run of 8 words copied from a source.
+- The portrait has 5 fixed sections, each on its own line: **Ton et registre**, **Phrases et rythme**, **Vocabulaire**, **Structure d'une lettre** and **À éviter**. The sections make the AI cover every aspect, posts included, and let the user correct one section without rewriting the rest.
+- `uv run check-texts` checks it: the 5 sections, 120 to 250 words, and no run of 8 words copied from a source.
 - The user reviews it like the rest of the file.
 - Cover letters are written from the portrait, **never from the sources themselves**.
 - **Style only, never content.** No sentence, company name, recipient or fact from a source text is ever copied into a new letter.

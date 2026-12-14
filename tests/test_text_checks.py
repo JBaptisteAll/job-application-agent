@@ -313,8 +313,16 @@ STYLE = {
     "letters": [{"file": "lettre.docx", "start": "salutation", "text": "Le corps."}],
 }
 
-PORTRAIT = " ".join(
-    ["Ton direct et chaleureux, phrases courtes, exemples concrets."] * 10
+SECTION_TEXT = " ".join(["Ton direct, phrases courtes, exemples concrets."] * 5)
+PORTRAIT = "\n".join(
+    f"- **{section}** : {SECTION_TEXT}"
+    for section in [
+        "Ton et registre",
+        "Phrases et rythme",
+        "Vocabulaire",
+        "Structure d'une lettre",
+        "À éviter",
+    ]
 )
 
 
@@ -336,12 +344,26 @@ def test_a_missing_portrait_is_to_review():
     assert portrait_problems(None) == ["texte manquant"]
 
 
-@pytest.mark.parametrize("repeat", [1, 60])
+@pytest.mark.parametrize("repeat", [1, 30])
 def test_a_portrait_too_short_or_too_long_is_to_review(repeat):
-    portrait = " ".join(["Ton direct, phrases courtes."] * repeat)
+    portrait = PORTRAIT.replace(SECTION_TEXT, " ".join(["Ton direct."] * repeat))
     problems = portrait_problems(portrait)
     assert len(problems) == 1
-    assert problems[0].endswith("mots (attendu : 80 à 200)")
+    assert problems[0].endswith("mots (attendu : 120 à 250)")
+
+
+def test_a_missing_section_is_to_review():
+    portrait = PORTRAIT.replace("**À éviter**", "À éviter").replace(
+        "**Vocabulaire**", "Mots"
+    )
+    assert portrait_problems(portrait) == [
+        "rubrique(s) manquante(s) : **Vocabulaire**, **À éviter**"
+    ]
+
+
+def test_sections_are_found_with_or_without_a_dash_and_any_case():
+    portrait = PORTRAIT.replace("- **Ton et registre**", "**ton et registre**")
+    assert portrait_problems(portrait) == []
 
 
 def test_eight_words_copied_from_a_source_are_to_review():
@@ -378,4 +400,4 @@ def test_check_texts_reads_the_style_sources(tmp_path, monkeypatch, capsys):
     assert "style_portrait" not in capsys.readouterr().out
     (WORK / "style_sources.json").write_text(json.dumps(STYLE), encoding="utf-8")
     assert main(["--final"]) == 0
-    assert "style_portrait : 8 mots" in capsys.readouterr().out
+    assert "style_portrait : rubrique(s) manquante(s)" in capsys.readouterr().out
