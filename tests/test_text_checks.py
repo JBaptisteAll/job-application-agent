@@ -10,6 +10,7 @@ from job_application_agent.paths import WORK
 from job_application_agent.text_checks import (
     AI_TEXTS_PATH,
     PROFILE_DATA_PATH,
+    check_style_portrait,
     check_texts,
     count_words,
     main,
@@ -295,3 +296,86 @@ def test_main_asks_the_ai_only_for_the_texts_to_review(in_tmp, ai, capsys):
     out = capsys.readouterr().out
     assert "100 mots" in out
     assert "chiffres absents de l'archive : 12" in out
+
+
+# --- Style portrait (issue #76) ------------------------------------------------
+
+STYLE = {
+    "style_sources": "les deux",
+    "ready": True,
+    "posts": [
+        {
+            "date": "2026-11-10",
+            "text": "Cette semaine j'ai enfin terminé mon tableau de bord "
+            "sur les ventes régionales de l'entreprise.",
+        }
+    ],
+    "letters": [{"file": "lettre.docx", "start": "salutation", "text": "Le corps."}],
+}
+
+PORTRAIT = " ".join(
+    ["Ton direct et chaleureux, phrases courtes, exemples concrets."] * 10
+)
+
+
+def portrait_problems(portrait, style=STYLE):
+    ai = {} if portrait is None else {"style_portrait": portrait}
+    return [problem.message for problem in check_style_portrait(ai, style)]
+
+
+def test_a_good_portrait_has_no_problem():
+    assert portrait_problems(PORTRAIT) == []
+
+
+def test_no_sources_means_nothing_to_check():
+    assert portrait_problems(None, {}) == []
+    assert portrait_problems(None, {**STYLE, "ready": False}) == []
+
+
+def test_a_missing_portrait_is_to_review():
+    assert portrait_problems(None) == ["texte manquant"]
+
+
+@pytest.mark.parametrize("repeat", [1, 60])
+def test_a_portrait_too_short_or_too_long_is_to_review(repeat):
+    portrait = " ".join(["Ton direct, phrases courtes."] * repeat)
+    problems = portrait_problems(portrait)
+    assert len(problems) == 1
+    assert problems[0].endswith("mots (attendu : 80 à 200)")
+
+
+def test_eight_words_copied_from_a_source_are_to_review():
+    portrait = (
+        PORTRAIT + " Exemple : « j'ai enfin terminé mon tableau de bord sur "
+        "les ventes »."
+    )
+    problems = portrait_problems(portrait)
+    assert len(problems) == 1
+    assert problems[0].startswith(
+        "reprend mot pour mot une source (« j'ai enfin terminé mon tableau de bord "
+    )
+
+
+def test_seven_words_from_a_source_are_accepted():
+    portrait = PORTRAIT + " Il écrit souvent « mon tableau de bord sur les ventes »."
+    assert portrait_problems(portrait) == []
+
+
+def test_the_copy_check_ignores_case():
+    portrait = PORTRAIT + " CETTE SEMAINE J'AI ENFIN TERMINÉ MON TABLEAU DE BORD."
+    assert len(portrait_problems(portrait)) == 1
+
+
+def test_check_texts_reads_the_style_sources(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    WORK.mkdir(parents=True)
+    for name, target in (
+        ("profile_data_fictif.json", PROFILE_DATA_PATH),
+        ("ai_texts_fictif.json", AI_TEXTS_PATH),
+    ):
+        target.write_text((FIXTURES / name).read_text(encoding="utf-8"), "utf-8")
+    assert main(["--final"]) == 0
+    assert "style_portrait" not in capsys.readouterr().out
+    (WORK / "style_sources.json").write_text(json.dumps(STYLE), encoding="utf-8")
+    assert main(["--final"]) == 0
+    assert "style_portrait : 8 mots" in capsys.readouterr().out

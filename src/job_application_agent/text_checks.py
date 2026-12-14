@@ -22,6 +22,11 @@ Two levels of problems:
   between an English text and its French version (`fact_checks.py`). The AI
   never fixes them: they are only listed for the user's review.
 
+The style portrait (issue #76) is checked against
+`user_data/work/style_sources.json`: it must exist when sources are ready,
+hold 80 to 200 words, and never copy 8 words in a row from a post or a
+letter. It describes a style, never the content of the sources.
+
 With `--update` (issue #24), the command checks the texts of
 `/update-profil` instead: only the new experiences, projects and skills listed
 in `user_data/work/update_changes.json` (a found skill only counts in a new
@@ -54,6 +59,7 @@ from job_application_agent.found_skills import sort_found_skills
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     PROFILE_DATA_PATH,
+    STYLE_SOURCES_PATH,
     UPDATE_CHANGES_PATH,
 )
 
@@ -62,6 +68,11 @@ MIN_BULLETS, MAX_BULLETS = 3, 8
 # gives one point (issue #24).
 MIN_SUGGESTED_BULLETS = 1
 MIN_WORDS, MAX_WORDS = 120, 150
+# The style portrait (issue #76): short enough to be read before each cover
+# letter, long enough to describe tone, sentences, words and structure.
+MIN_PORTRAIT_WORDS, MAX_PORTRAIT_WORDS = 80, 200
+# Words in a row taken from a source that count as a copied sentence.
+COPIED_WORDS = 8
 
 # The texts of `profil.md` that every profile needs.
 MAIN_TEXTS = ["title_fr", "title_en", "strengths_fr", "strengths_en"]
@@ -391,7 +402,69 @@ def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]
     return problems
 
 
-def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+def word_runs(text: str, size: int = COPIED_WORDS) -> dict[tuple[str, ...], str]:
+    """Every run of `size` words of `text`, lowercased, with its original text."""
+    matches = list(_WORD.finditer(text))
+    runs = {}
+    for start in range(len(matches) - size + 1):
+        words = matches[start : start + size]
+        key = tuple(match.group().lower() for match in words)
+        runs.setdefault(key, text[words[0].start() : words[-1].end()])
+    return runs
+
+
+def source_texts(style: dict[str, Any]) -> list[str]:
+    """The texts of the posts and letters of `style_sources.json`."""
+    return [
+        item["text"]
+        for key in ("posts", "letters")
+        for item in style.get(key) or []
+        if isinstance(item, dict) and isinstance(item.get("text"), str)
+    ]
+
+
+def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Problem]:
+    """The portrait of section 12 against the sources it was written from.
+
+    No `style_sources.json` (the user answered `aucun`) or no source ready:
+    nothing to check. Otherwise the portrait must exist, hold 80 to 200
+    words and copy no run of 8 words from a source.
+    """
+    if not style.get("ready"):
+        return []
+    portrait = ai.get("style_portrait")
+    if is_missing(portrait):
+        return [missing(FILE_LABEL, "style_portrait")]
+    problems = []
+    words = count_words(portrait)
+    if not MIN_PORTRAIT_WORDS <= words <= MAX_PORTRAIT_WORDS:
+        problems.append(
+            Problem(
+                FILE_LABEL,
+                "style_portrait",
+                f"{words} mots (attendu : {MIN_PORTRAIT_WORDS} à {MAX_PORTRAIT_WORDS})",
+            )
+        )
+    copied = {}
+    for text in source_texts(style):
+        copied.update(word_runs(text))
+    for run, original in word_runs(portrait).items():
+        if run in copied:
+            problems.append(
+                Problem(
+                    FILE_LABEL,
+                    "style_portrait",
+                    f"reprend mot pour mot une source (« {original} ») : "
+                    "décris le style, sans citer les textes",
+                )
+            )
+            break
+    return problems
+
+
+def check_texts(
+    profile: dict[str, Any], ai: dict[str, Any], style: dict[str, Any] | None = None
+) -> list[Problem]:
     """Every problem of `ai_texts.json`.
 
     The other checks read the texts as their types say, so they only run
@@ -406,6 +479,7 @@ def check_texts(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
         *check_found_skills(profile, ai),
         *check_experiences(profile, ai),
         *check_projects(profile, ai),
+        *check_style_portrait(ai, style or {}),
         *(Problem(*fact, alert=True) for fact in check_facts(profile, ai)),
     ]
 
@@ -577,6 +651,16 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
+def read_style_sources(path: Path = STYLE_SOURCES_PATH) -> dict[str, Any]:
+    """The sources of the style portrait. Absent or unreadable: no portrait
+    to check, since `style-sources` never blocks."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 ALERTS_TITLE = (
     "Chiffres à vérifier à la relecture (absents de l'archive ou différents "
     "entre FR et EN) :"
@@ -620,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.update:
         problems = check_update_texts(profile, ai, plan)
     else:
-        problems = check_texts(profile, ai)
+        problems = check_texts(profile, ai, read_style_sources())
     next_step = "update-profil --apply" if args.update else "write-profile"
     blocking = [problem for problem in problems if problem.blocking]
     alerts = [problem for problem in problems if problem.alert]
