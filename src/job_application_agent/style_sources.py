@@ -7,16 +7,39 @@ AI only reads what it needs:
 
 - posts: the 10 most recent posts with text of their own. A repost with no
   text is left out. Emojis, links and hashtags are removed first.
+- letters: the 5 most recent former cover letters (PDF or DOCX) of
+  `user_data/cover_letters/`, from the line after the salutation (or after
+  the subject line) to the end. Only the body is useful for the style.
 
 The rules come from the "Writing style" section of `docs/onboarding.md`.
 """
 
 import re
+import zipfile
+from pathlib import Path
 from typing import Any
 
-from job_application_agent.cleaning import clean_post, parse_date
+import docx
+from docx.opc.exceptions import PackageNotFoundError
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
+
+from job_application_agent.cleaning import clean_post, clean_text, parse_date
 
 MAX_POSTS = 10
+MAX_LETTERS = 5
+LETTER_SUFFIXES = {".pdf", ".docx"}
+
+# Where the body of a letter starts. A salutation is a short line that starts
+# with one of these words. Without a salutation, the body starts after the
+# subject line. Without both, the whole letter is kept.
+_SALUTATION = re.compile(
+    r"^(madame|monsieur|mesdames|messieurs|bonjour|chère|cher|dear|hello|hi|"
+    r"to whom)\b",
+    re.IGNORECASE,
+)
+_SUBJECT = re.compile(r"^(objet|subject|re)\s*:", re.IGNORECASE)
+_SALUTATION_MAX_LENGTH = 80
 
 # Emojis and the invisible characters that build them (variation selector,
 # zero width joiner, keycap). Arrows and usual symbols such as "→" or "©" are
@@ -70,3 +93,74 @@ def select_posts(
             posts.append({"date": parse_date(row.get("Date", "")) or "", "text": text})
     posts.sort(key=lambda post: post["date"], reverse=True)
     return posts[:limit]
+
+
+def letter_body(text: str) -> tuple[str, str]:
+    """Return the body of a letter and where it starts.
+
+    The body starts on the line after the first salutation (`"salutation"`),
+    or else after the first subject line (`"subject"`), and runs to the end.
+    Without both, the whole text is returned (`"none"`).
+    """
+    lines = text.splitlines()
+    for start, pattern in (("salutation", _SALUTATION), ("subject", _SUBJECT)):
+        for index, line in enumerate(lines):
+            line = line.strip()
+            if len(line) <= _SALUTATION_MAX_LENGTH and pattern.match(line):
+                return "\n".join(lines[index + 1 :]).strip(), start
+    return text.strip(), "none"
+
+
+def read_letter_text(path: Path) -> str:
+    """Return the raw text of a PDF or DOCX letter."""
+    if path.suffix.lower() == ".pdf":
+        reader = PdfReader(path)
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    document = docx.Document(str(path))
+    return "\n".join(paragraph.text for paragraph in document.paragraphs)
+
+
+def select_letters(
+    folder: Path, limit: int = MAX_LETTERS
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Read the `limit` most recent letters of `folder`.
+
+    Returns the letters kept, each `{"file", "start", "text"}`, and the files
+    left out, each `{"file", "reason"}`: a format that cannot be read, a file
+    that cannot be opened, or a PDF with no text (a scan). `README.md` is the
+    folder's own file and is never listed. A missing folder gives nothing.
+    """
+    if not folder.is_dir():
+        return [], []
+    letters: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    candidates = []
+    for path in sorted(folder.iterdir()):
+        if not path.is_file() or path.name.lower() == "readme.md":
+            continue
+        if path.suffix.lower() in LETTER_SUFFIXES:
+            candidates.append(path)
+        else:
+            skipped.append({"file": path.name, "reason": "format non lu (PDF ou DOCX)"})
+    candidates.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    for path in candidates:
+        if len(letters) == limit:
+            break
+        try:
+            raw = read_letter_text(path)
+        except (
+            PdfReadError,
+            PackageNotFoundError,
+            zipfile.BadZipFile,
+            ValueError,
+            KeyError,
+            OSError,
+        ):
+            skipped.append({"file": path.name, "reason": "fichier illisible"})
+            continue
+        body, start = letter_body(remove_emojis_links_hashtags(clean_text(raw)))
+        if not body:
+            skipped.append({"file": path.name, "reason": "aucun texte (PDF scanné ?)"})
+            continue
+        letters.append({"file": path.name, "start": start, "text": body})
+    return letters, skipped

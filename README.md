@@ -13,7 +13,7 @@ Every personal file lives in `user_data/`. Nothing you put there is sent to GitH
 | Folder or file | Content | Filled by |
 | --- | --- | --- |
 | `user_data/linkedin_export/` | Your LinkedIn export (`.zip`) | You |
-| `user_data/cover_letters/` | 2 or 3 former cover letters (optional) | You |
+| `user_data/cover_letters/` | Up to 5 former cover letters, PDF or DOCX (optional) | You |
 | `user_data/profil.md`, `experiences.md`, `projets.md` | Your profile, to review and correct | `/init-profil`, then you, then `/update-profil` for each newer LinkedIn export |
 | `user_data/archive_snapshot.json` | A copy of the archive data your profile comes from, used by `/update-profil` to find what changed. Keep it. | The agent |
 | `user_data/work/` | Work files of the commands | The agent |

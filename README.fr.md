@@ -13,7 +13,7 @@ Tous les fichiers personnels vivent dans `user_data/`. Rien de ce que vous y met
 | Dossier ou fichier | Contenu | Rempli par |
 | --- | --- | --- |
 | `user_data/linkedin_export/` | Votre export LinkedIn (`.zip`) | Vous |
-| `user_data/cover_letters/` | 2 ou 3 anciennes lettres de motivation (optionnel) | Vous |
+| `user_data/cover_letters/` | Jusqu'à 5 anciennes lettres de motivation, PDF ou DOCX (optionnel) | Vous |
 | `user_data/profil.md`, `experiences.md`, `projets.md` | Votre profil, à relire et corriger | `/init-profil`, puis vous |
 | `user_data/work/` | Fichiers de travail des commandes | L'agent |
 | `user_data/applications/` | Un dossier par candidature, par exemple `decathlon_2026-12-08/` : CV, lettre, analyse de l'offre | L'agent |

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.13"
 
 [[package]]
@@ -52,22 +52,24 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "docxtpl" },
+    { name = "pypdf" },
+    { name = "python-docx" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "pypdf" },
     { name = "pytest" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "docxtpl", specifier = ">=0.20.2" }]
+requires-dist = [
+    { name = "docxtpl", specifier = ">=0.20.2" },
+    { name = "pypdf", specifier = ">=7.1.1" },
+    { name = "python-docx", specifier = ">=1.2.0" },
+]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "pypdf", specifier = ">=7.1.1" },
-    { name = "pytest", specifier = ">=9.2.0" },
-]
+dev = [{ name = "pytest", specifier = ">=9.2.0" }]
 
 [[package]]
 name = "lxml"

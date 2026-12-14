@@ -35,6 +35,11 @@ ALLOWED_IMPORTS = {
 }
 
 
+# Document readers allowed in one module only: they read the former cover
+# letters of the user (#76), with no AI and no network.
+EXTRA_IMPORTS = {"style_sources.py": {"docx", "pypdf"}}
+
+
 def imported_modules(path: Path) -> set[str]:
     """Return the top-level names of every module imported by `path`."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -69,4 +74,5 @@ def imported_modules(path: Path) -> set[str]:
     ],
 )
 def test_module_imports_only_the_standard_library(module):
-    assert imported_modules(SRC / module) <= ALLOWED_IMPORTS
+    allowed = ALLOWED_IMPORTS | EXTRA_IMPORTS.get(module, set())
+    assert imported_modules(SRC / module) <= allowed

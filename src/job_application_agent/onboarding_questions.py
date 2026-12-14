@@ -188,8 +188,8 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
         "style_sources",
         "Sur quoi puis-je m'appuyer pour reprendre ton style d'écriture ?\n"
         "- `posts` : tes posts LinkedIn.\n"
-        "- `lettres` : 2 ou 3 anciennes lettres de motivation, que tu places "
-        "dans `user_data/cover_letters/`.\n"
+        "- `lettres` : jusqu'à 5 anciennes lettres de motivation (les plus "
+        "récentes), que tu places dans `user_data/cover_letters/`.\n"
         "- `les deux` : tes posts et tes lettres.\n"
         "- `aucun` : un style professionnel neutre.",
         "`posts`, `lettres`, `les deux` ou `aucun`.",
