@@ -3,12 +3,12 @@ name: init-profil
 description: Set up the user's profile from their LinkedIn export, ask the onboarding questions, then write profil.md, experiences.md and projets.md. Run once, at the first use of the agent.
 disable-model-invocation: true
 argument-hint: "[path to the LinkedIn export .zip]"
-allowed-tools: Bash(uv run init-profil *) Bash(uv run check-answers *) Bash(uv run check-texts *) Bash(uv run write-profile *) PowerShell(uv run init-profil *) PowerShell(uv run check-answers *) PowerShell(uv run check-texts *) PowerShell(uv run write-profile *) Read Edit(user_data/work/**)
+allowed-tools: Bash(uv run init-profil *) Bash(uv run check-answers *) Bash(uv run check-texts *) Bash(uv run write-profile *) Bash(uv run style-sources *) PowerShell(uv run init-profil *) PowerShell(uv run check-answers *) PowerShell(uv run check-texts *) PowerShell(uv run write-profile *) PowerShell(uv run style-sources *) Read Edit(user_data/work/**)
 ---
 
 # /init-profil: profile setup
 
-You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Python reads the archive, checks the answers and the texts, and writes the three profile files. Your job is to hold the conversation, to save the answers, and to write the texts that need an AI (titles, strengths, skill names, bullet points, project summaries, translations).
+You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Python reads the archive, checks the answers and the texts, and writes the three profile files. Your job is to hold the conversation, to save the answers, and to write the texts that need an AI (titles, strengths, skill names, bullet points, project summaries, translations, style portrait).
 
 ## Rules
 
@@ -16,7 +16,7 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 - **Never invent, guess or improve an answer.** Save the user's words as given. If an answer is unclear, ask for clarification once; without a clear answer, save `passer`. Normalizing answers is the job of `uv run check-answers`, not yours.
 - **Never suggest one choice over another.** When an answer matches none of the fixed choices, show all the choices again, without proposing the one you think the user meant.
 - **One question per message.** Wait for the answer before the next question.
-- **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…). Never send any data online.
+- **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…), and never open the letters of `user_data/cover_letters/`: `uv run style-sources` reads them for you. Never send any data online.
 - **Write only `user_data/work/onboarding_answers.json` and `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run write-profile` writes them.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.
@@ -31,7 +31,7 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 
 Run `uv run init-profil "$ARGUMENTS"`, or `uv run init-profil` when no argument was given.
 
-- Exit code 0: go on to step 2.
+- Exit code 0: go on to step 2. Keep the archive path you gave, if any: step 8 uses the same one.
 - The message starts with `Aucune archive trouvée`: ask the user to drop the `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run init-profil`, or `uv run init-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
 - Any other error: show the message as it is, and stop.
 
@@ -90,17 +90,27 @@ Run `uv run check-answers`.
 
 Show the summary printed by the last successful `check-answers` run (with or without `--final`), **exactly as it is**: the table of the 12 answers, the line `À compléter plus tard…` when there is one, and the line `Écrit dans…`. Never reword, shorten, reorder or comment it, and never build your own summary: Python writes it, so that the same answers always give the same text (issue #82).
 
-Then add the next step, in one line: « J'écris maintenant les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
-
 Then go on to step 8, without waiting for an answer.
 
-## Step 8: write the texts
+## Step 8: style sources
 
-Read `user_data/work/profile_data.json` and `user_data/work/onboarding_answers.json` again. Write `user_data/work/ai_texts.json`, in UTF-8, in three parts and in this order, reading for each part only the entries it needs:
+Run `uv run style-sources`, or `uv run style-sources "<path>"` with the archive path of step 1 when one was given (issue #76). Python reads the answer `style_sources`, then selects and cleans the posts and the letters in `user_data/work/style_sources.json`. It never blocks: a missing source is only reported.
+
+- Exit code 0: show its output **exactly as it is**, then go on.
+- Any error: show the message as it is, and stop.
+
+Then add the next step, in one line: « J'écris maintenant les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
+
+Then go on to step 9, without waiting for an answer.
+
+## Step 9: write the texts
+
+Read `user_data/work/profile_data.json` and `user_data/work/onboarding_answers.json` again. Write `user_data/work/ai_texts.json`, in UTF-8, in four parts and in this order, reading for each part only the entries it needs:
 
 1. the texts of `profil.md` and the skills;
 2. the experiences;
-3. the projects.
+3. the projects;
+4. the style portrait.
 
 ### Writing rules
 
@@ -113,8 +123,6 @@ Read `.claude/skills/shared/writing-rules.md` in full before writing, and apply 
 - `skills`: one object per skill of `skills`, with `name` copied **exactly** from the archive, `name_fr` and `name_en` (the archive mixes French and English names: write the missing version), and `featured`: `true` for the skills that matter most for the target roles, `false` otherwise. When two archive names are near-duplicates (`Power BI` and `Microsoft Power BI`), keep one object and list the other names in `merged`. Never add a skill that is not in the archive, and never forget one.
 - `misc_en`: the English version of each `text_fr` of `misc`, in the same order. Leave it out when `misc` is `aucun`.
 
-Do not write `style_portrait`: it comes later (#76).
-
 ### Part 2: experiences
 
 For each entry of `experiences` whose `description.value` is set, add an object under its `id`, with the fields of "Experience texts" in the writing rules. Skip the entries with no description: the user describes them.
@@ -124,6 +132,10 @@ While reading each entry, add to `found_skills` the tools its title or descripti
 ### Part 3: projects
 
 For each entry of `projects` whose `description.value` is set, add an object under its `id`, with the fields of "Project texts" in the writing rules. Skip the others. Complete `found_skills` as in part 2: a tool already listed gets this project's identifier in its `found_in`. The stack uses only the skill names of part 1 and the names of `found_skills`, written as you named them there.
+
+### Part 4: style portrait
+
+If `user_data/work/style_sources.json` does not exist, or holds `"ready": false`, write no `style_portrait` and go on. Otherwise read it, then write `style_portrait` as in "Style portrait" in the writing rules. Read the posts and the letters of this file only: they are the only sources of the portrait.
 
 ### Shape of the file
 
@@ -156,38 +168,39 @@ For each entry of `projects` whose `description.value` is set, add an object und
       "summary_fr": "...",
       "summary_en": "..."
     }
-  }
+  },
+  "style_portrait": "..."
 }
 ```
 
-## Step 9: check the texts
+## Step 10: check the texts
 
 Run `uv run check-texts`.
 
-- Exit code 0: go on to step 10.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
+- Exit code 0: go on to step 11.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. A portrait that copies a source: describe the habit instead of quoting the text. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
 - Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
 Never change a text because of the list `Chiffres à vérifier à la relecture`: these alerts are for the user only, and `check-texts` never asks you to fix them.
 
-Keep, for step 11, the list of texts still to review shown by `check-texts --final`, and the list `Chiffres à vérifier à la relecture` shown by the last `check-texts` run.
+Keep, for step 12, the list of texts still to review shown by `check-texts --final`, and the list `Chiffres à vérifier à la relecture` shown by the last `check-texts` run.
 
-## Step 10: write the profile files
+## Step 11: write the profile files
 
 Run `uv run write-profile`. Never add `--force`.
 
-- Exit code 0: go on to step 11.
+- Exit code 0: go on to step 12.
 - Any error: show the message as it is, and stop.
 
-## Step 11: review
+## Step 12: review
 
 Show, in French:
 
 1. the counts of `[À COMPLÉTER]` and `[CHIFFRE ?]` of each file, as written by `write-profile`;
 2. the texts still to review listed by `check-texts --final`, if any;
 3. the numbers to check listed under `Chiffres à vérifier à la relecture`, if any, with their identifiers: these numbers are not in the archive, or differ between French and English, so the user checks that each one is true;
-4. the review steps: open `user_data/profil.md`, `user_data/experiences.md` and `user_data/projets.md`; check each text in French **and** in English; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
+4. the review steps: open `user_data/profil.md`, `user_data/experiences.md` and `user_data/projets.md`; check each text in French **and** in English; in `profil.md`, check that the style portrait of section 12 sounds like you, and correct it freely; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
 
 End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
 

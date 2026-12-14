@@ -139,22 +139,34 @@ Cover letters written by AI tend to sound the same. The agent can instead follow
 | `les deux` | Both | Letters for register and structure, posts for vocabulary and rhythm |
 | `aucun` | None | Section 12 is left out, and cover letters use a neutral professional style |
 
-If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is empty, the agent says so and builds the portrait at the next run where letters are present.
+If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is empty, the agent says so and never blocks. With `les deux`, the portrait is built from the posts alone.
 
 ### How posts are used
 
 - `Shares.csv` is read **only** if the user answered `posts` or `les deux`.
-- Code selects up to 10 recent posts with at least 500 characters written by the user. Reposts with no text of their own are ignored.
-- Code removes emojis, hashtags and links before any AI call.
+- Code selects the 10 most recent posts with text written by the user. A repost with no text of its own is ignored. A short post counts: not every user writes long posts.
+- Code removes emojis and links before any AI call. A line made only of hashtags is removed; inside a sentence, only the `#` is removed, so the sentence stays whole.
 - A LinkedIn post is not a cover letter: posts give vocabulary and rhythm only. Hooks, emojis and hashtags never reach a cover letter, which keeps a formal register.
+
+### How letters are used
+
+- `user_data/cover_letters/` is read **only** if the user answered `lettres` or `les deux`.
+- Code reads up to 5 letters (PDF or DOCX), the most recent ones by file date. Other formats, broken files and scanned PDFs with no text are listed as skipped.
+- Only the body of each letter is useful for the style: it starts after the salutation (« Madame, Monsieur, », « Dear … »), or after the subject line when there is no salutation, and runs to the end. Without both, the whole letter is kept and the user is told.
+
+### Preparing the sources
+
+`uv run style-sources`, run by `/init-profil` after the summary of the answers, writes the selected texts in `user_data/work/style_sources.json`. The AI reads this file only, never the archive or the letters. The command never blocks: a missing source is reported, and `"ready": false` means no portrait.
 
 ### Style portrait
 
-- The AI reads the selected sources **once** and writes a short style portrait in section 12 of `profil.md`, with `<!-- src: ai -->`: tone, sentence length, recurring words, structure of a letter.
+- The AI reads the selected sources **once** and writes a short style portrait in section 12 of `profil.md`, with `<!-- src: ai -->`: tone, sentence length, recurring words, structure of a letter. The rules are in `.claude/skills/shared/writing-rules.md`.
+- `uv run check-texts` checks it: 80 to 200 words, and no run of 8 words copied from a source.
 - The user reviews it like the rest of the file.
 - Cover letters are written from the portrait, **never from the sources themselves**.
 - **Style only, never content.** No sentence, company name, recipient or fact from a source text is ever copied into a new letter.
-- The portrait is rebuilt when the sources change, and the agent shows the user what changed.
+- When no source can be used, the portrait stays `[À COMPLÉTER]` and cover letters use a neutral professional style. `uv run check-ready` lists it, with an advice: drop letters in `user_data/cover_letters/`, or write a few lines about one's style.
+- Rebuilding the portrait when the sources change is tracked in a separate issue, for `/update-profil`.
 
 ### Privacy
 

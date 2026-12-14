@@ -75,3 +75,14 @@ A description often names a tool that is not among the archive skills: "pipeline
   {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["exemple-sa-2024-03"]}
 ]
 ```
+
+## Style portrait
+
+Written by `/init-profil` from `user_data/work/style_sources.json` (issue #76), only when it holds `"ready": true`. Cover letters are written later from the portrait, never from the posts or the letters themselves.
+
+- **Style only, never content.** Never copy a sentence, and never name a company, a person, a recipient, a project, a fact or a figure of the sources. `check-texts` flags 8 words in a row taken from a source.
+- **One text in French**, of 80 to 200 words, impersonal (« Phrases courtes… », never « tu écris… »).
+- **Describe**: the tone and the register; the length and rhythm of sentences; recurring words and short expressions (a few words each, never a sentence); the language of the sources when it is not French.
+- **From the letters** (`letters`): the structure of a letter (how it opens, builds the argument and closes) and the register. Each letter holds the body only, from the salutation to the end.
+- **From the posts** (`posts`): vocabulary and rhythm only. A post is not a cover letter: hooks, exclamation marks, emojis and a casual tone never become rules for a letter, which keeps a formal register.
+- **Only what repeats.** A habit seen in one text only is not a style: describe what comes back across the texts.
