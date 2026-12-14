@@ -138,11 +138,44 @@ def test_bullet_count_outside_3_to_8(profile, ai, count):
     ]
 
 
-@pytest.mark.parametrize("count", [119, 151])
-def test_summary_outside_120_to_150_words(profile, ai, count):
-    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(count)
+def test_summary_over_150_words(profile, ai):
+    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(151)
     assert messages(check_texts(profile, ai)) == [
-        f"- suivi-des-ventes · summary_en : {count} mots (attendu 120 à 150)"
+        "- suivi-des-ventes · summary_en : 151 mots (attendu 120 à 150)"
+    ]
+
+
+SHORT = (
+    "mots (attendu 120 à 150) : ajoute un fait de la description pas encore "
+    "utilisé, dans les deux langues, ou laisse le résumé tel quel s'il n'en "
+    "reste aucun"
+)
+
+
+def test_one_short_language_is_not_flagged(profile, ai):
+    # Seen in a real run (#87): the English version was 1 word short while
+    # the French one was fine, and the AI added filler to reach 120 words.
+    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(119)
+    assert check_texts(profile, ai) == []
+
+
+def test_both_short_languages_ask_for_an_unused_fact(profile, ai):
+    project = ai["projects"]["suivi-des-ventes"]
+    project["summary_fr"] = words(110)
+    project["summary_en"] = words(105)
+    assert messages(check_texts(profile, ai)) == [
+        f"- suivi-des-ventes · summary_fr : 110 {SHORT}",
+        f"- suivi-des-ventes · summary_en : 105 {SHORT}",
+    ]
+
+
+def test_a_short_summary_next_to_a_missing_one_is_flagged(profile, ai):
+    project = ai["projects"]["suivi-des-ventes"]
+    project["summary_fr"] = words(100)
+    project["summary_en"] = None
+    assert messages(check_texts(profile, ai)) == [
+        f"- suivi-des-ventes · summary_fr : 100 {SHORT}",
+        "- suivi-des-ventes · summary_en : texte manquant",
     ]
 
 
@@ -237,13 +270,20 @@ def test_main_without_problem(in_tmp, capsys):
     assert "aucun problème" in capsys.readouterr().out
 
 
-def test_main_asks_once_then_lets_final_pass(in_tmp, ai, capsys):
+def short_summaries(ai) -> None:
+    ai["projects"]["suivi-des-ventes"]["summary_fr"] = words(100)
     ai["projects"]["suivi-des-ventes"]["summary_en"] = words(100)
+
+
+def test_main_asks_once_then_lets_final_pass(in_tmp, ai, capsys):
+    short_summaries(ai)
     in_tmp(ai)
     assert main([]) == 1
     assert "Textes à reprendre (une seule fois)" in capsys.readouterr().err
     assert main(["--final"]) == 0
-    assert "100 mots" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "À relire dans les fichiers" in out
+    assert "100 mots" in out
 
 
 def test_main_final_still_stops_on_blocking(in_tmp, ai, capsys):
@@ -254,7 +294,7 @@ def test_main_final_still_stops_on_blocking(in_tmp, ai, capsys):
 
 
 def test_main_never_changes_the_texts(in_tmp, ai, tmp_path):
-    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(100)
+    short_summaries(ai)
     in_tmp(ai)
     before = (tmp_path / AI_TEXTS_PATH).read_text(encoding="utf-8")
     main(["--final"])
@@ -283,7 +323,7 @@ def test_main_lists_number_alerts_without_asking_the_ai(in_tmp, ai, capsys):
 
 
 def test_main_asks_the_ai_only_for_the_texts_to_review(in_tmp, ai, capsys):
-    ai["projects"]["suivi-des-ventes"]["summary_en"] = words(100)
+    short_summaries(ai)
     bullet = ai["experiences"]["exemple-sa-2024-03"]["bullets"][0]
     bullet["fr"] = "Conception de 12 tableaux de bord"
     bullet["en"] = "Designed 12 dashboards"

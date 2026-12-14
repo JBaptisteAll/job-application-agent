@@ -12,7 +12,7 @@ Two levels of problems:
   points that is not a list) or an identifier that does not exist in
   `user_data/work/profile_data.json`. `write-profile` would write a wrong file.
 - **to review**: a missing text, 3 to 8 bullet points not respected, a
-  summary outside 120 to 150 words, a skill name absent from the archive, a
+  summary over 150 words, or under 120 in both languages (issue #87), a skill name absent from the archive, a
   found skill that the archive text does not name (issue #75,
   `found_skills.py`), a stack tool that is not a skill of the profile. A summary shorter than 120
   words is only flagged when the archive text of the project has 120 words
@@ -352,27 +352,50 @@ def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Probl
     return problems
 
 
-def check_summary(
-    entry_id: str, field: str, text: Any, source_words: int
-) -> list[Problem]:
-    """A summary of 120 to 150 words.
+SHORT_SUMMARY_ADVICE = (
+    "ajoute un fait de la description pas encore utilisé, dans les deux "
+    "langues, ou laisse le résumé tel quel s'il n'en reste aucun"
+)
 
-    A shorter summary is fine when the archive text itself has fewer than
-    120 words: the AI must never add facts to reach a number.
+
+def check_summaries(
+    entry_id: str, texts: dict[str, Any], source_words: int
+) -> list[Problem]:
+    """The French and English summaries of a project: 120 to 150 words.
+
+    A summary longer than 150 words is always flagged. A shorter one only
+    when both languages are short (issue #87): when one version reaches 120
+    words, the gap comes from the language, not from missing facts, and a
+    fact can only be added to both versions at once. Asking for more words
+    then pushed the AI to fill. A short summary is also fine when the
+    archive text itself has fewer than 120 words.
     """
-    if is_missing(text):
-        return [missing(entry_id, field)]
-    words = count_words(text)
-    too_short = words < MIN_WORDS and source_words >= MIN_WORDS
-    if too_short or words > MAX_WORDS:
-        return [
-            Problem(
-                entry_id,
-                field,
-                f"{words} mots (attendu {MIN_WORDS} à {MAX_WORDS})",
+    fields = ("summary_fr", "summary_en")
+    present = {field: texts.get(field) for field in fields}
+    counts = {
+        field: count_words(text)
+        for field, text in present.items()
+        if not is_missing(text)
+    }
+    both_short = (
+        source_words >= MIN_WORDS
+        and bool(counts)
+        and all(words < MIN_WORDS for words in counts.values())
+    )
+    problems = []
+    for field in fields:
+        if field not in counts:
+            problems.append(missing(entry_id, field))
+            continue
+        words = counts[field]
+        expected = f"{words} mots (attendu {MIN_WORDS} à {MAX_WORDS})"
+        if words > MAX_WORDS:
+            problems.append(Problem(entry_id, field, expected))
+        elif words < MIN_WORDS and both_short:
+            problems.append(
+                Problem(entry_id, field, f"{expected} : {SHORT_SUMMARY_ADVICE}")
             )
-        ]
-    return []
+    return problems
 
 
 def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
@@ -407,8 +430,7 @@ def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]
                     )
                 )
         source_words = count_words(item["description"]["value"])
-        for field in ("summary_fr", "summary_en"):
-            problems += check_summary(entry_id, field, texts.get(field), source_words)
+        problems += check_summaries(entry_id, texts, source_words)
     return problems
 
 
@@ -570,8 +592,7 @@ def check_suggestions(
             continue
         if section == "projects":
             words = count_words(descriptions.get(entry_id) or "")
-            for field in ("summary_fr", "summary_en"):
-                problems += check_summary(where, field, texts.get(field), words)
+            problems += check_summaries(where, texts, words)
             continue
         bullets = texts.get("bullets") or []
         if not MIN_SUGGESTED_BULLETS <= len(bullets) <= MAX_BULLETS:

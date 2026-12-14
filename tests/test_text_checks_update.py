@@ -172,6 +172,18 @@ def test_project_suggestion_is_a_summary(profile, ai, plan):
     ]
 
 
+def test_project_suggestion_short_in_one_language_only_is_fine(profile, ai, plan):
+    plan["suggestions"] = [{"section": "projects", "id": "suivi-des-ventes"}]
+    profile["projects"][0]["description"]["value"] = " ".join(["mot"] * 130)
+    ai["suggestions"] = {
+        "suivi-des-ventes": {
+            "summary_fr": " ".join(["mot"] * 125),
+            "summary_en": " ".join(["word"] * 118),
+        }
+    }
+    assert check_update_texts(profile, ai, plan) == []
+
+
 def test_main_with_update(tmp_path, monkeypatch, profile, ai, plan, capsys):
     monkeypatch.chdir(tmp_path)
     PROFILE_DATA_PATH.parent.mkdir(parents=True)

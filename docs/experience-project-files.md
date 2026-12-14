@@ -95,6 +95,7 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 
 - **120 to 150 words per language.** It covers the business problem, the solution, the stack and the result, told as business value.
 - This length is a target, not an obligation. When the full text is too short, the agent writes a shorter summary and says so, rather than filling it. The user can complete it.
+- **Never filler** (#87). A summary only grows with a fact of the full text that it does not use yet, in both languages, never with adjectives, adverbs or rephrasing. `check-texts` flags a summary under 120 words only when both languages are under 120: when one version reaches 120, the gap comes from the language, and a fact can only be added to both versions at once.
 - The summary is not shown on a CV as is. For each offer, the agent writes a 2 to 4 line synthesis from it, depending on the space left on the page, under the rules of [`editable-areas.md`](editable-areas.md).
 - **Stack safety rule:** the stack only lists skills present in section 6 of `profil.md`, in French or English, including the skills found in the texts (issue #75). The code removes any other tool. A tool named in the full text but absent from `Skills.csv` is first added to section 6 as a found skill, once the code has checked that the text names it.
 - A project with no text in the archive gets no summary and no stack: both stay `[À COMPLÉTER]`, for the user to fill in.

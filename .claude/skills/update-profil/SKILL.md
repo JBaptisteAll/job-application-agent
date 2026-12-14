@@ -94,7 +94,7 @@ Write nothing else: no title, no strengths, no texts for entries that are alread
 Run `uv run check-texts --update`.
 
 - Exit code 0: go on to step 5.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. A suggestion with too few points is fixed with a point on a new fact of `after`, never with a fact `before` already held. Never run `check-texts --update` without `--final` a second time. Never add facts to reach a number. When you change a text, change both languages.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. A suggestion with too few points is fixed with a point on a new fact of `after`, never with a fact `before` already held. Never run `check-texts --update` without `--final` a second time. Never add facts or filler to reach a number: a short summary only grows with a fact of the description it does not use yet, in both languages, or stays as it is (see "Never lengthen a summary with filler" in the writing rules). When you change a text, change both languages.
 - Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier, a suggestion for an entry that did not change, a wrong type), then run `uv run check-texts --update --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
