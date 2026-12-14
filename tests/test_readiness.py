@@ -143,3 +143,38 @@ def test_main_without_any_file_never_blocks(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main([]) == 0
     assert capsys.readouterr().out.count("fichier absent") == 3
+
+
+# --- Style portrait (issue #76) ----------------------------------------------------
+
+PORTRAIT_EMPTY = (
+    "## 12. Style d'écriture\n\n"
+    "- **Sources** : lettres <!-- src: user -->\n\n"
+    "### Portrait <!-- src: ai -->\n\n"
+    "[À COMPLÉTER]\n"
+)
+
+
+def test_an_empty_portrait_is_listed_with_its_own_advice(folder):
+    (folder / "profil.md").write_text(
+        profile_file(body=PORTRAIT_EMPTY), encoding="utf-8"
+    )
+    gaps = find_gaps()
+    assert len(gaps) == 1
+    assert gaps[0].message.startswith("portrait de style vide (ligne ")
+    assert "user_data/cover_letters/" in gaps[0].advice
+
+
+def test_an_empty_portrait_is_not_counted_twice(folder):
+    body = "Ville : [À COMPLÉTER]\n\n" + PORTRAIT_EMPTY
+    (folder / "profil.md").write_text(profile_file(body=body), encoding="utf-8")
+    assert [gap.message.split(" (")[0] for gap in find_gaps()] == [
+        "1 [À COMPLÉTER]",
+        "portrait de style vide",
+    ]
+
+
+def test_a_written_portrait_is_not_a_gap(folder):
+    body = PORTRAIT_EMPTY.replace("[À COMPLÉTER]", "Ton direct, phrases courtes.")
+    (folder / "profil.md").write_text(profile_file(body=body), encoding="utf-8")
+    assert find_gaps() == []

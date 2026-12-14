@@ -75,3 +75,23 @@ A description often names a tool that is not among the archive skills: "pipeline
   {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["exemple-sa-2024-03"]}
 ]
 ```
+
+## Style portrait
+
+Written by `/init-profil` from `user_data/work/style_sources.json` (issue #76), only when it holds `"ready": true`. Cover letters are written later from the portrait, never from the posts or the letters themselves.
+
+- **Style only, never content.** Never copy a sentence, and never name a company, a person, a recipient, a project, a fact or a figure of the sources. `check-texts` flags 8 words in a row taken from a source.
+- **One text in French**, of 120 to 250 words, impersonal (« Phrases courtes… », never « tu écris… »).
+- **5 sections, in this order**, each on its own line starting with its name in bold, as below (in the JSON, separate the lines with `\n`). `check-texts` checks that each one is there.
+
+```
+- **Ton et registre** : the tone and the register; the language of the sources when some are not in French.
+- **Phrases et rythme** : the length and rhythm of sentences, how ideas follow each other.
+- **Vocabulaire** : recurring words and short expressions (a few words each, never a sentence), from the posts and the letters.
+- **Structure d'une lettre** : how a letter opens, builds the argument and closes.
+- **À éviter** : what the user never does (superlatives, empty phrases, casual tone…), seen in what the texts lack as much as in what they hold.
+```
+
+- **From the letters** (`letters`): the structure of a letter (how it opens, builds the argument and closes) and the register. Each letter holds the body only, from the salutation to the end.
+- **From the posts** (`posts`): vocabulary and rhythm only. A post is not a cover letter: hooks, exclamation marks, emojis and a casual tone never become rules for a letter, which keeps a formal register.
+- **Only what repeats.** A habit seen in one text only is not a style: describe what comes back across the texts.

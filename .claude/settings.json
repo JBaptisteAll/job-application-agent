@@ -6,11 +6,13 @@
       "Bash(uv run check-texts *)",
       "Bash(uv run write-profile *)",
       "Bash(uv run update-profil *)",
+      "Bash(uv run style-sources *)",
       "PowerShell(uv run init-profil *)",
       "PowerShell(uv run check-answers *)",
       "PowerShell(uv run check-texts *)",
       "PowerShell(uv run write-profile *)",
       "PowerShell(uv run update-profil *)",
+      "PowerShell(uv run style-sources *)",
       "Edit(user_data/work/**)"
     ]
   }

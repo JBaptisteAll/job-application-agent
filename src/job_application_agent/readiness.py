@@ -6,7 +6,9 @@ Before a CV is generated (milestone 5), the agent reads `profil.md`,
 - a file that does not exist yet;
 - a file not reviewed yet (`reviewed: false` at the top);
 - a `[À COMPLÉTER]` left: the value is not shown on the CV;
-- a `[CHIFFRE ?]` left: the bullet point is left out of the CV.
+- a `[CHIFFRE ?]` left: the bullet point is left out of the CV;
+- a style portrait left empty in section 12 of `profil.md` (issue #76):
+  cover letters then use a neutral professional style.
 
 This check **never blocks**. A user trying the tool for the first time must
 get a CV without spending hours on the files first: each gap comes with an
@@ -26,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from job_application_agent.console import use_utf8_output
-from job_application_agent.profile_writer import TO_COMPLETE
+from job_application_agent.profile_writer import LABELS_FR, TO_COMPLETE
 from job_application_agent.write_profile import MISSING_FIGURE, OUTPUTS
 
 PROFILE_FILES = list(OUTPUTS)
@@ -46,7 +48,15 @@ ADVICE_FIGURE = (
     "le point sans chiffre. Un résultat chiffré rend un CV plus convaincant."
 )
 
+ADVICE_PORTRAIT = (
+    "Tes lettres de motivation suivent un style professionnel neutre. Pour "
+    "qu'elles te ressemblent, dépose tes anciennes lettres (PDF ou DOCX) dans "
+    "user_data/cover_letters/, ou écris toi-même quelques lignes sur ton style "
+    "à la place du [À COMPLÉTER]."
+)
+
 MISSING_FILE = "fichier absent"
+PORTRAIT_TITLE = f"### {LABELS_FR['style_portrait']} "
 
 # Line numbers shown for one placeholder, so the message stays short.
 MAX_LINES_SHOWN = 5
@@ -95,6 +105,18 @@ def lines_label(lines: list[int]) -> str:
     return f"ligne {shown}" if len(lines) == 1 else f"lignes {shown}"
 
 
+def empty_portrait_line(text: str) -> int | None:
+    """The line of the style portrait when it is still `[À COMPLÉTER]`."""
+    lines = text.splitlines()
+    for number, line in enumerate(lines, start=1):
+        if not line.startswith(PORTRAIT_TITLE):
+            continue
+        for offset, following in enumerate(lines[number:], start=number + 1):
+            if following.strip():
+                return offset if following.strip() == TO_COMPLETE else None
+    return None
+
+
 def file_gaps(path: Path, name: str) -> list[Gap]:
     """Every gap of one profile file, shown to the user as `name`."""
     if not path.exists():
@@ -103,14 +125,18 @@ def file_gaps(path: Path, name: str) -> list[Gap]:
     gaps = []
     if not is_reviewed(text):
         gaps.append(Gap(name, "pas encore relu", ADVICE_NOT_REVIEWED))
+    portrait = empty_portrait_line(text)
     for placeholder, advice in (
         (TO_COMPLETE, ADVICE_TO_COMPLETE),
         (MISSING_FIGURE, ADVICE_FIGURE),
     ):
-        lines = placeholder_lines(text, placeholder)
+        lines = [n for n in placeholder_lines(text, placeholder) if n != portrait]
         if lines:
             message = f"{len(lines)} {placeholder} ({lines_label(lines)})"
             gaps.append(Gap(name, message, advice))
+    if portrait is not None:
+        message = f"portrait de style vide ({lines_label([portrait])})"
+        gaps.append(Gap(name, message, ADVICE_PORTRAIT))
     return gaps
 
 
