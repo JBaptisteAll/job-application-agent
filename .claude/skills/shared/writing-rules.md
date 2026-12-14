@@ -55,6 +55,7 @@ Only for a project whose `description.value` is set.
 - `name_fr` and `name_en`: the project name without emojis. A proper name can stay the same in both languages.
 - `stack`: the **tools** of the project that the description names: languages, software, libraries, platforms (Python, dbt, Power BI, Databricks). Never methods or fields such as data analysis, data cleaning, data modeling or medallion architecture. Choose them **only** among the skill names the skill allows and the names of `found_skills`. When the description names no tool, leave the stack empty: never fill it.
 - `summary_fr` and `summary_en`: **120 to 150 words** each: the business problem, the solution, the stack, then the result told as business value (who it helps and how). When the description is too short, write a shorter summary rather than filling it. Both summaries contain exactly the same facts.
+- **Never lengthen a summary with filler.** A word count is a target, never a reason to add words. To make a summary longer, add a fact of the description that the summary does not use yet, in both languages. When none is left, the summary stays short: a short summary is fine. Never add adjectives, adverbs, intensifiers or rephrasing to reach a number, and never a detail the description does not state. Filler seen in real runs: « custom-built », « with a clear purpose », « efficiently », « of the project », « available », « sur mesure », « efficacement ».
 
 ## Found skills
 

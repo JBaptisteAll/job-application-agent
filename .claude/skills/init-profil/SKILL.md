@@ -178,7 +178,7 @@ If `user_data/work/style_sources.json` does not exist, or holds `"ready": false`
 Run `uv run check-texts`.
 
 - Exit code 0: go on to step 11.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A summary that stays short because the description is short is fine: never add facts to reach a number. A portrait that copies a source: describe the habit instead of quoting the text. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
+- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --final`. Never run `check-texts` without `--final` a second time. A short summary only grows with a fact of the description it does not use yet, in both languages, or stays as it is: never add filler or facts to reach a number (see "Never lengthen a summary with filler" in the writing rules). A portrait that copies a source: describe the habit instead of quoting the text. When you change a summary or a bullet point, change both languages: the French and English versions always contain the same facts.
 - Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier or a wrong type), then run `uv run check-texts --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
