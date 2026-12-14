@@ -3,14 +3,23 @@
 Every text here is fictional.
 """
 
+import json
 import os
+import zipfile
 
 import pytest
 
+from job_application_agent.paths import (
+    ANSWERS_PATH,
+    ARCHIVE_FOLDER,
+    COVER_LETTERS_FOLDER,
+    STYLE_SOURCES_PATH,
+)
 from job_application_agent.style_sources import (
     MAX_LETTERS,
     MAX_POSTS,
     letter_body,
+    main,
     remove_emojis_links_hashtags,
     select_letters,
     select_posts,
@@ -311,3 +320,144 @@ def test_links_are_removed_from_letters(tmp_path):
 def test_an_empty_or_missing_folder_gives_nothing(tmp_path):
     assert select_letters(tmp_path) == ([], [])
     assert select_letters(tmp_path / "absent") == ([], [])
+
+
+# --- Command --------------------------------------------------------------
+
+SHARES_CSV = (
+    "Date,ShareLink,ShareCommentary,SharedUrl,MediaUrl,Visibility\n"
+    '2026-11-10 08:00:00,link,"Un post récent #data 🚀",,,MEMBER_NETWORK\n'
+    "2026-11-09 08:00:00,link,,https://example.com,,MEMBER_NETWORK\n"
+)
+
+
+def write_archive(path, shares: str = SHARES_CSV) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("Profile.csv", "First Name,Last Name\nCamille,Martin\n")
+        archive.writestr("Shares.csv", shares)
+
+
+def write_answer(answer: str) -> None:
+    ANSWERS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ANSWERS_PATH.write_text(
+        json.dumps({"style_sources": answer}, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def in_tmp(tmp_path, monkeypatch):
+    """Run the command in an empty folder, like a fresh clone."""
+    monkeypatch.chdir(tmp_path)
+    COVER_LETTERS_FOLDER.mkdir(parents=True)
+    return tmp_path
+
+
+def run(capsys) -> tuple[int, str, dict]:
+    code = main([])
+    output = capsys.readouterr().out
+    data = (
+        json.loads(STYLE_SOURCES_PATH.read_text(encoding="utf-8"))
+        if STYLE_SOURCES_PATH.exists()
+        else {}
+    )
+    return code, output, data
+
+
+def test_posts_only(in_tmp, capsys):
+    write_answer("posts")
+    write_archive(ARCHIVE_FOLDER / "export.zip")
+    write_docx(COVER_LETTERS_FOLDER / "lettre.docx", LETTER)
+    code, output, data = run(capsys)
+    assert code == 0
+    assert data["ready"] is True
+    assert data["posts"] == [{"date": "2026-11-10", "text": "Un post récent data"}]
+    assert data["letters"] == []
+    assert "1 post(s) et 0 lettre(s) retenus" in output
+
+
+def test_letters_only(in_tmp, capsys):
+    write_answer("lettres")
+    write_docx(COVER_LETTERS_FOLDER / "lettre.docx", LETTER)
+    code, output, data = run(capsys)
+    assert code == 0
+    assert data["posts"] == []
+    assert [letter["text"] for letter in data["letters"]] == [BODY]
+    assert "0 post(s) et 1 lettre(s) retenus" in output
+
+
+def test_both_sources(in_tmp, capsys):
+    write_answer("les deux")
+    write_archive(ARCHIVE_FOLDER / "export.zip")
+    write_docx(COVER_LETTERS_FOLDER / "lettre.docx", LETTER)
+    _, output, data = run(capsys)
+    assert len(data["posts"]) == 1
+    assert len(data["letters"]) == 1
+    assert "1 post(s) et 1 lettre(s) retenus" in output
+
+
+def test_no_style_writes_nothing_and_removes_an_old_file(in_tmp, capsys):
+    write_answer("aucun")
+    STYLE_SOURCES_PATH.write_text("{}", encoding="utf-8")
+    code, output, _ = run(capsys)
+    assert code == 0
+    assert not STYLE_SOURCES_PATH.exists()
+    assert "aucun portrait demandé" in output
+
+
+def test_letters_asked_but_folder_empty_is_reported_without_blocking(in_tmp, capsys):
+    write_answer("lettres")
+    code, output, data = run(capsys)
+    assert code == 0
+    assert data["ready"] is False
+    assert "Aucune lettre lue dans user_data/cover_letters/" in output
+    assert "pas de portrait pour l'instant" in output
+
+
+def test_both_with_no_letters_uses_the_posts(in_tmp, capsys):
+    write_answer("les deux")
+    write_archive(ARCHIVE_FOLDER / "export.zip")
+    _, output, data = run(capsys)
+    assert data["ready"] is True
+    assert "Aucune lettre lue" in output
+    assert "1 post(s) et 0 lettre(s) retenus" in output
+
+
+def test_posts_asked_but_no_archive_is_reported_without_blocking(in_tmp, capsys):
+    write_answer("posts")
+    code, output, data = run(capsys)
+    assert code == 0
+    assert data["ready"] is False
+    assert "Posts non lus : Aucune archive trouvée" in output
+
+
+def test_posts_asked_but_only_reposts_is_reported(in_tmp, capsys):
+    write_answer("posts")
+    shares = "Date,ShareCommentary\n2026-11-09 08:00:00,\n"
+    write_archive(ARCHIVE_FOLDER / "export.zip", shares)
+    _, output, data = run(capsys)
+    assert data["ready"] is False
+    assert "Aucun post avec ton propre texte" in output
+
+
+def test_skipped_letters_and_missing_body_are_reported(in_tmp, capsys):
+    write_answer("lettres")
+    (COVER_LETTERS_FOLDER / "ancienne.doc").write_bytes(b"old")
+    write_docx(COVER_LETTERS_FOLDER / "sans_formule.docx", "Un texte.\nLa suite.")
+    _, output, data = run(capsys)
+    assert "Lettre ignorée : ancienne.doc (format non lu (PDF ou DOCX))" in output
+    assert "Corps non détecté, lettre gardée en entier : sans_formule.docx" in output
+    assert data["letters"][0]["start"] == "none"
+
+
+def test_missing_answers_stop_with_a_clear_message(in_tmp, capsys):
+    assert main([]) == 1
+    assert "Réponses introuvables" in capsys.readouterr().err
+
+
+def test_an_archive_given_as_argument_is_used(in_tmp, capsys):
+    write_answer("posts")
+    write_archive(in_tmp / "ailleurs" / "export.zip")
+    assert main([str(in_tmp / "ailleurs" / "export.zip")]) == 0
+    data = json.loads(STYLE_SOURCES_PATH.read_text(encoding="utf-8"))
+    assert len(data["posts"]) == 1

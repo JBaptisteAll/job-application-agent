@@ -11,10 +11,18 @@ AI only reads what it needs:
   `user_data/cover_letters/`, from the line after the salutation (or after
   the subject line) to the end. Only the body is useful for the style.
 
+`uv run style-sources` reads the answer to question 11, then writes the
+selected texts in `user_data/work/style_sources.json`, the only file the AI
+reads to write the portrait. It never blocks: a missing source is reported,
+and the profile works without a portrait.
+
 The rules come from the "Writing style" section of `docs/onboarding.md`.
 """
 
+import argparse
+import json
 import re
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -24,7 +32,25 @@ from docx.opc.exceptions import PackageNotFoundError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from job_application_agent.archive import read_archive
 from job_application_agent.cleaning import clean_post, clean_text, parse_date
+from job_application_agent.console import use_utf8_output
+from job_application_agent.init_profile import (
+    InitError,
+    check_archive,
+    find_latest_archive,
+    write_json,
+)
+from job_application_agent.paths import (
+    ANSWERS_PATH,
+    ARCHIVE_FOLDER,
+    COVER_LETTERS_FOLDER,
+    STYLE_SOURCES_PATH,
+)
+
+NO_STYLE = "aucun"
+USES_POSTS = {"posts", "les deux"}
+USES_LETTERS = {"lettres", "les deux"}
 
 MAX_POSTS = 10
 MAX_LETTERS = 5
@@ -164,3 +190,122 @@ def select_letters(
             continue
         letters.append({"file": path.name, "start": start, "text": body})
     return letters, skipped
+
+
+def read_posts(archive: Path | None) -> tuple[list[dict[str, Any]], str | None]:
+    """Return the selected posts of the archive, or a message if it fails."""
+    try:
+        zip_path = archive or find_latest_archive(ARCHIVE_FOLDER)
+        check_archive(zip_path)
+    except InitError as error:
+        return [], str(error)
+    return select_posts(read_archive(zip_path)["Shares"]), None
+
+
+def build_sources(
+    answer: str,
+    archive: Path | None = None,
+    letters_folder: Path = COVER_LETTERS_FOLDER,
+) -> tuple[dict[str, Any], list[str]]:
+    """Select the sources asked at question 11.
+
+    Returns the content of `style_sources.json` and the messages to show.
+    `ready` is false when no source can be used: the AI then writes no
+    portrait.
+    """
+    posts: list[dict[str, Any]] = []
+    letters: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    messages: list[str] = []
+
+    if answer in USES_POSTS:
+        posts, error = read_posts(archive)
+        if error:
+            messages.append(f"Posts non lus : {error}")
+        elif not posts:
+            messages.append("Aucun post avec ton propre texte dans l'archive.")
+    if answer in USES_LETTERS:
+        letters, skipped = select_letters(letters_folder)
+        if not letters:
+            messages.append(
+                f"Aucune lettre lue dans {letters_folder.as_posix()}/ : dépose-y "
+                "tes anciennes lettres (PDF ou DOCX)."
+            )
+        messages.extend(
+            f"Lettre ignorée : {item['file']} ({item['reason']})" for item in skipped
+        )
+        messages.extend(
+            f"Corps non détecté, lettre gardée en entier : {letter['file']}"
+            for letter in letters
+            if letter["start"] == "none"
+        )
+
+    data = {
+        "style_sources": answer,
+        "ready": bool(posts or letters),
+        "posts": posts,
+        "letters": letters,
+    }
+    return data, messages
+
+
+def read_answer(path: Path = ANSWERS_PATH) -> str:
+    """Return the answer to question 11, checked by `check-answers`."""
+    try:
+        answers = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise InitError(
+            f"Réponses introuvables : {path.as_posix()}. Lance d'abord /init-profil."
+        ) from None
+    except json.JSONDecodeError:
+        raise InitError(f"Réponses illisibles : {path.as_posix()}") from None
+    return answers.get("style_sources") or NO_STYLE
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command. Returns 1 only when the answers cannot be read."""
+    use_utf8_output()
+    parser = argparse.ArgumentParser(
+        prog="style-sources",
+        description="Prépare les posts et les lettres qui servent au portrait de "
+        "style (section 12 de profil.md). Ne bloque jamais.",
+    )
+    parser.add_argument(
+        "archive",
+        nargs="?",
+        type=Path,
+        help=f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        answer = read_answer()
+    except InitError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    if answer == NO_STYLE:
+        STYLE_SOURCES_PATH.unlink(missing_ok=True)
+        print("Style d'écriture : aucun portrait demandé (style professionnel neutre).")
+        return 0
+
+    data, messages = build_sources(answer, args.archive)
+    write_json(data, STYLE_SOURCES_PATH)
+    for message in messages:
+        print(message)
+    if data["ready"]:
+        print(
+            f"Style d'écriture : {len(data['posts'])} post(s) et "
+            f"{len(data['letters'])} lettre(s) retenus. Écrit dans "
+            f"{STYLE_SOURCES_PATH.as_posix()}"
+        )
+    else:
+        print(
+            "Style d'écriture : aucune source utilisable, pas de portrait pour "
+            "l'instant. Les lettres suivront un style professionnel neutre."
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -20,6 +20,7 @@ write-profile = "job_application_agent.write_profile:main"
 check-texts = "job_application_agent.text_checks:main"
 check-ready = "job_application_agent.readiness:main"
 update-profil = "job_application_agent.update_profile:main"
+style-sources = "job_application_agent.style_sources:main"
 
 [dependency-groups]
 dev = [
