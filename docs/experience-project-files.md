@@ -64,7 +64,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 | Poste (FR) / Poste (EN) | `Positions.csv`, then ai | Poste (FR) is always the archive title, never translated: in France, many titles are used in English (Data Analyst, Product Manager), and a translation could be missed by an ATS or a recruiter. Poste (EN) is the archive title when it is already in English, otherwise a translation. |
 | Lieu (FR) / Lieu (EN) | `Positions.csv`, then ai | For example `Miami, États-Unis` / `Miami, USA` |
 | Début, Fin | `Positions.csv` | `YYYY-MM` or `présent` |
-| Afficher | user | `oui` by default. `non` hides the position from every document without deleting it. |
+| Afficher | user | `oui` by default. `non` hides the position from every document without deleting it. An answer not understood hides it too, with a warning (see [`profile-reading.md`](profile-reading.md), #27). |
 | Texte complet | `Positions.csv` (Description) | Original language. Source material for bullet points and cover letters, never copied as is into a document. |
 | Banque de points | ai, reviewed by the user | 3 to 8 bullet points, see below |
 

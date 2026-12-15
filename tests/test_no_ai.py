@@ -66,6 +66,7 @@ def imported_modules(path: Path) -> set[str]:
         "entries_writer.py",
         "entries_reader.py",
         "write_profile.py",
+        "read_profile.py",
         "text_checks.py",
         "fact_checks.py",
         "readiness.py",

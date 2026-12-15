@@ -1,0 +1,108 @@
+"""Read the three profile files into one work file: `uv run read-profile`.
+
+The first step of every application (issue #27). It reads `profil.md`,
+`experiences.md` and `projets.md` as corrected by the user, and writes
+`user_data/work/profile.json`, the only file the next steps read (offer
+analysis #29, CV and cover letter #28). The format is described in
+`docs/profile-reading.md`. No AI is called here.
+
+A line that is not understood is skipped and listed, and the command goes
+on. Only a file that cannot be read at all stops it. The result of a former
+run is then deleted, so that the next steps never use an outdated profile.
+
+Messages are in French for now. English texts are tracked in #55.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from job_application_agent.console import use_utf8_output
+from job_application_agent.entries_reader import read_experiences, read_projects
+from job_application_agent.paths import (
+    EXPERIENCES_PATH,
+    PROFIL_PATH,
+    PROFILE_PATH,
+    PROJECTS_PATH,
+)
+from job_application_agent.profile_reader import ReadError, ReadWarning, read_profil
+
+
+def read_profile(root: Path = Path(".")) -> tuple[dict[str, Any], list[ReadWarning]]:
+    """The whole profile, and the lines skipped in the three files.
+
+    When several files cannot be read, the error lists all of them.
+    """
+    readers = {
+        PROFIL_PATH: read_profil,
+        EXPERIENCES_PATH: read_experiences,
+        PROJECTS_PATH: read_projects,
+    }
+    results: dict[Path, Any] = {}
+    errors = []
+    for path, read in readers.items():
+        try:
+            results[path] = read(root / path, path.as_posix())
+        except ReadError as error:
+            errors.append(str(error))
+    if errors:
+        raise ReadError("\n".join(errors))
+
+    profil, warnings = results[PROFIL_PATH]
+    experiences_front, experiences, experiences_warnings = results[EXPERIENCES_PATH]
+    projects_front, projects, projects_warnings = results[PROJECTS_PATH]
+    profile = {
+        **profil,
+        "front_matter": {
+            "profil": profil["front_matter"],
+            "experiences": experiences_front,
+            "projects": projects_front,
+        },
+        "experiences": experiences,
+        "projects": projects,
+    }
+    return profile, [*warnings, *experiences_warnings, *projects_warnings]
+
+
+def counted(number: int, singular: str) -> str:
+    """`(2, "projet")` gives `"2 projets"`."""
+    return f"{number} {singular}{'s' if number > 1 else ''}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command and return its exit code (0 on success, 1 on error)."""
+    use_utf8_output()
+    parser = argparse.ArgumentParser(
+        prog="read-profile",
+        description="Lit profil.md, experiences.md et projets.md, et écrit "
+        f"{PROFILE_PATH.as_posix()} pour les étapes suivantes.",
+    )
+    parser.parse_args(argv)
+
+    try:
+        profile, warnings = read_profile()
+    except ReadError as error:
+        PROFILE_PATH.unlink(missing_ok=True)
+        print(error, file=sys.stderr)
+        return 1
+
+    PROFILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PROFILE_PATH.write_text(
+        json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        f"{PROFILE_PATH.as_posix()} écrit : "
+        f"{counted(len(profile['experiences']), 'expérience')}, "
+        f"{counted(len(profile['projects']), 'projet')}, "
+        f"{counted(len(profile['skills']), 'compétence')}."
+    )
+    if warnings:
+        print("\nÀ vérifier dans tes fichiers :")
+        print("\n".join(f"- {warning}" for warning in warnings))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
