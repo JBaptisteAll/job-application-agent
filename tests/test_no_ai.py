@@ -1,4 +1,4 @@
-"""Archive parsing must stay free of any AI call (issues #21, #22, #23, #25 and #26).
+"""Archive parsing must stay free of any AI call (issues #21 to #27).
 
 The archive is read, cleaned and structured by plain code, so the result is
 the same on every run and no personal data leaves the computer at this step.
@@ -61,6 +61,7 @@ def imported_modules(path: Path) -> set[str]:
         "init_profile.py",
         "onboarding_answers.py",
         "profile_writer.py",
+        "profile_reader.py",
         "identifiers.py",
         "entries_writer.py",
         "write_profile.py",
