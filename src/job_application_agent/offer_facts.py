@@ -18,6 +18,8 @@ On top of the facts described in `scoring.py`, the object holds:
       "stop": null,
       "location": "Lille", "zone": null, "remote": "hybride",
       "not_wanted": [{"reason": "déplacements fréquents", "quote": "..."}],
+      "contradictions": [{"reason": "poste basé à Lisbonne, pas à Paris",
+                          "quote": "..."}],
       "message_to_ai": null,
       "strengths": [{"text": "...", "entry": "suivi-des-ventes"}],
       "quotes": {"stop": null, "location": "...", "remote": "...",
@@ -79,6 +81,7 @@ KEYS = [
     "contracts",
     "degree",
     "not_wanted",
+    "contradictions",
     "message_to_ai",
     "strengths",
     "quotes",
@@ -281,11 +284,11 @@ def check_requirements(
 
 
 def check_texts(facts: dict[str, Any], profile: dict[str, Any], check: Checker) -> None:
-    """What the user does not want, and the strengths of the profile."""
-    places = check.items(facts["not_wanted"], "not_wanted", ["reason", "quote"])
-    for place, item in places:
-        check.text(item["reason"], f"{place}.reason")
-        check.quote(item["quote"], f"{place}.quote")
+    """What the user should know, and the strengths of the profile."""
+    for key in ("not_wanted", "contradictions"):
+        for place, item in check.items(facts[key], key, ["reason", "quote"]):
+            check.text(item["reason"], f"{place}.reason")
+            check.quote(item["quote"], f"{place}.quote")
 
     entries = {
         item["id"]: json.dumps(item, ensure_ascii=False)
@@ -398,4 +401,8 @@ def alerts(facts: dict[str, Any], profile: dict[str, Any]) -> list[str]:
             f"tu ne veux pas : {item['reason']} (« {item['quote']} »)"
             for item in facts["not_wanted"]
         ]
+    found += [
+        f"l'annonce se contredit : {item['reason']} (« {item['quote']} »)"
+        for item in facts["contradictions"]
+    ]
     return found

@@ -198,7 +198,7 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
         "misc",
         "As-tu des centres d'intérêt, des participations à des concours de code "
         "ou des contributions open source à mettre sur ton CV ?",
-        "un élément par ligne, ou `aucun`.",
+        "un ou plusieurs éléments, séparés par des virgules, ou `aucun`.",
     )
     return {"intro": INTRO, "questions": questions}
 

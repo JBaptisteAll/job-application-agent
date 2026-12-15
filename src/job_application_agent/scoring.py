@@ -8,6 +8,7 @@ the same facts always give the same score. The profile is the content of
 The facts are a dictionary, checked before by `offer_facts.py`:
 
     {
+      "language": "fr",
       "skills": [
         {"names": ["Snowflake", "BigQuery"], "level": "required",
          "profile_skill": "Snowflake"}
@@ -30,7 +31,10 @@ Rules applied by the code:
   skill, language or experience never gives points;
 - a skill written twice in the offer counts once, at its highest level;
 - a criterion absent from the offer gives 0, except experience and degree,
-  where no requirement gives full points;
+  where no requirement gives full points, and the contract, which gives half
+  of them: most offers that forget it are permanent contracts;
+- an offer written in another language than the one of the user asks for this
+  language, even when it does not say so;
 - the total is never below 0.
 
 Each component comes with its reason, shown to the user. Reasons are in
@@ -67,6 +71,8 @@ SIGNALS = {
     "ambition": "mène vers l'ambition à long terme",
     "career_change": "ouvert aux reconversions",
 }
+# The languages of an offer, with their names in the profile.
+OFFER_LANGUAGE_NAMES = {"fr": ("français", "french"), "en": ("anglais", "english")}
 TOTAL_POINTS = 100
 
 
@@ -110,7 +116,7 @@ def load_grid(path: Path = GRID_PATH) -> dict[str, Any]:
         "business": ["points", "partial"],
         "language": ["points"],
         "context": ["points", "one_signal"],
-        "contract": ["points"],
+        "contract": ["points", "unknown"],
         "degree": ["points", "malus"],
     }
     for section, keys in needed.items():
@@ -340,11 +346,39 @@ def score_business(
     )
 
 
+def implied_language(
+    facts: dict[str, Any], profile: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The language the offer is written in, when the user speaks another one.
+
+    Nothing is added when the offer already asks for it with its own level.
+    """
+    front_matter = profile.get("front_matter", {}).get("profil", {})
+    if facts["language"] == (front_matter.get("interface_language") or "fr"):
+        return []
+    names = {normalized(name) for name in OFFER_LANGUAGE_NAMES[facts["language"]]}
+    if any(normalized(item["name"]) in names for item in facts["languages"]):
+        return []
+    known = [
+        item["language"]
+        for item in profile["languages"]
+        if normalized(item["language"] or "") in names
+    ]
+    name = OFFER_LANGUAGE_NAMES[facts["language"]][0]
+    return [
+        {
+            "name": f"{name} (langue de l'offre)",
+            "profile_language": known[0] if known else None,
+            "level_reached": bool(known),
+        }
+    ]
+
+
 def score_language(
     facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
 ) -> Component:
     maximum = grid["language"]["points"]
-    asked = facts["languages"]
+    asked = [*facts["languages"], *implied_language(facts, profile)]
     if not asked:
         return Component("language", 0, maximum, "aucune autre langue demandée")
     known = {
@@ -390,7 +424,8 @@ def score_contract(
     maximum = grid["contract"]["points"]
     offered, wanted = facts["contracts"], profile["search"]["contract_types"]
     if not offered:
-        return Component("contract", 0, maximum, "contrat non précisé dans l'offre")
+        reason = "contrat non précisé dans l'offre, à vérifier"
+        return Component("contract", grid["contract"]["unknown"], maximum, reason)
     if not wanted:
         reason = "type de contrat non renseigné dans profil.md"
         return Component("contract", 0, maximum, reason)

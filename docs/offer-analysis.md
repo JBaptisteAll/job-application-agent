@@ -21,7 +21,7 @@
 | `uv run analyse-offer` | Python | Checks the facts, computes the score, creates the folder, shows the analysis |
 | `uv run decide-offer <folder> apply` or `discard` | Python, after the user's answer | The decision, in `analysis.json` |
 
-The user gives the link of the offer, its text, or both. One of them is enough:
+The skill asks for the link, then for the text. One of them is enough, and a user who gives everything at once is not asked again:
 
 | Given | What happens |
 | --- | --- |
@@ -40,15 +40,15 @@ The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_gr
 
 | Component | Points | Rule |
 | --- | --- | --- |
-| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. |
+| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool. |
 | Experience | 20 | From the years missing, see below. Full points when no number of years is asked or when juniors are accepted. |
 | Business asset | 10 | 10 when an experience outside the technical field is asked or valued by the offer, 5 when it only helps. The AI must cite the experience, otherwise 0. |
-| Language | 5 | When every language asked, other than the one of the offer, is mastered at the level asked |
+| Language | 5 | When every language asked is mastered at the level asked. An offer written in another language than the one of the user asks for this language, even when it does not say so. |
 | Context | 5 | 3 for one signal, 5 for two or more: a target role, a step towards the long-term ambition, an offer open to career changers |
-| Contract | 10 | When the contract is one the user looks for |
+| Contract | 10 | When the contract is one the user looks for. 5 when the offer does not say, with a reminder to check. |
 | Degree | 10 | When no degree is mandatory, when the user has the level, or when an equivalence is accepted. Otherwise 0, and 5 points off the total. |
 
-A criterion absent from the offer gives 0, except experience and degree, where asking nothing is an advantage. The total is never below 0.
+A criterion absent from the offer gives 0, except experience and degree, where asking nothing is an advantage, and the contract, which gives half of its points. The total is never below 0.
 
 ### Years of experience
 
@@ -71,7 +71,7 @@ Only two cases stop the analysis. The offer gets no score, its folder is kept, a
 - the offer is closed to external candidates;
 - the offer forbids applications written with an AI.
 
-Everything else is an alert, with no effect on the score: a place outside the search zones (never for a full remote offer), a remote policy that differs from the user's choice, something the user does not want.
+Everything else is an alert, with no effect on the score: a place outside the search zones (never for a full remote offer), a remote policy that differs from the user's choice, something the user does not want, an offer that contradicts itself (a header « Paris, remote » and a text « onsite, Lisbon »: the text wins).
 
 ## Messages to an AI
 
@@ -92,7 +92,7 @@ The answer is written with the cover letter (#28): the agent asks the user wheth
 | Fact | Check |
 | --- | --- |
 | Skill | Its name is in the offer, as a whole word |
-| Place, remote policy, experience, contract, degree, language, openness to career changers, stop, unwanted element | The quote is in the offer. Case, accents and line breaks are ignored |
+| Place, remote policy, experience, contract, degree, language, openness to career changers, stop, unwanted element, contradiction | The quote is in the offer. Case, accents and line breaks are ignored |
 | Skill, language, zone, experience or project of the profile | It exists in `profile.json` |
 | Message to an AI | It is in the offer, or in the hidden text of its page, and its trap words are in the message |
 | Strength | Its figures are in the experience or project cited |
@@ -103,7 +103,7 @@ Known limits: the code cannot check a judgment, such as the level of a skill (re
 
 ## The folder of an application
 
-`user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The same offer, found by its text, or by its link and title, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
+`user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The link is cleaned by code (`offer_links.py`): on LinkedIn and Indeed it is rebuilt from the number of the offer, elsewhere only the known tracking codes are removed. The same offer, found by its text, by its number, or by its link and title, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
 
 | Key of `analysis.json` | Content |
 | --- | --- |

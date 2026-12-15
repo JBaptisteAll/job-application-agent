@@ -78,6 +78,7 @@ FACTS = {
     "contracts": ["CDI"],
     "degree": {"required": "Bac+5", "equivalence": False, "reached": False},
     "not_wanted": [],
+    "contradictions": [],
     "message_to_ai": None,
     "strengths": [{"text": "Suivi de 12 magasins", "entry": "suivi-des-ventes"}],
     "quotes": {
@@ -184,6 +185,9 @@ def test_the_analysis_is_shown(work, capsys):
         "- expérience : l'offre demande 3 ans en data, tu as 2 ans\n"
         "- diplôme : Bac+5 exigé, sans équivalence\n"
         "\n"
+        "Tu as déjà l'une de ces compétences ? Ajoute-la dans la section 6 de "
+        "`user_data/profil.md`, puis relance l'analyse : elle comptera.\n"
+        "\n"
         "**Alertes, sans effet sur la note**\n"
         "\n"
         "- hors de tes zones de recherche : Lille (tu cherches : Île-de-France)\n"
@@ -288,6 +292,24 @@ def test_the_same_link_and_title_is_the_same_offer(work):
     write(OFFER_PATH, OFFER + "Publiée il y a 3 jours.\n")
     assert main([]) == 0
     assert folders() == ["exemple-sa_2026-12-15"]
+
+
+def test_a_linkedin_offer_is_found_by_its_number_alone(work):
+    start = "https://www.linkedin.com/jobs"
+    write(OFFER_FACTS_PATH, FACTS | {"url": f"{start}/view/44/?trackingId=a&refId=b"})
+    main([])
+    assert analysis_of()["url"] == f"{start}/view/44/"
+    assert analysis_of()["facts"]["url"] == f"{start}/view/44/"
+    write(OFFER_PATH, OFFER + "Publiée il y a 3 jours.\n")
+    changes = {"url": f"{start}/search/?currentJobId=44", "title": "Data Analyst H/F"}
+    write(OFFER_FACTS_PATH, FACTS | changes)
+    main([])
+    assert folders() == ["exemple-sa_2026-12-15"]
+    # Another number is another offer, even with the same title.
+    write(OFFER_PATH, OFFER + "Autre poste.\n")
+    write(OFFER_FACTS_PATH, FACTS | {"url": f"{start}/view/45/"})
+    main([])
+    assert len(folders()) == 2
 
 
 @pytest.mark.parametrize(

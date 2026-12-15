@@ -15,8 +15,8 @@ and nothing is written.
 user in `analysis.json`. A discarded offer keeps its folder, for the coach
 (#71, #72). Nothing is generated here: the CV and the cover letter are #28.
 
-An offer already analysed is found by its text, or by its link and title: a
-page copied twice is rarely the same (« publiée il y a 3 jours »). Without a decision, its
+An offer already analysed is found by its text, or by its link (`offer_links.py`):
+a page copied twice is rarely the same (« publiée il y a 3 jours »). Without a decision, its
 folder is updated. With one, `--again` is needed to analyse it once more.
 
 No AI is called here. Messages are in French for now. English texts are
@@ -33,6 +33,7 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.init_profile import write_json
 from job_application_agent.offer_facts import STOP_REASONS, alerts, check_offer_facts
+from job_application_agent.offer_links import clean_url, same_offer
 from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATIONS_FOLDER,
@@ -124,6 +125,8 @@ def build_analysis(
     today: date,
 ) -> dict[str, Any]:
     """The content of `analysis.json`. An offer that stops gets no score."""
+    if facts["url"]:
+        facts = facts | {"url": clean_url(facts["url"])}
     score = None if facts["stop"] else score_offer(facts, profile, grid, today)
     return {
         "schema_version": SCHEMA_VERSION,
@@ -191,6 +194,14 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
         [f"{item['text']} (`{item['entry']}`)" for item in analysis["strengths"]],
     )
     lines += bullets("Écarts", [gap_text(gap) for gap in analysis["gaps"]])
+    if any(gap["type"] == "skill" for gap in analysis["gaps"]):
+        lines += [
+            (
+                "Tu as déjà l'une de ces compétences ? Ajoute-la dans la section 6 de "
+                "`user_data/profil.md`, puis relance l'analyse : elle comptera."
+            ),
+            "",
+        ]
     lines += bullets("Alertes, sans effet sur la note", analysis["alerts"])
     if analysis["message_to_ai"]:
         message = analysis["message_to_ai"]
@@ -218,13 +229,18 @@ def same_text(first: str, second: str) -> bool:
 
 
 def same_link(analysis: dict[str, Any], facts: dict[str, Any]) -> bool:
-    """The same link and title. The link alone may be a page of several offers."""
+    """The same number on LinkedIn and Indeed, otherwise the same link and title.
+
+    On another site, the link alone may be a page of several offers.
+    """
+    first, second = analysis.get("url"), facts["url"]
+    if not first or not second:
+        return False
+    same = same_offer(first, second)
+    if same is not None:
+        return same
     title = normalized(analysis.get("title") or "")
-    return (
-        facts["url"] is not None
-        and analysis.get("url") == facts["url"]
-        and title == normalized(facts["title"])
-    )
+    return clean_url(first) == clean_url(second) and title == normalized(facts["title"])
 
 
 def find_analysed(

@@ -84,6 +84,7 @@ FACTS = {
     "not_wanted": [
         {"reason": "déplacements", "quote": "Déplacements fréquents à prévoir"}
     ],
+    "contradictions": [],
     "message_to_ai": None,
     "strengths": [{"text": "Suivi de 12 magasins", "entry": "suivi-des-ventes"}],
     "quotes": {
@@ -285,6 +286,17 @@ def test_alerts_of_an_offer_outside_the_zones():
         "hors de tes zones de recherche : Lille (tu cherches : Île-de-France)",
         "tu ne veux pas : déplacements (« Déplacements fréquents à prévoir »)",
     ]
+
+
+def test_a_contradiction_is_an_alert_with_its_quote():
+    quote = "Déplacements fréquents"
+    facts = changed("contradictions", [{"reason": "basé à Lisbonne", "quote": quote}])
+    assert check_offer_facts(facts, PROFILE, OFFER) == []
+    assert alerts(facts, PROFILE)[-1] == (
+        f"l'annonce se contredit : basé à Lisbonne (« {quote} »)"
+    )
+    facts["contradictions"][0]["quote"] = "Lisbonne"
+    assert "contradictions[1].quote" in check_offer_facts(facts, PROFILE, OFFER)[0]
 
 
 def test_no_location_alert_inside_a_zone_or_for_a_full_remote_offer():

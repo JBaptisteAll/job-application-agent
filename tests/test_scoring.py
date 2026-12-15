@@ -42,6 +42,7 @@ PROFILE = {
 
 # An offer that fits the profile on every criterion.
 FACTS = {
+    "language": "fr",
     "skills": [{"names": ["SQL"], "level": "required", "profile_skill": "SQL"}],
     "experience": {
         "years": 1,
@@ -111,7 +112,8 @@ def test_an_empty_offer_only_gets_experience_and_degree():
         context={"target_role": False, "ambition": False, "career_change": False},
         contracts=[],
     )
-    assert result.total == 30
+    # Experience 20, contract 5 and degree 10.
+    assert result.total == 35
 
 
 def test_the_total_is_never_below_zero():
@@ -289,6 +291,32 @@ def test_one_language_missing_among_two():
     assert component.reason == "niveau non atteint : allemand"
 
 
+def in_english(**changes) -> dict:
+    return {"language": "en", "languages": []} | changes
+
+
+def test_the_language_of_the_offer_is_asked_when_it_is_not_the_one_of_the_user():
+    component = part("language", **in_english())
+    assert component.points == 5
+    assert component.reason == "niveau atteint : anglais (langue de l'offre)"
+    no_english = PROFILE | {"languages": [{"language": "Français"}]}
+    assert part("language", no_english, **in_english()).points == 0
+    in_french = {"language": "fr", "languages": []}
+    assert part("language", **in_french).points == 0
+
+
+def test_the_language_of_the_offer_is_not_counted_twice():
+    english = FACTS["languages"][0] | {"level_reached": False}
+    component = part("language", **in_english(languages=[english]))
+    assert component.reason == "niveau non atteint : anglais"
+
+
+def test_an_english_user_is_not_asked_for_english():
+    front_matter = {"profil": {"interface_language": "en"}}
+    profile = PROFILE | {"front_matter": front_matter}
+    assert part("language", profile, **in_english()).points == 0
+
+
 @pytest.mark.parametrize(
     ("role", "ambition", "change", "points"),
     [
@@ -312,7 +340,7 @@ def test_a_profile_without_ambition_cannot_get_this_signal():
 
 @pytest.mark.parametrize(
     ("contracts", "points"),
-    [(["cdi"], 10), (["freelance", "CDD"], 10), (["stage"], 0), ([], 0)],
+    [(["cdi"], 10), (["freelance", "CDD"], 10), (["stage"], 0), ([], 5)],
 )
 def test_contract(contracts, points):
     assert part("contract", contracts=contracts).points == points
