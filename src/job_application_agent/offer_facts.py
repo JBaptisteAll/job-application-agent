@@ -13,7 +13,8 @@ holds nothing that is absent from the offer or from the profile:
 On top of the facts described in `scoring.py`, the object holds:
 
     {
-      "title": "Data Analyst", "company": "Exemple SA", "language": "fr",
+      "title": "Data Analyst", "company": "Exemple SA",
+      "url": "https://example.com/offre", "language": "fr",
       "stop": null,
       "location": "Lille", "zone": null, "remote": "hybride",
       "not_wanted": [{"reason": "déplacements fréquents", "quote": "..."}],
@@ -52,10 +53,12 @@ OFFER_CONTRACTS = [*CONTRACT_TYPES, OTHER_CONTRACT]
 OFFER_LANGUAGES = ["fr", "en"]
 BUSINESS_LEVELS = ["none", "partial", "strong"]
 MAX_YEARS = 40
+URL_STARTS = ("https://", "http://")
 
 KEYS = [
     "title",
     "company",
+    "url",
     "language",
     "stop",
     "location",
@@ -154,6 +157,9 @@ class Checker:
 def check_main(facts: dict[str, Any], profile: dict[str, Any], check: Checker) -> None:
     check.text(facts["title"], "title")
     check.text(facts["company"], "company", optional=True)
+    url = facts["url"]
+    if check.text(url, "url", optional=True) and not url.startswith(URL_STARTS):
+        check.add("url", "lien attendu (https://...), ou null")
     check.choice(facts["language"], "language", OFFER_LANGUAGES)
     check.choice(facts["stop"], "stop", list(STOP_REASONS), optional=True)
     check.text(facts["location"], "location", optional=True)

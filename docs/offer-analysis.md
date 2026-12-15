@@ -1,0 +1,102 @@
+# Offer analysis
+
+> Status: implemented. Related issues: #29 (this document), #27 (profile reading), #28 (CV and cover letter), #71 and #72 (coach).
+
+`/candidature` analyses a job offer before the user decides to apply. The AI reads the facts of the offer, Python checks them and gives the points, and the user decides. Nothing is generated before that decision, and nothing is ever sent.
+
+## Principles
+
+1. **The AI reads, Python scores.** The same facts always give the same score, so two offers can be compared.
+2. **No proof, no fact.** Each fact comes with a quote found word for word in the offer. What is linked to the profile must exist in the profile.
+3. **The score informs, the user decides.** There is no minimum score. Each component comes with its reason.
+4. **Every analysis is kept**, for an offer sent or discarded, so the coach (#71, #72) can count the skills asked by the market.
+
+## Steps
+
+| Step | Who | Result |
+| --- | --- | --- |
+| `uv run read-profile` | Python | `user_data/work/profile.json`, the profile as corrected by the user |
+| Text of the offer, pasted by the user or read from its link | The skill, or `uv run fetch-offer` | `user_data/work/offer.txt`, the text of the offer without the rest of the page |
+| Facts of the offer | AI | `user_data/work/offer_facts.json` |
+| `uv run analyse-offer` | Python | Checks the facts, computes the score, creates the folder, shows the analysis |
+| `uv run decide-offer <folder> apply` or `discard` | Python, after the user's answer | The decision, in `analysis.json` |
+
+The user gives the link of the offer, its text, or both. One of them is enough:
+
+| Given | What happens |
+| --- | --- |
+| Text, with or without its link | The text is used. A page copied with Ctrl+A is accepted: the skill keeps the text of the offer word for word, and leaves out the menus and the other offers of the page, whose skills would give a wrong score |
+| Link only | `uv run fetch-offer` downloads the page. Python reads it, not the AI, so that the quotes are compared with the real text. The `JobPosting` block that many sites publish for search engines is used first, otherwise the visible text of the page |
+
+LinkedIn and Indeed are never downloaded, because their terms of use forbid it. Some other sites refuse the download or need a browser. In each case, the command says so and the user pastes the text. Only the page of the link is read, and nothing about the user is sent.
+
+The text is kept in the folder of the application, because offers are often taken down before the interview.
+
+## The score
+
+The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_grid.toml). This file holds no personal value, and changing a number there needs no change in the code. The points of the 7 components must add up to 100.
+
+| Component | Points | Rule |
+| --- | --- | --- |
+| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. |
+| Experience | 20 | From the years missing, see below. Full points when no number of years is asked or when juniors are accepted. |
+| Business asset | 10 | 10 when an experience outside the technical field is asked or valued by the offer, 5 when it only helps. The AI must cite the experience, otherwise 0. |
+| Language | 5 | When every language asked, other than the one of the offer, is mastered at the level asked |
+| Context | 5 | 3 for one signal, 5 for two or more: a target role, a step towards the long-term ambition, an offer open to career changers |
+| Contract | 10 | When the contract is one the user looks for |
+| Degree | 10 | When no degree is mandatory, when the user has the level, or when an equivalence is accepted. Otherwise 0, and 5 points off the total. |
+
+A criterion absent from the offer gives 0, except experience and degree, where asking nothing is an advantage. The total is never below 0.
+
+### Years of experience
+
+Python adds up the months of `experiences.md`, both ends included. A month worked in two positions counts once, `présent` means the current month, and a part-time position counts as a full one. When the offer names a field, only the experiences of this field count. An experience without a start or end date is not counted, and the reason says so. For a range, the lower bound is used.
+
+| Years missing | Points | Off the total |
+| --- | --- | --- |
+| None | 20 | |
+| Less than 1 | 18 | |
+| 1 to less than 2 | 13 | |
+| 2 to less than 3 | 9 | |
+| 3 to less than 4 | 3 | |
+| 4 to less than 8 | 0 | 2 |
+| 8 or more | 0 | 5 |
+
+## Stops and alerts
+
+Only two cases stop the analysis. The offer gets no score, its folder is kept, and applying is refused:
+
+- the offer is closed to external candidates;
+- the offer forbids applications written with an AI.
+
+Everything else is an alert, with no effect on the score: a place outside the search zones (never for a full remote offer), a remote policy that differs from the user's choice, something the user does not want.
+
+## The checks of the facts
+
+| Fact | Check |
+| --- | --- |
+| Skill | Its name is in the offer, as a whole word |
+| Place, remote policy, experience, contract, degree, language, openness to career changers, stop, unwanted element | The quote is in the offer. Case, accents and line breaks are ignored |
+| Skill, language, zone, experience or project of the profile | It exists in `profile.json` |
+| Strength | Its figures are in the experience or project cited |
+
+Every problem is listed at once, for the AI to fix, and nothing is written before the facts are right.
+
+Known limits: the code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them.
+
+## The folder of an application
+
+`user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The same offer, found by its text, or by its link and title, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
+
+| Key of `analysis.json` | Content |
+| --- | --- |
+| `analysed_on`, `title`, `company`, `url` | Date of the analysis and identity of the offer |
+| `stop` | `internal_only`, `ai_forbidden` or `null` |
+| `score` | `total`, and `components` with `key`, `points`, `maximum`, `reason` and `malus`. `null` when the analysis stopped |
+| `strengths` | `text`, and the identifier of the `entry` that proves it |
+| `gaps` | `type` (`skill`, `language`, `experience` or `degree`), `gap`, `level`, and `profile`: what the profile has instead, or `null` |
+| `alerts` | The texts shown to the user |
+| `decision` | `choice` (`apply` or `discard`), `date` and `reason`, or `null` before the decision |
+| `facts` | The facts read by the AI, with every skill asked, whether the profile has it or not |
+
+A reason to discard is optional: `skills`, `seniority`, `location`, `contract`, `company` or `other`.

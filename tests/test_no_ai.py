@@ -37,8 +37,13 @@ ALLOWED_IMPORTS = {
 
 
 # Document readers allowed in one module only: they read the former cover
-# letters of the user (#76), with no AI and no network.
-EXTRA_IMPORTS = {"style_sources.py": {"docx", "pypdf"}}
+# letters of the user (#76), with no AI and no network. `offer_page.py` is the
+# only module that goes online: it downloads the public page of one job offer
+# and sends nothing about the user (#29).
+EXTRA_IMPORTS = {
+    "style_sources.py": {"docx", "pypdf"},
+    "offer_page.py": {"http"},
+}
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -71,6 +76,7 @@ def imported_modules(path: Path) -> set[str]:
         "scoring.py",
         "offer_facts.py",
         "offer_analysis.py",
+        "offer_page.py",
         "text_checks.py",
         "fact_checks.py",
         "readiness.py",

@@ -48,6 +48,7 @@ PROFILE = {
 FACTS = {
     "title": "Data Analyst (H/F)",
     "company": "Exemple SA",
+    "url": "https://example.com/offre",
     "language": "fr",
     "stop": None,
     "location": "Lille",
@@ -124,6 +125,7 @@ def test_right_facts_have_no_problem_and_get_a_score():
 def test_an_offer_that_says_almost_nothing():
     facts = copy.deepcopy(FACTS) | {
         "company": None,
+        "url": None,
         "location": None,
         "remote": None,
         "skills": [],
@@ -201,6 +203,7 @@ def test_a_business_asset_needs_an_experience_and_a_reason():
     [
         ("title", "", "title : texte attendu"),
         ("company", 3, "company : texte attendu, ou null"),
+        ("url", "example.com", "url : lien attendu"),
         ("language", "es", "language : valeur inconnue « es » (attendu : fr, en)"),
         ("remote", "indifférent", "remote : valeur inconnue"),
         ("skills", {}, "skills : liste attendue"),

@@ -48,6 +48,7 @@ PROFILE = {
 FACTS = {
     "title": "Data Analyst",
     "company": "Exemple SA",
+    "url": "https://example.com/offre",
     "language": "fr",
     "stop": None,
     "location": "Lille",
@@ -130,7 +131,7 @@ def stopped(reason: str, quote: str) -> dict:
 
 
 def test_the_folder_holds_the_offer_and_its_analysis(work, capsys):
-    assert main(["--url", "https://example.com/offre"]) == 0
+    assert main([]) == 0
     assert folders() == ["exemple-sa_2026-12-15"]
     assert (FOLDER / "offer.txt").read_text(encoding="utf-8") == OFFER
     analysis = analysis_of()
@@ -264,9 +265,21 @@ def test_an_offer_with_a_decision_is_never_replaced(work, capsys):
     assert analysis_of() == before
 
 
-def test_another_offer_of_the_same_company_gets_its_own_folder(work):
+def test_the_same_link_and_title_is_the_same_offer(work):
+    """The text of a page changes a little from one day to the next."""
+    main([])
+    write(OFFER_PATH, OFFER + "Publiée il y a 3 jours.\n")
+    assert main([]) == 0
+    assert folders() == ["exemple-sa_2026-12-15"]
+
+
+@pytest.mark.parametrize(
+    "changes", [{"url": None}, {"title": "Data Engineer"}, {"url": "https://a.com/2"}]
+)
+def test_another_offer_of_the_same_company_gets_its_own_folder(work, changes):
     main([])
     write(OFFER_PATH, OFFER + "Poste basé au siège.\n")
+    write(OFFER_FACTS_PATH, FACTS | changes)
     assert main([]) == 0
     assert folders() == ["exemple-sa_2026-12-15", "exemple-sa_2026-12-15_2"]
 

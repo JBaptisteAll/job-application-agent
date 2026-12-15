@@ -15,7 +15,8 @@ and nothing is written.
 user in `analysis.json`. A discarded offer keeps its folder, for the coach
 (#71, #72). Nothing is generated here: the CV and the cover letter are #28.
 
-An offer already analysed is found by its text. Without a decision, its
+An offer already analysed is found by its text, or by its link and title: a
+page copied twice is rarely the same (« publiée il y a 3 jours »). Without a decision, its
 folder is updated. With one, `--again` is needed to analyse it once more.
 
 No AI is called here. Messages are in French for now. English texts are
@@ -41,6 +42,7 @@ from job_application_agent.paths import (
     PROFILE_PATH,
     application_folder,
 )
+from job_application_agent.profile_reader import normalized
 from job_application_agent.scoring import (
     COMPONENTS,
     LEVELS,
@@ -119,7 +121,6 @@ def build_analysis(
     profile: dict[str, Any],
     grid: dict[str, Any],
     today: date,
-    url: str | None = None,
 ) -> dict[str, Any]:
     """The content of `analysis.json`. An offer that stops gets no score."""
     score = None if facts["stop"] else score_offer(facts, profile, grid, today)
@@ -128,7 +129,7 @@ def build_analysis(
         "analysed_on": today.isoformat(),
         "title": facts["title"],
         "company": facts["company"],
-        "url": url,
+        "url": facts["url"],
         "stop": facts["stop"],
         "score": None
         if score is None
@@ -199,13 +200,28 @@ def same_text(first: str, second: str) -> bool:
     return first.split() == second.split()
 
 
-def find_analysed(offer: str, root: Path = APPLICATIONS_FOLDER) -> Path | None:
+def same_link(analysis: dict[str, Any], facts: dict[str, Any]) -> bool:
+    """The same link and title. The link alone may be a page of several offers."""
+    title = normalized(analysis.get("title") or "")
+    return (
+        facts["url"] is not None
+        and analysis.get("url") == facts["url"]
+        and title == normalized(facts["title"])
+    )
+
+
+def find_analysed(
+    offer: str, facts: dict[str, Any], root: Path = APPLICATIONS_FOLDER
+) -> Path | None:
     """The latest folder that holds the same offer, or None."""
     found = [
         path.parent
         for path in root.glob(f"*/{OFFER_NAME}")
         if (path.parent / ANALYSIS_NAME).is_file()
-        and same_text(path.read_text(encoding="utf-8"), offer)
+        and (
+            same_text(path.read_text(encoding="utf-8"), offer)
+            or same_link(read_json(path.parent / ANALYSIS_NAME), facts)
+        )
     ]
     if not found:
         return None
@@ -218,16 +234,16 @@ def find_analysed(offer: str, root: Path = APPLICATIONS_FOLDER) -> Path | None:
     )
 
 
-def choose_folder(offer: str, company: str | None, today: date, again: bool) -> Path:
+def choose_folder(offer: str, facts: dict[str, Any], today: date, again: bool) -> Path:
     """The folder to write in: the one of the same offer, or a new one."""
-    folder = find_analysed(offer)
+    folder = find_analysed(offer, facts)
     if folder is None:
-        return application_folder(company, today)
+        return application_folder(facts["company"], today)
     decision = read_json(folder / ANALYSIS_NAME).get("decision")
     if not decision:
         return folder
     if again:
-        return application_folder(company, today)
+        return application_folder(facts["company"], today)
     raise AnalysisError(
         f"Cette offre est déjà analysée dans {folder.as_posix()} (décision du "
         f"{decision['date']} : {DECISIONS[decision['choice']]}). Pour l'analyser à "
@@ -249,7 +265,7 @@ def read_offer(path: Path = OFFER_PATH) -> str:
     return offer
 
 
-def analyse(url: str | None, again: bool, today: date) -> tuple[dict[str, Any], Path]:
+def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
     """Check the facts, then write the folder of the application."""
     if not PROFILE_PATH.is_file():
         raise AnalysisError(
@@ -264,8 +280,8 @@ def analyse(url: str | None, again: bool, today: date) -> tuple[dict[str, Any], 
         raise AnalysisError(
             f"Faits à corriger dans {OFFER_FACTS_PATH.as_posix()} :\n{listed}"
         )
-    analysis = build_analysis(facts, profile, load_grid(), today, url)
-    folder = choose_folder(offer, facts["company"], today, again)
+    analysis = build_analysis(facts, profile, load_grid(), today)
+    folder = choose_folder(offer, facts, today, again)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / OFFER_NAME).write_text(offer, encoding="utf-8")
     write_json(analysis, folder / ANALYSIS_NAME)
@@ -314,7 +330,6 @@ def main(argv: list[str] | None = None) -> int:
         prog="analyse-offer",
         description="Note une offre et crée son dossier de candidature.",
     )
-    parser.add_argument("--url", help="lien de l'offre, gardé dans l'analyse")
     parser.add_argument(
         "--again",
         action="store_true",
@@ -322,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        analysis, folder = analyse(args.url, args.again, today_here())
+        analysis, folder = analyse(args.again, today_here())
     except (AnalysisError, GridError, WriteError) as error:
         print(error, file=sys.stderr)
         return 1

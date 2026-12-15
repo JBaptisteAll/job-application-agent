@@ -43,7 +43,8 @@ UPDATE_REPORT_PATH = WORK / "update_report.md"
 # The three profile files read by `read-profile`, for every application (#27).
 PROFILE_PATH = WORK / "profile.json"
 
-# A job offer being analysed: its text, and the facts read by the AI (#29).
+# A job offer being analysed: its link, its text and the facts read by the AI (#29).
+OFFER_URL_PATH = WORK / "offer_url.txt"
 OFFER_PATH = WORK / "offer.txt"
 OFFER_FACTS_PATH = WORK / "offer_facts.json"
 
