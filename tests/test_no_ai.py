@@ -1,4 +1,4 @@
-"""Archive parsing must stay free of any AI call (issues #21 to #27).
+"""Archive parsing must stay free of any AI call (issues #21 to #29).
 
 The archive is read, cleaned and structured by plain code, so the result is
 the same on every run and no personal data leaves the computer at this step.
@@ -26,6 +26,7 @@ ALLOWED_IMPORTS = {
     "pathlib",
     "re",
     "sys",
+    "tomllib",
     "typing",
     "unicodedata",
     "urllib",
@@ -67,6 +68,7 @@ def imported_modules(path: Path) -> set[str]:
         "entries_reader.py",
         "write_profile.py",
         "read_profile.py",
+        "scoring.py",
         "text_checks.py",
         "fact_checks.py",
         "readiness.py",
