@@ -3,7 +3,9 @@
 Every step of the application workflow (offer analysis #29, CV and cover
 letter #28) starts from this reading, never from the LinkedIn archive. This
 module is the reverse of `profile_writer`: it uses the same labels
-(`LABELS_FR`) and gives back the same English keys.
+(`LABELS_FR`) and gives back the same English keys. The module
+`entries_reader` reads `experiences.md` and `projets.md` with the same rules
+and the functions defined here.
 
 Rules applied by the code:
 
@@ -29,7 +31,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from job_application_agent.profile_writer import LABELS_FR, NONE, TO_COMPLETE
+from job_application_agent import entries_writer, profile_writer
+from job_application_agent.profile_writer import NONE, TO_COMPLETE
+
+# The labels of the three files. A key used in two files has the same label.
+LABELS_FR = profile_writer.LABELS_FR | entries_writer.LABELS_FR
 
 HIDDEN = "[NE PAS AFFICHER]"
 MISSING_FIGURE = "[CHIFFRE ?]"
@@ -168,16 +174,16 @@ def normalized(text: str) -> str:
 
 
 LABELS = {key: normalized(label) for key, label in LABELS_FR.items()}
-PLACEHOLDERS = [normalized(text) for text in (TO_COMPLETE, HIDDEN, MISSING_FIGURE)]
+PLACEHOLDERS = [TO_COMPLETE, HIDDEN, MISSING_FIGURE]
 # A value typed without its brackets still counts: `NE PAS AFFICHER`.
-EMPTY_VALUES = {"", NONE, *(text.strip("[]") for text in PLACEHOLDERS)}
+EMPTY_VALUES = {"", NONE, *(normalized(text).strip("[]") for text in PLACEHOLDERS)}
 
 
-def has_placeholder(text: str) -> bool:
+def has_placeholder(text: str, placeholders: list[str] = PLACEHOLDERS) -> bool:
     """Whether `text` holds a placeholder, with or without its accents."""
     compared = normalized(text).replace("[ ", "[").replace(" ]", "]")
     compared = compared.replace("chiffre?", "chiffre ?")
-    return any(placeholder in compared for placeholder in PLACEHOLDERS)
+    return any(normalized(placeholder) in compared for placeholder in placeholders)
 
 
 def is_empty(text: str) -> bool:
@@ -208,7 +214,7 @@ def read_text(text: str) -> str | None:
     as `env. [CHIFFRE ?]` never leaves half a sentence behind.
     """
     text = text.strip()
-    if is_empty(text) or normalized(HIDDEN) in normalized(text):
+    if is_empty(text) or has_placeholder(text, [HIDDEN]):
         return None
     if not has_placeholder(text):
         return text
