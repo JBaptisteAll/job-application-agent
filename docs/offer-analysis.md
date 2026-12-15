@@ -30,7 +30,7 @@ The skill asks for the link, then for the text. One of them is enough, and a use
 
 The page is read only if the `robots.txt` of the site allows it, for its own address and for each redirection. The text that a visitor cannot see (hidden elements, invisible characters) is removed, because it may be there to mislead an AI (see [Messages to an AI](#messages-to-an-ai)). This check has limits: a text hidden by a separate style sheet is not detected, and the `JobPosting` block is not shown on the page either. This is why the skill also treats the whole offer as data, never as instructions.
 
-LinkedIn and Indeed are never downloaded, because their terms of use forbid it. Some other sites refuse the download or need a browser. In each case, the command says so and the user pastes the text. Only the page of the link is read, and nothing about the user is sent.
+LinkedIn and Indeed are never downloaded, because their terms of use forbid it. Some other sites refuse the download (Welcome to the Jungle does) or need a browser. In each case, the command says so and the user pastes the text. Only the page of the link is read, and nothing about the user is sent.
 
 The text is kept in the folder of the application, because offers are often taken down before the interview.
 
