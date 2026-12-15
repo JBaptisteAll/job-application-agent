@@ -16,7 +16,9 @@ user in `analysis.json`. A discarded offer keeps its folder, for the coach
 (#71, #72). Nothing is generated here: the CV and the cover letter are #28.
 
 An offer already analysed is found by its text, or by its link (`offer_links.py`):
-a page copied twice is rarely the same (« publiée il y a 3 jours »). Without a decision, its
+a page copied twice is rarely the same (« publiée il y a 3 jours »). Without a
+link, the same company and title with almost the same words are the same offer.
+Without a decision, its
 folder is updated. With one, `--again` is needed to analyse it once more.
 
 No AI is called here. Messages are in French for now. English texts are
@@ -57,6 +59,9 @@ from job_application_agent.scoring import (
 from job_application_agent.write_profile import WriteError, read_json
 
 SCHEMA_VERSION = 1
+# Two copies of one offer share almost every word; two offers of one company
+# share its presentation, but not their missions and requirements.
+SAME_OFFER_LIKENESS = 0.8
 
 DECISIONS = {"apply": "postuler", "discard": "écarter"}
 # Why an offer is discarded, for the coach (#71).
@@ -224,23 +229,42 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
 # --- The folder of the application --------------------------------------------
 
 
-def same_text(first: str, second: str) -> bool:
-    return first.split() == second.split()
+def same_words(first: str, second: str) -> float:
+    """The share of words that two texts have in common, from 0 to 1."""
+    one, two = set(normalized(first).split()), set(normalized(second).split())
+    return len(one & two) / len(one | two) if one | two else 0.0
 
 
-def same_link(analysis: dict[str, Any], facts: dict[str, Any]) -> bool:
-    """The same number on LinkedIn and Indeed, otherwise the same link and title.
+def same_position(analysis: dict[str, Any], facts: dict[str, Any]) -> bool:
+    return all(
+        normalized(analysis.get(key) or "") == normalized(facts[key] or "")
+        for key in ("company", "title")
+    )
 
-    On another site, the link alone may be a page of several offers.
+
+def is_same_offer(
+    analysis: dict[str, Any], text: str, facts: dict[str, Any], offer: str
+) -> bool:
+    """Whether an analysis already made is about this offer.
+
+    The number of the offer decides on LinkedIn and Indeed. Otherwise, it is the
+    same text, or the same company and title with the same link or almost the
+    same words: the skill does not always cut a page at the same place. On
+    another site, the link alone may be a page of several offers.
     """
     first, second = analysis.get("url"), facts["url"]
-    if not first or not second:
+    if first and second:
+        same = same_offer(first, second)
+        if same is not None:
+            return same
+    likeness = same_words(text, offer)
+    if likeness == 1:
+        return True
+    if not same_position(analysis, facts):
         return False
-    same = same_offer(first, second)
-    if same is not None:
-        return same
-    title = normalized(analysis.get("title") or "")
-    return clean_url(first) == clean_url(second) and title == normalized(facts["title"])
+    if first and second:
+        return clean_url(first) == clean_url(second)
+    return likeness >= SAME_OFFER_LIKENESS
 
 
 def find_analysed(
@@ -251,9 +275,11 @@ def find_analysed(
         path.parent
         for path in root.glob(f"*/{OFFER_NAME}")
         if (path.parent / ANALYSIS_NAME).is_file()
-        and (
-            same_text(path.read_text(encoding="utf-8"), offer)
-            or same_link(read_json(path.parent / ANALYSIS_NAME), facts)
+        and is_same_offer(
+            read_json(path.parent / ANALYSIS_NAME),
+            path.read_text(encoding="utf-8"),
+            facts,
+            offer,
         )
     ]
     if not found:

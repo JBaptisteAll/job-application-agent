@@ -16,6 +16,7 @@ OFFER = """\
 Data Analyst, Exemple SA. Poste basé à Lyon, 2 jours de télétravail par semaine.
 CDI. 3 à 5 ans d'expérience en data. SQL. Snowflake ou BigQuery : un plus.
 Bac+5 ou expérience équivalente. Anglais courant.
+Vous travaillez en lien avec les équipes métier.
 """
 PROFILE = {
     "search": {"search_zones": [{"zone": "Lyon et alentours", "cv_location": "Lyon"}]},

@@ -239,9 +239,13 @@ def check_judgments(
 ) -> None:
     """The two components judged by the AI: business asset and context."""
     business = facts["business"]
-    if check.keys(business, "business", ["level", "experience", "reason"]):
+    expected = ["level", "experience", "reason", "quote"]
+    if check.keys(business, "business", expected):
         check.choice(business["level"], "business.level", BUSINESS_LEVELS)
         if business["level"] != "none":
+            # Without a sentence of the offer that asks for it, the same offer
+            # got 0 then 5 points from one run to the next.
+            check.quote(business["quote"], "business.quote")
             check_ids([business["experience"]], "business.experience", profile, check)
             check.text(business["reason"], "business.reason")
     if check.keys(facts["context"], "context", list(SIGNALS)):

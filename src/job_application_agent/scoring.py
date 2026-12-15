@@ -16,7 +16,7 @@ The facts are a dictionary, checked before by `offer_facts.py`:
       "experience": {"years": 3, "junior_accepted": false, "field": "data",
                      "matching": ["exemple-sa-2024-03"]},
       "business": {"level": "strong", "experience": "hotel-exemple-2018-05",
-                   "reason": "relation client"},
+                   "reason": "relation client", "quote": "goût du contact client"},
       "languages": [{"name": "anglais", "profile_language": "Anglais",
                      "level_reached": true, "quote": "anglais courant"}],
       "context": {"target_role": true, "ambition": false, "career_change": false},

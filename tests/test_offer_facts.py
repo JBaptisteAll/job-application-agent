@@ -69,7 +69,7 @@ FACTS = {
         "field": "data",
         "matching": ["exemple-sa-2024-03"],
     },
-    "business": {"level": "none", "experience": None, "reason": None},
+    "business": {"level": "none", "experience": None, "reason": None, "quote": None},
     "languages": [
         {
             "name": "anglais",
@@ -221,8 +221,9 @@ def test_the_hidden_text_never_proves_another_fact():
 
 
 def test_a_business_asset_needs_an_experience_and_a_reason():
-    business = {"level": "strong", "experience": None, "reason": None}
+    business = {"level": "strong", "experience": None, "reason": None, "quote": None}
     assert problems("business", business) == [
+        "business.quote : texte attendu",
         "business.experience : « None » n'existe pas dans experiences.md",
         "business.reason : texte attendu",
     ]

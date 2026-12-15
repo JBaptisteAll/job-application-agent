@@ -40,9 +40,9 @@ The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_gr
 
 | Component | Points | Rule |
 | --- | --- | --- |
-| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool. |
+| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool, and a whole discipline (DataOps, data architecture) only when the profile names it. |
 | Experience | 20 | From the years missing, see below. Full points when no number of years is asked or when juniors are accepted. |
-| Business asset | 10 | 10 when an experience outside the technical field is asked or valued by the offer, 5 when it only helps. The AI must cite the experience, otherwise 0. |
+| Business asset | 10 | 10 when the offer names the sector or the function of an experience outside the technical field, 5 when it asks for a general business sense that the experience shows. The AI must quote the offer and cite the experience, otherwise 0. A personal quality never counts. |
 | Language | 5 | When every language asked is mastered at the level asked. An offer written in another language than the one of the user asks for this language, even when it does not say so. |
 | Context | 5 | 3 for one signal, 5 for two or more: a target role, a step towards the long-term ambition, an offer open to career changers |
 | Contract | 10 | When the contract is one the user looks for. 5 when the offer does not say, with a reminder to check. |
@@ -92,18 +92,18 @@ The answer is written with the cover letter (#28): the agent asks the user wheth
 | Fact | Check |
 | --- | --- |
 | Skill | Its name is in the offer, as a whole word |
-| Place, remote policy, experience, contract, degree, language, openness to career changers, stop, unwanted element, contradiction | The quote is in the offer. Case, accents and line breaks are ignored |
+| Place, remote policy, experience, business asset, contract, degree, language, openness to career changers, stop, unwanted element, contradiction | The quote is in the offer. Case, accents and line breaks are ignored |
 | Skill, language, zone, experience or project of the profile | It exists in `profile.json` |
 | Message to an AI | It is in the offer, or in the hidden text of its page, and its trap words are in the message |
 | Strength | Its figures are in the experience or project cited |
 
 Every problem is listed at once, for the AI to fix, and nothing is written before the facts are right.
 
-Known limits: the code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them.
+Known limits: the code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them. For the same reason, two analyses of one offer can differ by a few points.
 
 ## The folder of an application
 
-`user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The link is cleaned by code (`offer_links.py`): on LinkedIn and Indeed it is rebuilt from the number of the offer, elsewhere only the known tracking codes are removed. The same offer, found by its text, by its number, or by its link and title, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
+`user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The link is cleaned by code (`offer_links.py`): on LinkedIn and Indeed it is rebuilt from the number of the offer, elsewhere only the known tracking codes are removed. The same offer, found by its number, by its text, or by its company and title with the same link or almost the same words, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
 
 | Key of `analysis.json` | Content |
 | --- | --- |

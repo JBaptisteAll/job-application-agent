@@ -65,7 +65,7 @@ FACTS = {
         "field": "data",
         "matching": ["exemple-2025-01"],
     },
-    "business": {"level": "none", "experience": None, "reason": None},
+    "business": {"level": "none", "experience": None, "reason": None, "quote": None},
     "languages": [
         {
             "name": "allemand",
@@ -294,6 +294,21 @@ def test_the_same_link_and_title_is_the_same_offer(work):
     assert folders() == ["exemple-sa_2026-12-15"]
 
 
+def test_without_a_link_almost_the_same_words_are_the_same_offer(work):
+    """The skill does not always cut a pasted page at the same place."""
+    no_link = FACTS | {"url": None}
+    write(OFFER_FACTS_PATH, no_link)
+    main([])
+    write(OFFER_PATH, "À propos de l'offre\n" + OFFER.replace("Allemand", "ALLEMAND"))
+    main([])
+    assert folders() == ["exemple-sa_2026-12-15"]
+    # The same company and title, with other missions.
+    other = "Vous pilotez les achats, la logistique et les stocks du groupe à Metz. "
+    write(OFFER_PATH, OFFER + other)
+    main([])
+    assert len(folders()) == 2
+
+
 def test_a_linkedin_offer_is_found_by_its_number_alone(work):
     start = "https://www.linkedin.com/jobs"
     write(OFFER_FACTS_PATH, FACTS | {"url": f"{start}/view/44/?trackingId=a&refId=b"})
@@ -313,7 +328,7 @@ def test_a_linkedin_offer_is_found_by_its_number_alone(work):
 
 
 @pytest.mark.parametrize(
-    "changes", [{"url": None}, {"title": "Data Engineer"}, {"url": "https://a.com/2"}]
+    "changes", [{"title": "Data Engineer"}, {"url": "https://a.com/2"}]
 )
 def test_another_offer_of_the_same_company_gets_its_own_folder(work, changes):
     main([])
