@@ -40,6 +40,9 @@ STYLE_SOURCES_PATH = WORK / "style_sources.json"
 UPDATE_CHANGES_PATH = WORK / "update_changes.json"
 UPDATE_REPORT_PATH = WORK / "update_report.md"
 
+# The three profile files read by `read-profile`, for every application (#27).
+PROFILE_PATH = WORK / "profile.json"
+
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"

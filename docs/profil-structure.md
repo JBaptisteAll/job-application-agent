@@ -76,7 +76,7 @@ Each value is followed by an HTML comment giving its source. HTML comments are h
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
 | `[À COMPLÉTER]` | Not answered yet | Never shown in a document: the value is left out, and the gap is listed with an advice (`uv run check-ready`) |
-| `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document. `/update-profil` never rewrites it. |
+| `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document. As the name of a skill, school, certification, language or organization, it hides the whole row or entry (see [`profile-reading.md`](profile-reading.md), #27). `/update-profil` never rewrites it. |
 | `aucun` | Optional field with nothing to say (for example no long-term ambition) | Never blocks generation. Written when an optional onboarding question is skipped. |
 
 - **Required minimum:** first name, last name, and at least one contact method among email, phone and LinkedIn. If all three contact methods are hidden, the agent explains why it cannot generate a CV.
