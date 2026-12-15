@@ -192,17 +192,24 @@ def asked_skills(
     return kept
 
 
+def missing_skills(
+    facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The skills of the offer that the profile does not have."""
+    known = profile_skills(profile)
+    return [
+        skill
+        for skill in asked_skills(facts["skills"], grid["skills"]["weights"])
+        if normalized(skill["profile_skill"] or "") not in known
+    ]
+
+
 def score_skills(
     facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
 ) -> Component:
     maximum, weights = grid["skills"]["points"], grid["skills"]["weights"]
     asked = asked_skills(facts["skills"], weights)
-    known = profile_skills(profile)
-    missing = [
-        skill
-        for skill in asked
-        if normalized(skill["profile_skill"] or "") not in known
-    ]
+    missing = missing_skills(facts, profile, grid)
     possible = sum(weights[skill["level"]] for skill in asked)
     if not possible:
         return Component("skills", 0, maximum, "l'offre ne cite aucune compétence")
