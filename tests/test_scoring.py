@@ -49,7 +49,11 @@ FACTS = {
         "field": "data",
         "matching": ["data-2025-04"],
     },
-    "business": {"level": "strong", "experience": "hotel-2018-01"},
+    "business": {
+        "level": "strong",
+        "experience": "hotel-2018-01",
+        "reason": "relation client",
+    },
     "languages": [
         {"name": "anglais", "profile_language": "Anglais", "level_reached": True}
     ],
@@ -259,7 +263,7 @@ def test_duration(months, expected):
     ],
 )
 def test_business_must_cite_an_experience_of_the_profile(level, cited, points):
-    business = {"level": level, "experience": cited}
+    business = {"level": level, "experience": cited, "reason": "relation client"}
     assert part("business", business=business).points == points
 
 

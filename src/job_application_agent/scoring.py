@@ -5,7 +5,7 @@ This module turns them into points with the grid of `scoring_grid.toml`, so
 the same facts always give the same score. The profile is the content of
 `user_data/work/profile.json` (`read-profile`, #27).
 
-The facts are a dictionary:
+The facts are a dictionary, checked before by `offer_facts.py`:
 
     {
       "skills": [
@@ -14,9 +14,10 @@ The facts are a dictionary:
       ],
       "experience": {"years": 3, "junior_accepted": false, "field": "data",
                      "matching": ["exemple-sa-2024-03"]},
-      "business": {"level": "strong", "experience": "hotel-exemple-2018-05"},
+      "business": {"level": "strong", "experience": "hotel-exemple-2018-05",
+                   "reason": "relation client"},
       "languages": [{"name": "anglais", "profile_language": "Anglais",
-                     "level_reached": true}],
+                     "level_reached": true, "quote": "anglais courant"}],
       "context": {"target_role": true, "ambition": false, "career_change": false},
       "contracts": ["CDI"],
       "degree": {"required": "Bac+5", "equivalence": true, "reached": false}
@@ -325,7 +326,10 @@ def score_business(
         return Component("business", 0, maximum, "aucune expérience métier utile ici")
     points = maximum if level == "strong" else grid["business"]["partial"]
     return Component(
-        "business", points, maximum, f"expérience chez {experience['company'] or cited}"
+        "business",
+        points,
+        maximum,
+        f"{facts['business']['reason']} ({experience['company'] or cited})",
     )
 
 
