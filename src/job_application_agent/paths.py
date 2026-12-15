@@ -43,6 +43,12 @@ UPDATE_REPORT_PATH = WORK / "update_report.md"
 # The three profile files read by `read-profile`, for every application (#27).
 PROFILE_PATH = WORK / "profile.json"
 
+# A job offer being analysed: its link, its text and the facts read by the AI (#29).
+OFFER_URL_PATH = WORK / "offer_url.txt"
+OFFER_HIDDEN_PATH = WORK / "offer_hidden.txt"
+OFFER_PATH = WORK / "offer.txt"
+OFFER_FACTS_PATH = WORK / "offer_facts.json"
+
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
@@ -55,6 +61,9 @@ SNAPSHOT_PATH = USER_DATA / "archive_snapshot.json"
 # One folder per application (milestone 5).
 APPLICATIONS_FOLDER = USER_DATA / "applications"
 UNKNOWN_COMPANY = "entreprise"
+# The files of an application folder written by the analysis (#29).
+OFFER_NAME = "offer.txt"
+ANALYSIS_NAME = "analysis.json"
 
 
 def application_folder(

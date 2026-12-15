@@ -1,4 +1,4 @@
-"""Archive parsing must stay free of any AI call (issues #21 to #27).
+"""Archive parsing must stay free of any AI call (issues #21 to #29).
 
 The archive is read, cleaned and structured by plain code, so the result is
 the same on every run and no personal data leaves the computer at this step.
@@ -26,6 +26,7 @@ ALLOWED_IMPORTS = {
     "pathlib",
     "re",
     "sys",
+    "tomllib",
     "typing",
     "unicodedata",
     "urllib",
@@ -36,8 +37,13 @@ ALLOWED_IMPORTS = {
 
 
 # Document readers allowed in one module only: they read the former cover
-# letters of the user (#76), with no AI and no network.
-EXTRA_IMPORTS = {"style_sources.py": {"docx", "pypdf"}}
+# letters of the user (#76), with no AI and no network. `offer_page.py` is the
+# only module that goes online: it downloads the public page of one job offer
+# and sends nothing about the user (#29).
+EXTRA_IMPORTS = {
+    "style_sources.py": {"docx", "pypdf"},
+    "offer_page.py": {"http"},
+}
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -67,6 +73,12 @@ def imported_modules(path: Path) -> set[str]:
         "entries_reader.py",
         "write_profile.py",
         "read_profile.py",
+        "scoring.py",
+        "offer_facts.py",
+        "offer_analysis.py",
+        "offer_page.py",
+        "offer_links.py",
+        "robots.py",
         "text_checks.py",
         "fact_checks.py",
         "readiness.py",

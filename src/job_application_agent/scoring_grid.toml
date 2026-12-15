@@ -1,0 +1,75 @@
+# The scoring grid of `/candidature` (issue #29).
+#
+# Python reads this file to score a job offer against the profile. It holds no
+# personal value: what is compared (skills, contracts, languages...) comes from
+# the profile files. Change a number here to change the weight of a criterion.
+#
+# The `points` of the 7 components must add up to 100. A `malus` is written as
+# a positive number and is taken off the total, which never goes below 0.
+
+[skills]
+points = 40
+
+# The points are shared between the skills of the offer, by level.
+[skills.weights]
+required = 3
+recommended = 2
+plus = 1
+
+[experience]
+# Given when no year is missing, when the offer gives no number of years, or
+# when it accepts junior profiles.
+points = 20
+
+# Years missing between the offer and the profile. The first row whose `under`
+# is above the missing years applies. The last row has no `under`.
+[[experience.missing]]
+under = 1
+points = 18
+
+[[experience.missing]]
+under = 2
+points = 13
+
+[[experience.missing]]
+under = 3
+points = 9
+
+[[experience.missing]]
+under = 4
+points = 3
+
+[[experience.missing]]
+under = 8
+points = 0
+malus = 2
+
+[[experience.missing]]
+points = 0
+malus = 5
+
+# An experience outside the technical field that serves the position.
+[business]
+points = 10
+partial = 5
+
+# A language required by the offer, or the one it is written in when it is not
+# the language of the user.
+[language]
+points = 5
+
+# Signals: a target role, a step towards the long-term ambition, an offer open
+# to career changers. `points` is given from two signals.
+[context]
+points = 5
+one_signal = 3
+
+# `unknown` is given when the offer does not say which contract it is.
+[contract]
+points = 10
+unknown = 5
+
+[degree]
+points = 10
+# A degree required with no equivalence, above the level of the profile.
+malus = 5

@@ -120,7 +120,7 @@ See [Writing style](#writing-style) below.
 
 | # | Question asked | Field | Expected format | Required |
 | --- | --- | --- | --- | --- |
-| 12 | As-tu des centres d'intérêt, des participations à des concours de code ou des contributions open source à mettre sur ton CV ? | Divers | One item per line, or `aucun` | No |
+| 12 | As-tu des centres d'intérêt, des participations à des concours de code ou des contributions open source à mettre sur ton CV ? | Divers | Comma-separated list, or `aucun` | No |
 
 - The agent proposes a type for each item (`open source`, `concours` or `centre d'intérêt`) and writes it in section 13, with the French text as given by the user. The AI translates it into English. The user reviews both in `profil.md`.
 - The agent never adds an item or a detail the user did not give.

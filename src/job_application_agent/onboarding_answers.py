@@ -305,7 +305,7 @@ FIELDS: dict[str, Field] = {
         question=12,
         required=False,
         check=check_misc,
-        expected=f"un élément par ligne, de type {', '.join(MISC_TYPES)}, ou aucun "
+        expected=f"un ou plusieurs éléments, de type {', '.join(MISC_TYPES)}, ou aucun "
         "(ex. : centre d'intérêt : Randonnée)",
     ),
 }
