@@ -77,6 +77,7 @@ def imported_modules(path: Path) -> set[str]:
         "offer_facts.py",
         "offer_analysis.py",
         "offer_page.py",
+        "robots.py",
         "text_checks.py",
         "fact_checks.py",
         "readiness.py",

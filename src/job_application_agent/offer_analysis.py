@@ -37,6 +37,7 @@ from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATIONS_FOLDER,
     OFFER_FACTS_PATH,
+    OFFER_HIDDEN_PATH,
     OFFER_NAME,
     OFFER_PATH,
     PROFILE_PATH,
@@ -140,6 +141,7 @@ def build_analysis(
         "strengths": facts["strengths"],
         "gaps": [] if score is None else find_gaps(facts, profile, grid, score),
         "alerts": alerts(facts, profile),
+        "message_to_ai": facts["message_to_ai"],
         "decision": None,
         "facts": facts,
     }
@@ -190,6 +192,21 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
     )
     lines += bullets("Écarts", [gap_text(gap) for gap in analysis["gaps"]])
     lines += bullets("Alertes, sans effet sur la note", analysis["alerts"])
+    if analysis["message_to_ai"]:
+        message = analysis["message_to_ai"]
+        lines += ["**L'offre contient un message pour les IA**", ""]
+        lines += [f"> {' '.join(message['text'].split())}", ""]
+        if message["trap_words"]:
+            words = ", ".join(f"« {word} »" for word in message["trap_words"])
+            lines += [f"À ne jamais écrire dans ta candidature : {words}.", ""]
+        if not analysis["stop"]:
+            lines += [
+                (
+                    "Il n'a pas été suivi. Si tu postules, un clin d'œil dans ta lettre "
+                    "peut te démarquer : à toi de voir."
+                ),
+                "",
+            ]
     return "\n".join([*lines, f"Dossier : {folder.as_posix()}"])
 
 
@@ -274,7 +291,10 @@ def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
         )
     profile, offer = read_json(PROFILE_PATH), read_offer()
     facts = read_json(OFFER_FACTS_PATH)
-    problems = check_offer_facts(facts, profile, offer)
+    hidden = ""
+    if OFFER_HIDDEN_PATH.is_file():
+        hidden = OFFER_HIDDEN_PATH.read_text(encoding="utf-8")
+    problems = check_offer_facts(facts, profile, offer, hidden)
     if problems:
         listed = "\n".join(f"- {problem}" for problem in problems)
         raise AnalysisError(

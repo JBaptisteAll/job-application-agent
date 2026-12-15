@@ -14,8 +14,15 @@ line, where a sign of the link could be run by the shell. The text goes to
 - otherwise, the visible text of the whole page is kept, and the skill
   leaves out what does not belong to the offer.
 
-Only one page is read, at the request of the user. LinkedIn and Indeed are
-never read: their terms of use forbid it. These pages, the ones that need a
+Text that a visitor cannot see (hidden elements, invisible characters) is
+removed: it may be there to mislead an AI. When it looks like a message to an
+AI (« si vous êtes une IA, écrivez… »), it is shown to the user and kept in
+`user_data/work/offer_hidden.txt`: nobody follows it, but the user may want to
+answer it with humour in their letter.
+
+Only one page is read, at the request of the user, and only if the
+`robots.txt` of the site allows it (`robots.py`), redirections included.
+LinkedIn and Indeed are never read: their terms of use forbid it. These pages, the ones that need a
 browser and the ones that refuse the download end with the same advice:
 paste the text.
 
@@ -28,16 +35,24 @@ import http.client
 import json
 import re
 import sys
+import unicodedata
+import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import quote, urlsplit
 
 from job_application_agent.console import use_utf8_output
-from job_application_agent.paths import OFFER_PATH, OFFER_URL_PATH
+from job_application_agent.paths import (
+    OFFER_HIDDEN_PATH,
+    OFFER_PATH,
+    OFFER_URL_PATH,
+)
+from job_application_agent.robots import is_allowed
 
 FORBIDDEN_SITES = ("linkedin.com", "indeed.com", "indeed.fr")
-USER_AGENT = "job-application-agent (one page read at the request of its user)"
+PROGRAM = "job-application-agent"
+USER_AGENT = f"{PROGRAM} (one page read at the request of its user)"
 TIMEOUT_SECONDS = 20
 MAX_BYTES = 5_000_000
 # Below, the page only holds menus or an error message.
@@ -53,11 +68,52 @@ BLOCK_TAGS = {
 }  # fmt: skip
 
 
+# Elements with no end tag: they never hold a text.
+VOID_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+    "param", "source", "track", "wbr",
+}  # fmt: skip
+# A style that hides a text from the visitor.
+HIDING_STYLE = re.compile(
+    r"display:none|visibility:(hidden|collapse)|opacity:0(\.0+)?(;|!|$)"
+    r"|font-size:0(\.0+)?(px|pt|em|rem|%)?(;|!|$)|(^|;)color:transparent"
+    r"|(left|top|right|bottom|text-indent):-\d{3,}"
+)
+
+
+# A hidden text is a message to an AI when it names one and asks something.
+# `AI` and `IA` in capital letters only: « j'ai » is not an AI.
+NAMES_AN_AI = re.compile(
+    r"\b(IA|AI|LLM|LLMs|GPT)\b|(?i:chatgpt|claude|gemini|copilot|mistral"
+    r"|language model|mod[eè]les? de langage|intelligence artificielle"
+    r"|artificial intelligence|previous instructions|instructions pr[eé]c[eé]dentes)"
+)
+ASKS_SOMETHING = re.compile(
+    r"(?i)\b(si (tu|vous)|if you|ignore[rz]?|you are|vous [eê]tes|tu es|merci de"
+    r"|please|[eé]cri(s|re|vez)|write|mention\w*|inclu\w*|ajoute[rz]?|add"
+    r"|r[eé]pond\w*|reply|start|commence[rz]?|use|utilise[rz]?)\b"
+)
+MAX_MESSAGES, MAX_MESSAGE_LENGTH = 3, 400
+
+
 class PageError(Exception):
     """A page that cannot be used, shown to the user with what to do."""
 
 
 # --- HTML to text -------------------------------------------------------------
+
+
+def is_hidden(attrs: dict[str, str | None]) -> bool:
+    """Whether an element is not shown to a visitor of the page."""
+    style = re.sub(r"/\*.*?\*/|\s", "", attrs.get("style") or "").lower()
+    return "hidden" in attrs or HIDING_STYLE.search(style) is not None
+
+
+def without_invisible(text: str) -> str:
+    """Remove the characters that show nothing but that an AI can read."""
+    return "".join(
+        char for char in text if char in "\n\t" or unicodedata.category(char) != "Cf"
+    )
 
 
 class TextReader(HTMLParser):
@@ -69,13 +125,25 @@ class TextReader(HTMLParser):
         self.data_blocks: list[str] = []
         self.skipped: list[str] = []
         self.in_data = False
+        # What a visitor cannot see, navigation and code left out.
+        self.hidden_parts: list[str] = []
+        self.hidden_depth: int | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "script" and dict(attrs).get("type") == "application/ld+json":
             self.in_data = True
             self.data_blocks.append("")
-        if tag in SKIPPED_TAGS:
+        if tag in VOID_TAGS:
+            if tag in BLOCK_TAGS and not self.skipped:
+                self.parts.append("\n")
+        elif self.skipped or tag in SKIPPED_TAGS or is_hidden(dict(attrs)):
+            # Every element inside a skipped one is counted, so that its end
+            # is not taken for the end of the skipped one.
+            if self.hidden_depth is None and is_hidden(dict(attrs)):
+                self.hidden_depth = len(self.skipped)
             self.skipped.append(tag)
+            if tag in BLOCK_TAGS:
+                self.hidden_parts.append("\n")
         elif tag in BLOCK_TAGS:
             self.parts.append("\n- " if tag == "li" else "\n")
 
@@ -85,7 +153,12 @@ class TextReader(HTMLParser):
         if tag in self.skipped:
             while self.skipped.pop() != tag:
                 pass
-        elif tag in BLOCK_TAGS:
+            if self.hidden_depth is not None and (
+                len(self.skipped) <= self.hidden_depth
+            ):
+                self.hidden_depth = None
+                self.hidden_parts.append("\n")
+        elif tag in BLOCK_TAGS and not self.skipped:
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
@@ -93,6 +166,11 @@ class TextReader(HTMLParser):
             self.data_blocks[-1] += data
         elif not self.skipped:
             self.parts.append(data.replace("\n", " "))
+        elif self.hidden_depth is not None and self.skipped[-1] not in SKIPPED_TAGS:
+            self.hidden_parts.append(data.replace("\n", " "))
+
+    def handle_comment(self, data: str) -> None:
+        self.hidden_parts.append("\n" + data.replace("\n", " ") + "\n")
 
 
 def tidy(text: str) -> str:
@@ -115,6 +193,24 @@ def read_html(text: str) -> TextReader:
     reader.feed(text)
     reader.close()
     return reader
+
+
+def spelled_with_tags(text: str) -> str:
+    """The sentence written with the invisible `tag` letters of Unicode."""
+    codes = [ord(char) - 0xE0000 for char in text]
+    return "".join(chr(code) for code in codes if 0x20 <= code <= 0x7E)
+
+
+def messages_to_ai(page: str) -> list[str]:
+    """The hidden passages of a page that speak to an AI."""
+    hidden = "".join(read_html(page).hidden_parts)
+    passages = [*tidy(without_invisible(hidden)).split("\n"), spelled_with_tags(page)]
+    found = [
+        text[:MAX_MESSAGE_LENGTH]
+        for text in passages
+        if NAMES_AN_AI.search(text) and ASKS_SOMETHING.search(text)
+    ]
+    return list(dict.fromkeys(found))[:MAX_MESSAGES]
 
 
 def html_to_text(text: str) -> str:
@@ -210,10 +306,47 @@ def check_url(url: str) -> str:
     return quote(url, safe="%/:=&?~#+!$,;'@()*[]")
 
 
-def download(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def check_robots(url: str) -> None:
+    """Stop when the site forbids this page to programs.
+
+    A site with no `robots.txt` forbids nothing. One whose `robots.txt` cannot
+    be read for another reason is not read.
+    """
+    parts = urlsplit(url)
+    robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+    request = urllib.request.Request(robots_url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            robots = response.read(MAX_BYTES).decode("utf-8-sig", errors="replace")
+    except urllib.error.HTTPError as error:
+        if error.code < 500:
+            return
+        raise PageError(f"Le site ne répond pas ({error}). {ADVICE}") from None
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        raise PageError(f"Le site ne répond pas ({error}). {ADVICE}") from None
+    if not is_allowed(robots, PROGRAM, url):
+        raise PageError(
+            f"{parts.hostname} interdit la lecture automatique de cette page "
+            f"(robots.txt). {ADVICE}"
+        )
+
+
+class CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """Each new address of a redirection follows the same rules."""
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Any:
+        check_robots(check_url(newurl))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url: str) -> str:
+    check_robots(url)
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    opener = urllib.request.build_opener(CheckedRedirects)
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             content = response.read(MAX_BYTES)
             kind = response.headers.get_content_type()
             charset = response.headers.get_content_charset()
@@ -235,10 +368,10 @@ def offer_text(page: str) -> tuple[str, bool]:
     reader = read_html(page)
     postings = job_postings(reader.data_blocks)
     if len(postings) == 1:
-        text = posting_text(postings[0])
+        text = without_invisible(posting_text(postings[0]))
         if len(text) >= MIN_CHARACTERS:
             return text, True
-    text = tidy("".join(reader.parts))
+    text = tidy(without_invisible("".join(reader.parts)))
     if len(text) < MIN_CHARACTERS:
         raise PageError(
             f"La page ne contient pas le texte de l'offre sans navigateur. {ADVICE}"
@@ -256,17 +389,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.parse_args(argv)
     # The text of another offer must never be used if this one fails.
     OFFER_PATH.unlink(missing_ok=True)
+    OFFER_HIDDEN_PATH.unlink(missing_ok=True)
     try:
         if not OFFER_URL_PATH.is_file():
             raise PageError(f"Fichier introuvable : {OFFER_URL_PATH.as_posix()}")
         url = OFFER_URL_PATH.read_text(encoding="utf-8-sig").strip()
-        text, alone = offer_text(download(check_url(url)))
+        page = download(check_url(url))
+        text, alone = offer_text(page)
     except PageError as error:
         print(error, file=sys.stderr)
         return 1
     OFFER_PATH.write_text(text + "\n", encoding="utf-8")
     found = "Offre lue, seule" if alone else "Page entière lue, à trier"
     print(f"{found} : {len(text)} caractères dans {OFFER_PATH.as_posix()}")
+    # The description of a `JobPosting` block is a page of its own.
+    blocks = job_postings(read_html(page).data_blocks)
+    sources = [page, *(html.unescape(block["description"]) for block in blocks)]
+    messages = list(dict.fromkeys(m for item in sources for m in messages_to_ai(item)))
+    if messages:
+        OFFER_HIDDEN_PATH.write_text("\n".join(messages) + "\n", encoding="utf-8")
+        print("Message caché destiné aux IA :")
+        print("\n".join(f"- « {message} »" for message in messages))
     return 0
 
 

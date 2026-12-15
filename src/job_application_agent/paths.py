@@ -45,6 +45,7 @@ PROFILE_PATH = WORK / "profile.json"
 
 # A job offer being analysed: its link, its text and the facts read by the AI (#29).
 OFFER_URL_PATH = WORK / "offer_url.txt"
+OFFER_HIDDEN_PATH = WORK / "offer_hidden.txt"
 OFFER_PATH = WORK / "offer.txt"
 OFFER_FACTS_PATH = WORK / "offer_facts.json"
 
