@@ -137,7 +137,7 @@ Cover letters written by AI tend to sound the same. The agent can instead follow
 | `posts` | `Shares.csv` from the archive | Vocabulary and rhythm |
 | `lettres` | Up to 5 former cover letters (PDF or DOCX, the most recent ones) placed by the user in `user_data/cover_letters/` | Register and structure |
 | `les deux` | Both | Letters for register and structure, posts for vocabulary and rhythm |
-| `aucun` | None | Section 12 is left out, and cover letters use a neutral professional style |
+| `aucun` | None | Section 12 is left out, and cover letters use the default rules of [`letter-rules.md`](letter-rules.md) |
 
 If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is empty, the agent says so and never blocks. With `les deux`, the portrait is built from the posts alone.
 

@@ -1,8 +1,8 @@
 # Editable areas of the CV and cover letter
 
-> Status: phase 1 specification, updated in phase 2. Related issues: #17 (this document), #14 (`profil.md` structure), #16 (onboarding), #18 (CV template), #19 (cover letter template), #57 (experience and project files).
+> Status: phase 1 specification, updated in phase 2. Related issues: #17 (this document), #14 (`profil.md` structure), #16 (onboarding), #18 (CV template), #19 (cover letter template), #57 (experience and project files), #62 (cover letter rules).
 
-This document defines what the agent may change in the CV and the cover letter for each job offer, and what always stays untouched. It is the main safeguard against invented content: every rule below can be checked automatically.
+This document defines what the agent may change in the CV and the cover letter for each job offer, and what always stays untouched. It is the main safeguard against invented content: almost every rule below can be checked automatically.
 
 ## Principles
 
@@ -135,7 +135,7 @@ The cover letter uses the layout of a classic French letter, not the CV header. 
 | City of the job | Job offer | The city of the job. Left out if the offer gives none. |
 | Date | System date | The date of the day |
 | Subject line | CV title | "Candidature au poste de [title]" or "Application for the position of [title]", with exactly the same title as the CV |
-| Body | Source files, job offer, style portrait (#16) | At most 3 paragraphs. See [Writing rules](#writing-rules). |
+| Body | Source files, job offer, style portrait (#16), rules of the user (#62) | At most 3 paragraphs. See [Writing rules](#writing-rules). |
 
 ### Facts used in the cover letter
 
@@ -155,20 +155,23 @@ Recommendations are never mentioned in the cover letter, as defined in `profil-s
 
 These rules apply to every user. They are universal formatting and quality rules.
 
-- At most 3 body paragraphs and 500 words in total, conclusion included.
+- At most 3 body paragraphs.
+- The letter fits on one page after PDF export.
+- Every statement about the company comes from the offer or from the user, never from the memory of the AI.
 - At least one concrete fact per paragraph, such as a figure, a tool or a precise context, taken from the source files.
 - At least one direct reference to the offer: the company, its sector or its technical stack.
 - The keywords of the offer are reused.
-- No bullet points, no bold and no italic in the body.
+- No bullet points in the body.
 - No parentheses.
 - No ellipsis, except in a quotation.
 
 These rules apply to every written area of the CV and the cover letter:
 
+- Plain text: no bold and no italic. Only the templates format the documents. The user is free to add some in the Word file before sending it.
 - No em dash (`—`).
 - No double spaces.
 
-Forbidden phrases and style rules that make a letter sound less generic are user preferences, not universal rules. They are tracked in a separate backlog issue, as default rules that each user can edit.
+The length in words, the forbidden expressions, the style and the structure of the letter are user preferences, not universal rules. They live in a file that each user can edit, as defined in [`letter-rules.md`](letter-rules.md).
 
 ## Generation order
 
@@ -190,12 +193,13 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - The CV title contains a seniority level or matches no target role in `profil.md`.
 - The offer matches none of the search zones.
 - The oldest experience was removed in favour of a project, with both names.
+- A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
 A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
 
 ## Checks
 
-Every rule of this document can be tested automatically:
+Every rule of this document can be tested automatically, except the statements about the company, which the AI checks in a second reading:
 
 | Check | Applies to |
 | --- | --- |
@@ -212,5 +216,7 @@ Every rule of this document can be tested automatically:
 | Every experience and every project cited in the letter is shown on the CV | Cover letter and CV |
 | The CV title and the letter subject use the same title | CV and cover letter |
 | The CV and the letter show the same location | CV and cover letter |
-| At most 3 body paragraphs and 500 words | Cover letter |
+| At most 3 body paragraphs | Cover letter |
+| The letter fits on one page after PDF export | Cover letter |
+| The rules of the user, as defined in [`letter-rules.md`](letter-rules.md#checks) | Cover letter |
 | No forbidden character (em dash, double space, and in the letter, parentheses, ellipsis, bullet points) | Written areas |
