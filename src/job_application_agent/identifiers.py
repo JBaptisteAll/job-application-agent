@@ -40,6 +40,24 @@ def slugify(text: str | None) -> str:
     return _NOT_ALLOWED.sub("-", ascii_text.lower()).strip("-")
 
 
+def file_part(text: str | None, max_length: int = 50) -> str:
+    """A part of a file name that a recruiter reads: `"Data Analyst - Prix"`
+    gives `"Data_Analyst_Prix"`.
+
+    Accents and signs are removed, so that the name survives an email or an
+    application form. A long text is cut between two words.
+    """
+    plain = unicodedata.normalize("NFKD", text or "")
+    plain = plain.encode("ascii", "ignore").decode()
+    result = ""
+    for word in re.findall(r"[A-Za-z0-9]+", plain):
+        longer = f"{result}_{word}" if result else word
+        if len(longer) > max_length:
+            break
+        result = longer
+    return result
+
+
 def experience_id(company: str | None, start: str | None) -> str:
     """`"Exemple SA"` and `"2024-03"` give `"exemple-sa-2024-03"`.
 

@@ -52,6 +52,8 @@ OFFER_FACTS_PATH = WORK / "offer_facts.json"
 
 # What the AI chose and wrote for the CV and the cover letter of an offer (#28).
 APPLICATION_TEXTS_PATH = WORK / "application_texts.json"
+# The text of both documents, for the second reading.
+PREVIEW_PATH = WORK / "preview.md"
 
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
@@ -71,6 +73,8 @@ UNKNOWN_COMPANY = "entreprise"
 # The files of an application folder written by the analysis (#29).
 OFFER_NAME = "offer.txt"
 ANALYSIS_NAME = "analysis.json"
+# The choices and texts of the last version of the documents (#28).
+TEXTS_NAME = "application_texts.json"
 
 
 def application_folder(

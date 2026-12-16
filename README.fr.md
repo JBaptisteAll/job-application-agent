@@ -19,6 +19,8 @@ Tous les fichiers personnels vivent dans `user_data/`. Rien de ce que vous y met
 | `user_data/work/` | Fichiers de travail des commandes | L'agent |
 | `user_data/applications/` | Un dossier par candidature, par exemple `decathlon_2026-12-08/` : CV, lettre, analyse de l'offre | L'agent |
 
+**Fichiers PDF.** Chaque CV et chaque lettre est un fichier Word. Avec [LibreOffice](https://www.libreoffice.org/) (gratuit), l'agent crée aussi le PDF et garde le CV sur une page. Après une retouche dans Word, `uv run export-pdf <dossier>` recrée le PDF.
+
 Pour supprimer tous les fichiers personnels en gardant les `README.md`, lancez depuis la racine du dépôt (irréversible) :
 
 ```bash

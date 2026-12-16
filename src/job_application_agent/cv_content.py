@@ -118,6 +118,8 @@ class CvResult:
     problems: list[str] = field(default_factory=list)
     # For the user: shown in the generation summary, never blocking.
     notes: list[str] = field(default_factory=list)
+    # The content even with problems: the letter is checked in the same run.
+    draft: dict[str, Any] = field(default_factory=dict)
 
 
 # --- Copied areas ---------------------------------------------------------------------
@@ -574,4 +576,4 @@ def build_cv(
             "pour les IA. Il vient de ton profil : vérifie s'il faut le retirer."
             for word in trap_words_in(all_texts(content), analysis)
         ]
-    return CvResult(None if problems else content, problems, builder.notes)
+    return CvResult(None if problems else content, problems, builder.notes, content)

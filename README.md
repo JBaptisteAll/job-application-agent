@@ -20,6 +20,8 @@ Every personal file lives in `user_data/`. Nothing you put there is sent to GitH
 | `user_data/work/` | Work files of the commands | The agent |
 | `user_data/applications/` | One folder per application, such as `decathlon_2026-12-08/`: CV, cover letter, offer analysis | The agent |
 
+**PDF files.** Each CV and cover letter is a Word file. With [LibreOffice](https://www.libreoffice.org/) installed (free), the agent also creates the PDF and keeps the CV on one page. After a change in Word, `uv run export-pdf <folder>` creates the PDF again.
+
 **A newer LinkedIn export?** Drop it in `user_data/linkedin_export/` and run `/update-profil`. New experiences, projects, skills and certifications are added to your profile without changing any line you wrote; everything else that changed is listed in `user_data/work/update_report.md`, for you to decide.
 
 To delete every personal file and keep the `README.md` files, run from the repository root (this cannot be undone):

@@ -85,16 +85,28 @@ The CV always fits on one page. The agent fills the page in this order of priori
 4. If space remains: longer project syntheses (up to 4 lines, starting with the most relevant project), then more projects.
 5. If space remains: up to two miscellaneous lines in "Langues & divers". Lines related to the offer come first (open source, coding competitions, data volunteering), then the others, such as interests.
 
-If the CV still does not fit, the agent removes the oldest experience as a last resort (see below).
+#### When the CV is too long
+
+Python counts the pages with LibreOffice and shortens the CV itself, without any AI call. It always removes content in this order, and stops as soon as the CV fits on one page:
+
+1. the miscellaneous lines, the last one first;
+2. the projects beyond two, the last chosen first;
+3. the bullet points of the positions unrelated to the offer, from the oldest one, then those of the related positions, down to two each;
+4. as a last resort, the oldest experience (see below).
+
+A position is related when the analysis counted it in the experience asked, or as a business asset. When the offer names no field, the most recent position counts as related. Everything removed is listed in the generation summary. If no version fits, the full CV is kept and the user is told.
+
+Without LibreOffice, nothing is removed: the user is asked to check the length in Word.
 
 ### Removing the oldest experience
 
-As a last resort, the agent may remove an experience to make room for a personal project that matches the offer better. To keep this choice predictable:
+As a last resort, an experience can be removed to keep the projects that match the offer better. To keep this choice predictable:
 
 - Only the **oldest** shown experience can be removed. An experience in the middle of the timeline is never removed, so the CV has no gap.
-- At most **one** experience is removed per CV.
-- The removed experience must be less relevant to the offer than the project that replaces it.
+- At most **one** experience is removed per CV, and never the only one.
+- An experience related to the offer is never removed.
 - The removal is listed in the generation summary, so the user can restore the experience.
+- When the cover letter cites it, the letter is corrected before anything is written.
 
 ## Cover letter
 

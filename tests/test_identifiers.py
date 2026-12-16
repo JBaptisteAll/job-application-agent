@@ -4,6 +4,7 @@ import pytest
 
 from job_application_agent.identifiers import (
     experience_id,
+    file_part,
     main_title,
     make_unique,
     project_id,
@@ -134,3 +135,17 @@ def test_make_unique_skips_a_number_already_taken():
 
 def test_make_unique_keeps_unique_identifiers():
     assert make_unique(["a", "b"]) == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Data Analyst - Pricing & Revenue", "Data_Analyst_Pricing_Revenue"),
+        ("Léa Müller-Dupont", "Lea_Muller_Dupont"),
+        ("Data Engineer " * 5, "Data_Engineer_Data_Engineer_Data_Engineer_Data"),
+        ("🚀", ""),
+        (None, ""),
+    ],
+)
+def test_a_file_name_keeps_only_simple_letters(text, expected):
+    assert file_part(text) == expected
