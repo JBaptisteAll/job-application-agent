@@ -103,7 +103,10 @@ def test_cv_text_follows_reading_order(cv_pdf, cv_content):
         titles["experience"],
     ]
     for experience in cv_content["experiences"]:
-        parts += [experience["intitule"], experience["dates"], experience["entreprise"]]
+        dates, company = experience["dates"], experience["entreprise"]
+        # Without a point, the company is on the line of the title.
+        line = [dates, company] if experience["points"] else [company, dates]
+        parts += [experience["intitule"], *line]
     parts.append(titles["projets"])
     parts += [project["nom"] for project in cv_content["projets"]]
     parts += [titles["formation"], titles["langues"], titles["references"]]

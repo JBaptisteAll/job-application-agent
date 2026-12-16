@@ -191,6 +191,16 @@ def test_a_document_too_long_is_flagged_and_never_blocks(folder, capsys, monkeyp
     assert "la lettre fait 2 pages" in out
 
 
+def test_the_check_names_the_texts_to_shorten(folder, capsys, monkeypatch):
+    texts = copy.deepcopy(TEXTS)
+    texts["cv"]["projects"][1]["synthesis"] = "Pipeline dbt sur 500 000 ventes. " * 10
+    write(APPLICATION_TEXTS_PATH, texts)
+    set_pages(monkeypatch, lambda cv: 2)
+    assert main([str(folder), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "textes à raccourcir une fois**\n\n- projects, ventes : 329" in out
+
+
 # --- The summary ----------------------------------------------------------------------
 
 

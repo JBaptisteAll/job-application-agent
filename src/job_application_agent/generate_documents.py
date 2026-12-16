@@ -45,7 +45,11 @@ from job_application_agent.letter_rules import (
     read_rules,
 )
 from job_application_agent.offer_analysis import bullets, gap_text
-from job_application_agent.page_fit import fit_on_one_page, shorter_versions
+from job_application_agent.page_fit import (
+    fit_on_one_page,
+    shorter_versions,
+    texts_to_shorten,
+)
 from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATION_TEXTS_PATH,
@@ -74,6 +78,8 @@ class Documents:
     language: str
     # Removed by Python to keep the CV on one page.
     removed: list[str] = field(default_factory=list)
+    # Too long for one page, whatever Python removes: for the AI, once.
+    to_shorten: list[str] = field(default_factory=list)
     # The rules of the user that the letter does not respect.
     alerts: list[str] = field(default_factory=list)
     # What only the user can check.
@@ -141,16 +147,20 @@ def build_documents(
     problems = [f"CV, {problem}" for problem in cv.problems]
     problems += [f"Lettre, {problem}" for problem in letter.problems]
     removed: list[str] = []
+    to_shorten: list[str] = []
     if not problems and soffice:
+        versions = shorter_versions(cv.content, analysis["facts"])
         (content, removed), pages = fit_on_one_page(
-            shorter_versions(cv.content, analysis["facts"]),
+            versions,
             lambda version: count_pages(render_cv, version, language, soffice),
         )
         if pages > 1:
             cv.notes.append(
-                f"Le CV fait {pages} pages, même raccourci au maximum : choisis "
-                "toi-même ce qu'il faut retirer."
+                f"Le CV fait {pages} pages, même raccourci au maximum. Masque une "
+                "expérience peu utile (« Afficher : non » dans experiences.md), ou "
+                "raccourcis-le dans Word."
             )
+            to_shorten = texts_to_shorten(versions[-1][0])
         if removed:
             # The letter must not cite what has just left the CV.
             cv.content = content
@@ -172,7 +182,13 @@ def build_documents(
         f"Dans {LETTER_RULES_PATH.as_posix()}, {warning}." for warning in rules.warnings
     ]
     return Documents(
-        cv.content, letter.content, language, removed, letter.alerts, notes
+        cv=cv.content,
+        letter=letter.content,
+        language=language,
+        removed=removed,
+        to_shorten=to_shorten,
+        alerts=letter.alerts,
+        notes=notes,
     )
 
 
@@ -344,6 +360,9 @@ def generate(folder: Path, check: bool, day: date) -> str:
         PREVIEW_PATH.write_text(render_preview(documents), encoding="utf-8")
         lines = [f"Textes vérifiés. Aperçu : {PREVIEW_PATH.as_posix()}", ""]
         lines += bullets("Retiré du CV pour tenir sur une page", documents.removed)
+        lines += bullets(
+            "CV trop long, textes à raccourcir une fois", documents.to_shorten
+        )
         lines += bullets("Règles de la lettre à corriger", documents.alerts)
         return "\n".join(lines).rstrip()
     files, pdf_message = write_documents(documents, folder, soffice, day)

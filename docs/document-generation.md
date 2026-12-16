@@ -1,6 +1,6 @@
 # Generation of the CV and the cover letter
 
-> Status: implemented, except the skill. Related issues: #28 (this document), #17 (editable areas), #29 (offer analysis), #30 (CV length), #62 (cover letter rules).
+> Status: implemented. Related issues: #28 (this document), #17 (editable areas), #29 (offer analysis), #30 (CV length), #62 (cover letter rules).
 
 Once the user decides to apply, the AI chooses and writes, and Python checks and creates the files. The rules of the content are in [`editable-areas.md`](editable-areas.md) and [`letter-rules.md`](letter-rules.md).
 
@@ -11,12 +11,26 @@ Once the user decides to apply, the AI chooses and writes, and Python checks and
 3. **Nothing is ever replaced.** A document the user may have edited in Word stays as it is.
 4. **Nothing is ever sent.**
 
+## Steps
+
+The second part of the `/candidature` skill, once the user decided to apply:
+
+1. **Message for an AI**, if the offer holds one: the skill asks the user whether they want to answer it.
+2. **Rules of the letter**: `letter-guide` shows those that apply (see [`letter-rules.md`](letter-rules.md)).
+3. **Choices and texts**: the AI writes the work file.
+4. **Checks**: `generate-documents --check`, until no problem is left.
+5. **Second reading**: the `relecteur-candidature` agent reads the offer, the profile and the preview as a recruiter would. It starts without the conversation, so it does not defend the texts. It proposes at most 8 corrections and never adds a fact. The skill applies those that are right, once, then runs the checks again.
+6. **Files and summary**: `generate-documents`.
+
+`/candidature <folder>` goes back to an application already analysed: to decide, to generate the documents, or to change them.
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | `uv run generate-documents <folder> --check` | Checks the texts and writes `user_data/work/preview.md`, for the second reading. No document is created. |
 | `uv run generate-documents <folder>` | The same checks, then the files, and the summary shown to the user |
+| `uv run letter-guide fr` or `en` | Creates `user_data/regles_lettre.md` if needed, and shows the rules of the letter |
 | `uv run export-pdf <folder>` | The PDF of each document that was changed in Word since its PDF |
 
 None of them makes an AI call.
@@ -34,6 +48,7 @@ None of them makes an AI call.
     "experiences": [
       {"id": "exemple-2025-03", "bullets": [{"id": "b2"}, {"id": "b1", "text": "..."}]}
     ],
+    "certifications": ["Certification Exemple"],
     "projects": [{"id": "suivi-des-ventes", "synthesis": "..."}],
     "misc": ["Escalade et randonnée"]
   },
@@ -44,6 +59,7 @@ None of them makes an AI call.
 - `folder` is the folder of the application. The texts of another offer are refused.
 - `bullets`: without `text`, the point is copied from `experiences.md`. With it, it is a small adjustment.
 - An experience that the AI does not name is shown with no point.
+- `certifications`: the names to show, in order. When the key is missing, all of them are shown, if they fit on two lines.
 - `misc`: the text of an item of section 13 of `profil.md`, or the name of a volunteering organization.
 
 ## Problems, alerts and notes
@@ -51,7 +67,7 @@ None of them makes an AI call.
 | Kind | Example | What happens |
 | --- | --- | --- |
 | Problem | A missing skill, an invented number, an unknown identifier, a trap word | Nothing is created. The AI corrects. |
-| Alert | A forbidden expression of the user, a letter too long | The AI corrects once. What remains is shown to the user. |
+| Alert | A forbidden expression of the user, a letter too long, a CV that Python cannot bring to one page without cutting a sentence | The AI corrects once. What remains is shown to the user. |
 | Note | A number of years to check, a title with a seniority level | Shown to the user |
 
 ## The files

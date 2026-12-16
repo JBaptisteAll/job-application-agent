@@ -11,6 +11,7 @@ from job_application_agent.cv_content import (
     document_title,
     format_period,
     newest_first,
+    shown_stack,
 )
 
 
@@ -269,6 +270,15 @@ def test_the_projects_keep_the_order_of_the_ai():
     assert sales["stack"] == "SQL · dbt"
 
 
+def test_a_long_stack_stays_on_the_line_of_its_project():
+    stack = ["Python", "Scrapy", "OpenWeatherMap", "GitHub Actions", "Streamlit"]
+    name = "n" * 70
+    # Streamlit is asked by the offer: it stays, in its place.
+    assert shown_stack(name, stack, {"streamlit"}) == ["Python", "Scrapy", "Streamlit"]
+    assert shown_stack("Court", stack, set()) == stack
+    assert shown_stack("n" * 120, stack, set()) == ["Python"]
+
+
 def test_misc_items_of_one_type_share_a_line():
     assert build().content["divers"] == [
         {"libelle": "Centres d'intérêt", "texte": "Randonnée, Escalade"},
@@ -313,6 +323,20 @@ def test_the_template_accepts_the_content(tmp_path):
     assert "40 tests dbt conçus" in text
     assert "None" not in text
     assert "{" not in text
+
+
+def test_the_certifications_are_chosen_when_they_are_many():
+    profile = copy.deepcopy(PROFILE)
+    model = profile["certifications"][0]
+    names = [f"Certification numéro {n} sur les données" for n in range(1, 10)]
+    profile["certifications"] = [model | {"certification": name} for name in names]
+    result = build_cv(CHOICES, profile, ANALYSIS)
+    assert "choisis les plus utiles" in "\n".join(result.problems)
+    chosen = CHOICES | {"certifications": [names[4], names[0].upper(), names[4]]}
+    content = build_cv(chosen, profile, ANALYSIS).content
+    assert content["certifications"] == f"{names[4]}, {names[0]}"
+    none = build_cv(CHOICES | {"certifications": []}, profile, ANALYSIS).content
+    assert none["certifications"] == ""
 
 
 @pytest.mark.parametrize(
@@ -414,6 +438,7 @@ def test_a_wish_or_a_month_is_not_a_fact():
             {"projects": [{"id": "vide", "synthesis": "Projet."}]},
             "ce projet n'a aucun texte",
         ),
+        ({"certifications": ["Autre"]}, "« Autre » n'est pas dans le profil"),
         ({"misc": ["Lecture"]}, "« Lecture » n'est pas dans le profil"),
         (
             {
@@ -476,6 +501,13 @@ def test_the_judgment_calls_are_listed_and_never_block():
     assert "aucune de tes zones" in notes
     assert "« Lead »" in notes
     assert "aucun de tes postes visés" in notes
+
+
+def test_a_missing_link_is_listed():
+    profile = copy.deepcopy(PROFILE)
+    profile["identity"] |= {"linkedin_url": None, "github_url": None}
+    notes = "\n".join(build_cv(CHOICES, profile, ANALYSIS).notes)
+    assert "Lien absent du CV : LinkedIn, GitHub." in notes
 
 
 def test_an_incomplete_experience_is_left_out_and_listed():

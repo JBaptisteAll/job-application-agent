@@ -5,11 +5,14 @@ and tells the user what it removed:
 
 1. the miscellaneous lines, the last one first;
 2. the projects beyond two, the last chosen first;
-3. bullet points: those of the positions unrelated to the offer, from the
-   oldest one, then those of the related positions, down to two each;
-4. as a last resort, the oldest experience, only when it is unrelated to the
-   offer. A related experience is never removed, nor one in the middle of the
-   timeline.
+3. the certifications beyond one line, the last chosen first;
+4. the points of the positions unrelated to the offer, from the oldest one;
+5. the points of the related positions beyond two each;
+6. the oldest experience, only when it is unrelated to the offer. A related
+   experience is never removed, nor one in the middle of the timeline;
+7. the points of the related positions beyond one each, except for the two most
+   recent ones;
+8. the skill lines beyond four, the last one first.
 
 A position is related when the analysis found that it counts for the
 experience asked, or that it is a business asset. When the offer names no
@@ -20,9 +23,14 @@ import copy
 from collections.abc import Callable
 from typing import Any
 
-from job_application_agent.cv_content import MIN_PROJECTS
+from job_application_agent.cv_content import LINE_LENGTH, MIN_PROJECTS, POINT_LENGTH
 
 MIN_RELATED_BULLETS = 2
+MIN_OLD_RELATED_BULLETS = 1
+RECENT_RELATED = 2
+MIN_SKILL_LINES = 4
+# One line, with the title "Certifications : ".
+CERTIFICATIONS_LINE = LINE_LENGTH - 17
 
 # A shorter CV, and the texts of everything removed to get there.
 Version = tuple[dict[str, Any], list[str]]
@@ -53,22 +61,64 @@ def shorter_versions(content: dict[str, Any], facts: dict[str, Any]) -> list[Ver
         keep(f"ligne « {line['libelle']} »")
     while len(current["projets"]) > MIN_PROJECTS:
         keep(f"projet « {current['projets'].pop()['nom']} »")
+    names = list(current["liste_certifications"])
+    while len(", ".join(names)) > CERTIFICATIONS_LINE and len(names) > 1:
+        name = names.pop()
+        current["certifications"] = ", ".join(names)
+        keep(f"certification « {name} »")
+
     related = related_experiences(current, facts)
-    oldest_first = list(reversed(current["experiences"]))
-    for is_related, minimum in ((False, 0), (True, MIN_RELATED_BULLETS)):
-        for item in oldest_first:
-            if (item["id"] in related) is not is_related:
-                continue
+
+    def cut_points(items: list[dict[str, Any]], minimum: int) -> None:
+        for item in reversed(items):
             while len(item["points"]) > minimum:
                 point = item["points"].pop()
                 keep(f"point « {point} » ({item['entreprise']})")
-    if len(current["experiences"]) > 1 and oldest_first[0]["id"] not in related:
+
+    # From the newest to the oldest, as on the CV.
+    useful = [item for item in current["experiences"] if item["id"] in related]
+    others = [item for item in current["experiences"] if item["id"] not in related]
+    cut_points(others, 0)
+    cut_points(useful, MIN_RELATED_BULLETS)
+    if len(current["experiences"]) > 1 and current["experiences"][-1] in others:
         item = current["experiences"].pop()
         keep(
             f"expérience la plus ancienne, {item['intitule']} chez "
             f"{item['entreprise']}, au profit de tes projets"
         )
+    cut_points(useful[RECENT_RELATED:], MIN_OLD_RELATED_BULLETS)
+    while len(current["competences"]) > MIN_SKILL_LINES:
+        keep(f"compétences « {current['competences'].pop()['categorie']} »")
     return versions
+
+
+def texts_to_shorten(shortest: dict[str, Any]) -> list[str]:
+    """The long texts that still fill the shortest version of the CV.
+
+    Python never cuts a sentence: when removing content is not enough, the AI
+    shortens these texts once, with the length to reach.
+    """
+    found = []
+
+    def measure(where: str, text: str, limit: int) -> None:
+        if len(text) > limit:
+            found.append(f"{where} : {len(text)} caractères, vise {limit}")
+
+    measure("profile", shortest["profil"], 3 * LINE_LENGTH)
+    for item in shortest["projets"]:
+        measure(f"projects, {item['id']}", item["synthese"], 2 * LINE_LENGTH)
+    for item in shortest["experiences"]:
+        for point in item["points"]:
+            measure(
+                f"experiences, {item['id']}, « {point[:40]}… »", point, POINT_LENGTH
+            )
+    for item in shortest["competences"]:
+        measure(
+            f"skills, « {item['categorie']} »",
+            f"{item['categorie']} : {item['liste']}",
+            LINE_LENGTH,
+        )
+    return found
 
 
 def fit_on_one_page(

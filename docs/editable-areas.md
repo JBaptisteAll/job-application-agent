@@ -30,7 +30,6 @@ This document defines what the agent may change in the CV and the cover letter f
 | Name and contact details | `profil.md`, section 1 | Phone, email, city, LinkedIn, GitHub and portfolio, on a single line. Links are shown as short clickable labels (`LinkedIn`, `GitHub`, `Portfolio`), not as full addresses. A hidden value is not shown, with its separator. |
 | Company, job title, location and dates of each experience | `experiences.md` | Copied in the language of the offer |
 | Education | `profil.md` | Copied unchanged |
-| Certifications | `profil.md`, section 7 | One line at the end of the skills section: "Certifications: name, name". Not shown if there is none. |
 | Languages | `profil.md`, section 9 | First line of the "Langues & divers" section |
 | "References available on request" | `profil.md`, section 11 | Shown only if the value is `oui`, as defined in `profil-structure.md` |
 | Layout | CV template | Never changed |
@@ -41,8 +40,9 @@ This document defines what the agent may change in the CV and the cover letter f
 | --- | --- | --- |
 | Displayed location | Search zones from the onboarding (#16) | The zone that matches the offer. If the offer matches no zone, the agent uses the first zone and flags the offer as out of scope. |
 | Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 4 or 5 categories chosen for the offer (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. |
+| Certifications | `profil.md`, section 7 | The agent chooses and orders those that serve the offer. One line at the end of the skills section, two at most: "Certifications: name, name". Not shown if there is none. |
 | Experience bullet points | `experiences.md` | 0 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 0 or 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
-| Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. At least two projects are shown when two or more exist. |
+| Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. The stack stays on the line of the name: when it is too long, Python keeps the tools asked by the offer first. At least two projects are shown when two or more exist. |
 | Miscellaneous lines | `profil.md`, sections 10 and 13 | Up to two lines below the languages, chosen among volunteering, open source contributions, coding competitions and interests (see [Page fit](#page-fit)). |
 | Hidden items | `experiences.md`, `projets.md` | An experience or a project with `Afficher: non` never appears. |
 | Oldest experience | `experiences.md` | May be removed in favour of a project (see [Removing the oldest experience](#removing-the-oldest-experience)). |
@@ -81,7 +81,7 @@ The CV always fits on one page. The agent fills the page in this order of priori
 
 1. Relevant experiences with 2 or 3 bullet points each.
 2. At least two projects, when two or more exist.
-3. Old or unrelated experiences, with 0 or 1 bullet point each. With 0 points, only the line with the job title, company and dates is shown, so the timeline has no gap.
+3. Old or unrelated experiences, with 0 or 1 bullet point each. With 0 points, the job title, company, place and dates share a single line, so the timeline has no gap.
 4. If space remains: longer project syntheses (up to 4 lines, starting with the most relevant project), then more projects.
 5. If space remains: up to two miscellaneous lines in "Langues & divers". Lines related to the offer come first (open source, coding competitions, data volunteering), then the others, such as interests.
 
@@ -91,8 +91,14 @@ Python counts the pages with LibreOffice and shortens the CV itself, without any
 
 1. the miscellaneous lines, the last one first;
 2. the projects beyond two, the last chosen first;
-3. the bullet points of the positions unrelated to the offer, from the oldest one, then those of the related positions, down to two each;
-4. as a last resort, the oldest experience (see below).
+3. the certifications beyond one line, the last chosen first;
+4. the points of the positions unrelated to the offer, from the oldest one;
+5. the points of the related positions beyond two each;
+6. the oldest experience, if it is unrelated to the offer (see below);
+7. the points of the related positions beyond one each, except for the two most recent ones;
+8. the skill lines beyond four, the last one first.
+
+When this is not enough, the AI shortens the longest texts once, to a length given by Python.
 
 A position is related when the analysis counted it in the experience asked, or as a business asset. When the offer names no field, the most recent position counts as related. Everything removed is listed in the generation summary. If no version fits, the full CV is kept and the user is told.
 

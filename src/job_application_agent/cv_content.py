@@ -10,6 +10,7 @@ The AI never writes a fact of the CV. It gives its choices and a few texts in
         {"id": "exemple-sa-2024-03", "bullets": [{"id": "b2"},
                                                  {"id": "b1", "text": "..."}]}
       ],
+      "certifications": ["Certification Exemple"],
       "projects": [{"id": "suivi-des-ventes", "synthesis": "..."}],
       "misc": ["Escalade et randonnée"]
     }
@@ -49,9 +50,15 @@ MAX_CATEGORIES = 5
 MAX_CATEGORY_LENGTH = 40
 MAX_BULLETS = 3
 MIN_PROJECTS = 2
-# The CV template shows about 118 characters per line.
-MAX_PROFILE_LENGTH = 5 * 118
-MAX_SYNTHESIS_LENGTH = 4 * 118
+# The CV template shows about 115 characters per line, 105 for a point.
+LINE_LENGTH = 115
+POINT_LENGTH = 105
+# The name of a project and its stack share one line, with a gap between them.
+PROJECT_LINE_LENGTH = 105
+MAX_PROFILE_LENGTH = 5 * LINE_LENGTH
+MAX_SYNTHESIS_LENGTH = 4 * LINE_LENGTH
+# Two lines, with the title "Certifications : ".
+MAX_CERTIFICATIONS_LENGTH = 2 * LINE_LENGTH - 17
 
 WORDS = {
     "fr": {
@@ -227,6 +234,20 @@ def newest_first(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(entries, key=key, reverse=True)
 
 
+def shown_stack(name: str, stack: list[str], asked: set[str]) -> list[str]:
+    """The tools that fit beside the name of the project, on one line.
+
+    The tools asked by the offer are kept first. The order of the profile
+    does not change. At least one tool is always shown.
+    """
+    kept: list[str] = []
+    for tool in sorted(stack, key=lambda tool: normalized(tool) not in asked):
+        longer = " · ".join([*kept, tool])
+        if not kept or len(name) + len(longer) <= PROJECT_LINE_LENGTH:
+            kept.append(tool)
+    return [tool for tool in stack if tool in kept]
+
+
 def profile_source(profile: dict[str, Any]) -> str:
     """Every fact a text about the whole career may use.
 
@@ -375,6 +396,30 @@ class _Builder:
             self.problem("skills", "aucune catégorie")
         return result
 
+    def certifications(self) -> list[str]:
+        """The certifications chosen by the AI, or all of them when they fit."""
+        known = {
+            normalized(item["certification"]): item["certification"]
+            for item in self.profile["certifications"]
+            if item["certification"]
+        }
+        names = []
+        if self.choices.get("certifications") is None:
+            names = list(known.values())
+        for name in self.items("certifications", str, required=False):
+            if normalized(name) not in known:
+                self.problem("certifications", f"« {name} » n'est pas dans le profil")
+            elif known[normalized(name)] not in names:
+                names.append(known[normalized(name)])
+        line = ", ".join(names)
+        if len(line) > MAX_CERTIFICATIONS_LENGTH:
+            self.problem(
+                "certifications",
+                f"{len(line)} caractères, {MAX_CERTIFICATIONS_LENGTH} au maximum : "
+                "choisis les plus utiles à l'offre",
+            )
+        return names
+
     def bullets(self, choice: dict[str, Any], entry: dict[str, Any]) -> list[str]:
         where = f"experiences, {entry['id']}"
         chosen = choice.get("bullets") or []
@@ -407,7 +452,7 @@ class _Builder:
                 texts.append(original)
                 continue
             place = f"{where}, {identifier}"
-            text = self.text(place, adjusted, max(len(original) + 20, 118))
+            text = self.text(place, adjusted, max(len(original) + 20, LINE_LENGTH))
             if text:
                 self.written(place, text, original)
                 texts.append(text)
@@ -445,6 +490,12 @@ class _Builder:
             keys = ("full_text", "summary_fr", "summary_en")
             return all_texts([entry[key] for key in keys])
 
+        asked = {
+            normalized(name)
+            for skill in self.facts["skills"]
+            for name in [*skill["names"], skill["profile_skill"]]
+            if name
+        }
         entries = self.profile["projects"]
         usable = [entry for entry in entries if source_of(entry)]
         picked = self.pick("projects", entries)
@@ -461,11 +512,12 @@ class _Builder:
             names = [entry["name_fr"], entry["name_en"], entry["stack"]]
             if text:
                 self.written(where, text, all_texts([source_of(entry), names]))
+            name = in_language(entry, "name", self.language) or ""
             result.append(
                 {
                     "id": entry["id"],
-                    "nom": in_language(entry, "name", self.language),
-                    "stack": " · ".join(entry["stack"]),
+                    "nom": name,
+                    "stack": " · ".join(shown_stack(name, entry["stack"], asked)),
                     "synthese": text,
                 }
             )
@@ -519,6 +571,14 @@ class _Builder:
                 "L'offre ne correspond à aucune de tes zones de recherche : le CV "
                 "affiche la localisation de la première."
             )
+        identity = self.profile["identity"]
+        links = (("LinkedIn", "linkedin_url"), ("GitHub", "github_url"))
+        missing = [label for label, key in links if not identity[key]]
+        if missing:
+            self.notes.append(
+                f"Lien absent du CV : {', '.join(missing)}. Pour l'afficher, "
+                "remplis-le dans profil.md, section 1."
+            )
         seniority = _SENIORITY.search(title)
         if seniority:
             self.notes.append(
@@ -548,6 +608,7 @@ def build_cv(
     )
     if not name:
         builder.notes.append("Ton nom manque dans profil.md : complète-le.")
+    certifications = builder.certifications()
     content = {
         "nom": name,
         "titre_cv": title,
@@ -555,11 +616,8 @@ def build_cv(
         "localisation": location,
         "profil": builder.profile_paragraph(),
         "competences": builder.skills(),
-        "certifications": ", ".join(
-            item["certification"]
-            for item in profile["certifications"]
-            if item["certification"]
-        ),
+        "certifications": ", ".join(certifications),
+        "liste_certifications": certifications,
         "experiences": builder.experiences(),
         "projets": builder.projects(),
         "formation": education_items(profile, language),

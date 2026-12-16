@@ -1,5 +1,7 @@
 """Tests for the cover letter rules of the user (issue #28). All fictional."""
 
+import json
+
 import pytest
 
 from job_application_agent.letter_rules import (
@@ -9,10 +11,11 @@ from job_application_agent.letter_rules import (
     default_structure,
     ensure_rules_file,
     letter_structure,
+    main,
     parse_rules,
     read_rules,
 )
-from job_application_agent.paths import LETTER_RULES_PATH
+from job_application_agent.paths import LETTER_RULES_PATH, PROFILE_PATH, WORK
 
 DEFAULT_TEXT = DEFAULT_RULES_PATH.read_text(encoding="utf-8")
 DEFAULT = parse_rules(DEFAULT_TEXT)
@@ -161,3 +164,50 @@ def test_only_the_maximum_length_gives_an_alert():
     assert alerts("mot " * (400 - words) + ": «") == []
     assert alerts("mot " * (401 - words)) == ["401 mots, 400 au maximum"]
     assert alerts("Une lettre courte.") == []
+
+
+# --- The guide ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def profile(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    WORK.mkdir(parents=True)
+
+    def write(portrait: str | None) -> None:
+        content = {"style": {"style_portrait": portrait}}
+        PROFILE_PATH.write_text(json.dumps(content), encoding="utf-8")
+
+    write(None)
+    return write
+
+
+def test_the_guide_creates_the_file_then_shows_the_rules(profile, capsys):
+    assert main(["fr"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Fichier créé : user_data/regles_lettre.md\n")
+    assert "- Paragraphe 1 : l'entreprise" in out
+    assert "300 à 400 mots" in out
+    assert "rejoindre vos équipes" in out
+    assert "perfect fit" not in out
+    assert "Portrait de style" not in out
+    assert main(["en"]) == 0
+    out = capsys.readouterr().out
+    assert "Fichier créé" not in out
+    assert "perfect fit" in out
+
+
+def test_the_guide_shows_the_structure_of_the_portrait_once(profile, capsys):
+    profile(PORTRAIT)
+    main(["fr"])
+    out = capsys.readouterr().out
+    assert out.count("une accroche, puis deux preuves") == 1
+    assert "- **Ton et registre** : direct." in out
+    assert "Paragraphe 1" not in out
+
+
+def test_the_guide_needs_the_profile(profile, capsys):
+    PROFILE_PATH.unlink()
+    assert main(["fr"]) == 1
+    assert "introuvable" in capsys.readouterr().err
+    assert not LETTER_RULES_PATH.exists()

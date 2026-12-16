@@ -1,6 +1,6 @@
 # Cover letter rules
 
-> Status: implemented by `letter_rules.py` and `letter_content.py` (#28), except the second reading, which comes with the skill. Related issues: #62 (this document), #17 (editable areas), #28 (CV and cover letter), #76 (style portrait), #54 (approved letters as style models).
+> Status: implemented by `letter_rules.py`, `letter_content.py` and the `/candidature` skill (#28). Related issues: #62 (this document), #17 (editable areas), #28 (CV and cover letter), #76 (style portrait), #54 (approved letters as style models).
 
 Cover letters written by AI tend to sound the same. This document defines the writing rules that each user can edit: what they are by default, where they live, how they combine with the other rules, and how a letter is checked against them.
 

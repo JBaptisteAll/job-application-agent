@@ -11,6 +11,9 @@
       "Bash(uv run fetch-offer *)",
       "Bash(uv run analyse-offer *)",
       "Bash(uv run decide-offer *)",
+      "Bash(uv run letter-guide *)",
+      "Bash(uv run generate-documents *)",
+      "Bash(uv run export-pdf *)",
       "PowerShell(uv run init-profil *)",
       "PowerShell(uv run check-answers *)",
       "PowerShell(uv run check-texts *)",
@@ -21,7 +24,11 @@
       "PowerShell(uv run fetch-offer *)",
       "PowerShell(uv run analyse-offer *)",
       "PowerShell(uv run decide-offer *)",
-      "Edit(user_data/work/**)"
+      "PowerShell(uv run letter-guide *)",
+      "PowerShell(uv run generate-documents *)",
+      "PowerShell(uv run export-pdf *)",
+      "Edit(user_data/work/**)",
+      "Agent(relecteur-candidature)"
     ]
   }
 }
