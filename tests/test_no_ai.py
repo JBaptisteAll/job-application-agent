@@ -86,6 +86,8 @@ def imported_modules(path: Path) -> set[str]:
         "console.py",
         "paths.py",
         "style_sources.py",
+        "document_checks.py",
+        "cv_content.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):

@@ -19,7 +19,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | --- | --- | --- |
 | Copied | Copies the value from the source files, unchanged | The text in the document is identical to the source |
 | Selected | Chooses and orders existing items, without writing anything | Every item in the document has an identifier or a value that exists in the source files |
-| Written | Writes a text, within the rules of its area | Every tool, figure and result in the text exists in the source files |
+| Written | Writes a text, within the rules of its area | Every skill and every figure in the text exists in the source files; a result is checked in the second reading |
 
 ## CV
 
@@ -51,7 +51,7 @@ This document defines what the agent may change in the CV and the cover letter f
 
 | Area | Source | Rule |
 | --- | --- | --- |
-| CV title | Job offer | The exact title of the offer, word for word, so that ATS filters match it. If the title contains a seniority level (Senior, Lead, Confirmé…) or matches no target role in `profil.md`, the agent flags it. |
+| CV title | Job offer | The exact title of the offer, word for word, so that ATS filters match it. Only its gender marks (`(H/F)`, `F/H/X`, `(m/w/d)`) are removed, by code. If the title contains a seniority level (Senior, Lead, Confirmé…) or matches no target role in `profil.md`, the agent flags it. |
 | Profile paragraph | `profil.md`, `experiences.md`, `projets.md` | At most 5 lines in the template. Uses the keywords of the offer and highlights the most relevant experience and skills. Facts only from the source files. |
 | Project synthesis | `projets.md` | 2 to 4 lines written from the 120 to 150 word summary: 2 or 3 lines by default, up to 4 when space remains (see [Page fit](#page-fit)). |
 | Experience bullet points | `experiences.md` | Small adjustments only (see below). |
@@ -135,7 +135,7 @@ The cover letter uses the layout of a classic French letter, not the CV header. 
 | City of the job | Job offer | The city of the job. Left out if the offer gives none. |
 | Date | System date | The date of the day |
 | Subject line | CV title | "Candidature au poste de [title]" or "Application for the position of [title]", with exactly the same title as the CV |
-| Body | Source files, job offer, style portrait (#16), rules of the user (#62) | At most 3 paragraphs. See [Writing rules](#writing-rules). |
+| Body | Source files, job offer, style portrait (#16), rules of the user (#62) | At most 3 paragraphs. See [Writing rules](#writing-rules). A skill that the user does not have is never mentioned: it is listed in the [generation summary](#generation-summary). |
 
 ### Facts used in the cover letter
 
@@ -193,6 +193,8 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - The CV title contains a seniority level or matches no target role in `profil.md`.
 - The offer matches none of the search zones.
 - The oldest experience was removed in favour of a project, with both names.
+- Every requirement of the offer that the profile does not cover. The documents never name a missing skill, and never claim it.
+- A number of years in the profile paragraph that no source gives, such as the sum of several positions.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
 A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
@@ -208,6 +210,7 @@ Every rule of this document can be tested automatically, except the statements a
 | Every skill exists in `profil.md`, section 6 | Skills |
 | No item with `Afficher: non` appears | Experiences and projects |
 | Every tool and every figure exists in the source files | Written areas |
+| No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |
 | Every tool and every figure of an adjusted point exists in the original point | Small adjustments |
 | At most one experience is removed, and it is the oldest | Experiences |
 | At least two projects are shown when two or more exist | Projects |

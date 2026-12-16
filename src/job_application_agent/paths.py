@@ -49,6 +49,9 @@ OFFER_HIDDEN_PATH = WORK / "offer_hidden.txt"
 OFFER_PATH = WORK / "offer.txt"
 OFFER_FACTS_PATH = WORK / "offer_facts.json"
 
+# What the AI chose and wrote for the CV and the cover letter of an offer (#28).
+APPLICATION_TEXTS_PATH = WORK / "application_texts.json"
+
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
