@@ -22,7 +22,8 @@ Python does the rest, under the rules of `docs/editable-areas.md`:
 - **selected** areas are named by the AI and must exist in the profile. Every
   experience is shown, with no point when the AI chose none, so the CV has no
   gap. Experiences are always in reverse chronological order;
-- **written** areas are compared with their source (`document_checks.py`).
+- **written** areas are compared with their source (`document_checks.py`), and
+  never hold a trap word of the offer.
 
 `build_cv` returns the content `render_cv` expects, the problems the AI must
 fix, and the notes for the user. With a problem, there is no content.
@@ -39,6 +40,7 @@ from job_application_agent.document_checks import (
     check_written,
     durations_to_check,
     skill_names,
+    trap_words_in,
 )
 from job_application_agent.profile_reader import normalized
 from job_application_agent.profile_writer import PRESENT
@@ -257,6 +259,7 @@ class _Builder:
     ) -> None:
         self.choices = choices if isinstance(choices, dict) else {}
         self.profile = profile
+        self.analysis = analysis
         self.facts = analysis["facts"]
         self.language = self.facts["language"]
         self.names = skill_names(profile, self.facts)
@@ -297,6 +300,8 @@ class _Builder:
     ) -> None:
         for message in check_written(text, source, self.names, allow_durations):
             self.problem(where, message)
+        for word in trap_words_in(text, self.analysis):
+            self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
 
     def pick(
         self, key: str, entries: list[dict[str, Any]]
@@ -347,6 +352,8 @@ class _Builder:
             category = self.text(where, group.get("category"), MAX_CATEGORY_LENGTH)
             for message in check_signs(category or ""):
                 self.problem(where, message)
+            for word in trap_words_in(category or "", self.analysis):
+                self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
             names = group.get("skills")
             if not isinstance(names, list) or not names:
                 self.problem(where, "aucune compétence dans cette catégorie")
@@ -560,4 +567,11 @@ def build_cv(
     }
     builder.judgment_notes(title)
     problems = builder.problems
+    if not problems:
+        # Nobody wrote these words for the offer: they come from the profile.
+        builder.notes += [
+            f"Ton CV contient « {word} », un mot que l'offre utilise comme piège "
+            "pour les IA. Il vient de ton profil : vérifie s'il faut le retirer."
+            for word in trap_words_in(all_texts(content), analysis)
+        ]
     return CvResult(None if problems else content, problems, builder.notes)

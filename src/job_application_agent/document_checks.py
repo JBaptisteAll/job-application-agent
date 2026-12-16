@@ -125,6 +125,20 @@ def durations_to_check(text: str, source: str) -> list[str]:
     ]
 
 
+def trap_words(analysis: dict[str, Any]) -> list[str]:
+    """The words that a message hidden in the offer asks an AI to write (#29)."""
+    message = analysis["message_to_ai"]
+    return message["trap_words"] if message else []
+
+
+def trap_words_in(text: str, analysis: dict[str, Any]) -> list[str]:
+    """The trap words found in `text`. A recruiter's filter would discard it."""
+    compared = normalized(text)
+    return [
+        word for word in trap_words(analysis) if mentions(normalized(word), compared)
+    ]
+
+
 def check_written(
     text: str,
     source: str,

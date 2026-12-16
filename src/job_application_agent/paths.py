@@ -6,6 +6,7 @@ pre-commit hook protect them with a single rule:
 
     user_data/
     ├── profil.md, experiences.md, projets.md   the profile, reviewed by the user
+    ├── regles_lettre.md   the cover letter rules, edited by the user
     ├── archive_snapshot.json   the profile data the profile was written from
     ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
     ├── cover_letters/     former cover letters, dropped by the user (optional)
@@ -56,6 +57,9 @@ APPLICATION_TEXTS_PATH = WORK / "application_texts.json"
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
 PROJECTS_PATH = USER_DATA / "projets.md"
+
+# The cover letter rules of the user, created from the default file (#62).
+LETTER_RULES_PATH = USER_DATA / "regles_lettre.md"
 
 # The profile data `write-profile` used, kept outside `work/` so that it
 # survives cleanups. `update-profil` compares a newer archive with it (#24).
