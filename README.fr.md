@@ -15,8 +15,11 @@ Tous les fichiers personnels vivent dans `user_data/`. Rien de ce que vous y met
 | `user_data/linkedin_export/` | Votre export LinkedIn (`.zip`) | Vous |
 | `user_data/cover_letters/` | Jusqu'à 5 anciennes lettres de motivation, PDF ou DOCX (optionnel) | Vous |
 | `user_data/profil.md`, `experiences.md`, `projets.md` | Votre profil, à relire et corriger | `/init-profil`, puis vous |
+| `user_data/regles_lettre.md` | Vos règles d'écriture pour les lettres de motivation, à modifier librement | Créé par l'agent avant votre première lettre, puis vous |
 | `user_data/work/` | Fichiers de travail des commandes | L'agent |
 | `user_data/applications/` | Un dossier par candidature, par exemple `decathlon_2026-12-08/` : CV, lettre, analyse de l'offre | L'agent |
+
+**Fichiers PDF.** Chaque CV et chaque lettre est un fichier Word. Avec [LibreOffice](https://www.libreoffice.org/) (gratuit), l'agent crée aussi le PDF et garde le CV sur une page. Après une retouche dans Word, `uv run export-pdf <dossier>` recrée le PDF.
 
 Pour supprimer tous les fichiers personnels en gardant les `README.md`, lancez depuis la racine du dépôt (irréversible) :
 

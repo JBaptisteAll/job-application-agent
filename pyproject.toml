@@ -25,6 +25,9 @@ fetch-offer = "job_application_agent.offer_page:main"
 decide-offer = "job_application_agent.offer_analysis:main_decide"
 read-profile = "job_application_agent.read_profile:main"
 style-sources = "job_application_agent.style_sources:main"
+generate-documents = "job_application_agent.generate_documents:main"
+letter-guide = "job_application_agent.letter_rules:main"
+export-pdf = "job_application_agent.pdf_export:main"
 
 [dependency-groups]
 dev = [

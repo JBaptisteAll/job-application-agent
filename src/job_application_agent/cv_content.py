@@ -1,0 +1,637 @@
+"""Build the content of a CV from the choices of the AI (issue #28).
+
+The AI never writes a fact of the CV. It gives its choices and a few texts in
+`user_data/work/application_texts.json`, under `cv`:
+
+    "cv": {
+      "profile": "Data Analyst avec...",
+      "skills": [{"category": "Langages", "skills": ["SQL", "Python"]}],
+      "experiences": [
+        {"id": "exemple-sa-2024-03", "bullets": [{"id": "b2"},
+                                                 {"id": "b1", "text": "..."}]}
+      ],
+      "certifications": ["Certification Exemple"],
+      "projects": [{"id": "suivi-des-ventes", "synthesis": "..."}],
+      "misc": ["Escalade et randonnée"]
+    }
+
+Python does the rest, under the rules of `docs/editable-areas.md`:
+
+- **copied** areas (name, contact details, titles, companies, dates,
+  education, languages) come from `user_data/work/profile.json`, in the
+  language of the offer;
+- **selected** areas are named by the AI and must exist in the profile. Every
+  experience is shown, with no point when the AI chose none, so the CV has no
+  gap. Experiences are always in reverse chronological order;
+- **written** areas are compared with their source (`document_checks.py`), and
+  never hold a trap word of the offer.
+
+`build_cv` returns the content `render_cv` expects, the problems the AI must
+fix, and the notes for the user. With a problem, there is no content.
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from job_application_agent.cv import MAX_MISC_LINES
+from job_application_agent.document_checks import (
+    all_texts,
+    check_signs,
+    check_written,
+    durations_to_check,
+    skill_names,
+    trap_words_in,
+)
+from job_application_agent.profile_reader import normalized
+from job_application_agent.profile_writer import PRESENT
+
+MAX_CATEGORIES = 5
+MAX_CATEGORY_LENGTH = 40
+MAX_BULLETS = 3
+MIN_PROJECTS = 2
+# The CV template shows about 115 characters per line, 105 for a point.
+LINE_LENGTH = 115
+POINT_LENGTH = 105
+# The name of a project and its stack share one line, with a gap between them.
+PROJECT_LINE_LENGTH = 105
+MAX_PROFILE_LENGTH = 5 * LINE_LENGTH
+MAX_SYNTHESIS_LENGTH = 4 * LINE_LENGTH
+# Two lines, with the title "Certifications : ".
+MAX_CERTIFICATIONS_LENGTH = 2 * LINE_LENGTH - 17
+
+WORDS = {
+    "fr": {
+        "present": "présent",
+        "since": "depuis",
+        "volunteering": "Bénévolat",
+        "open source": "Open source",
+        "concours": "Concours",
+        "centre d'intérêt": "Centres d'intérêt",
+    },
+    "en": {
+        "present": "Present",
+        "since": "since",
+        "volunteering": "Volunteering",
+        "open source": "Open source",
+        "concours": "Competitions",
+        "centre d'intérêt": "Interests",
+    },
+}
+
+# The profile holds one name per language, as written on LinkedIn. The other
+# names are translated here; an unknown one is kept as it is.
+LANGUAGE_NAMES = [
+    ("Français", "French"),
+    ("Anglais", "English"),
+    ("Allemand", "German"),
+    ("Espagnol", "Spanish"),
+    ("Italien", "Italian"),
+    ("Portugais", "Portuguese"),
+    ("Néerlandais", "Dutch"),
+    ("Polonais", "Polish"),
+    ("Roumain", "Romanian"),
+    ("Russe", "Russian"),
+    ("Ukrainien", "Ukrainian"),
+    ("Turc", "Turkish"),
+    ("Arabe", "Arabic"),
+    ("Hébreu", "Hebrew"),
+    ("Chinois", "Chinese"),
+    ("Japonais", "Japanese"),
+    ("Coréen", "Korean"),
+    ("Vietnamien", "Vietnamese"),
+    ("Hindi", "Hindi"),
+]
+
+# "(H/F)", "F/H/X", "(m/w/d)": an offer addresses everyone, a CV one person.
+_GENDER = re.compile(
+    r"\s*[-–|,]?\s*(?:\(\s*[HFMWDX](?:\s*[/|-]\s*[HFMWDX]){1,3}\s*\)"
+    r"|(?<!\w)[HFMWDX](?:/[HFMWDX]){1,3}(?!\w))",
+    re.IGNORECASE,
+)
+_SENIORITY = re.compile(
+    r"\b(senior|sénior|lead|confirmée?|experte?|principal|staff|head)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class CvResult:
+    """The content of the CV, or what is wrong with the choices of the AI."""
+
+    # Ready for `render_cv`. None when there is a problem.
+    content: dict[str, Any] | None = None
+    # For the AI: to fix in `application_texts.json`.
+    problems: list[str] = field(default_factory=list)
+    # For the user: shown in the generation summary, never blocking.
+    notes: list[str] = field(default_factory=list)
+    # The content even with problems: the letter is checked in the same run.
+    draft: dict[str, Any] = field(default_factory=dict)
+
+
+# --- Copied areas ---------------------------------------------------------------------
+
+
+def document_title(offer_title: str) -> str:
+    """The title of the offer, word for word, without its gender marks."""
+    title = _GENDER.sub("", offer_title)
+    return " ".join(title.split()).strip(" -–|,") or offer_title.strip()
+
+
+def in_language(item: dict[str, Any], key: str, language: str) -> str | None:
+    """`item[key_fr]` or `item[key_en]`, the other one when it is missing."""
+    other = "en" if language == "fr" else "fr"
+    return item.get(f"{key}_{language}") or item.get(f"{key}_{other}")
+
+
+def format_date(value: str | None, language: str) -> str | None:
+    """`"2025-03"` gives `"03/2025"`, `"présent"` gives `"Present"` in English."""
+    if value is None:
+        return None
+    if value == PRESENT:
+        return WORDS[language]["present"]
+    match = re.fullmatch(r"(\d{4})-(\d{2})", value)
+    return f"{match[2]}/{match[1]}" if match else value
+
+
+def format_period(item: dict[str, Any], language: str) -> str:
+    """`"03/2025 – présent"`. A missing date is left out, with its dash."""
+    dates = [format_date(item[key], language) for key in ("start", "end")]
+    return " – ".join(dict.fromkeys(date for date in dates if date))
+
+
+def displayed_location(profile: dict[str, Any], facts: dict[str, Any]) -> str | None:
+    """The location of the zone that holds the offer, or of the first zone."""
+    zones = profile["search"]["search_zones"]
+    chosen = [zone for zone in zones if zone["zone"] == facts["zone"]] or zones
+    return chosen[0]["cv_location"] if chosen else None
+
+
+def web_link(url: str) -> str:
+    """Word opens a link only when it has its protocol."""
+    return url if re.match(r"https?://", url, re.IGNORECASE) else f"https://{url}"
+
+
+def contact_items(identity: dict[str, Any], location: str | None) -> list[dict]:
+    """The contact line. A hidden value is left out, with its separator."""
+    items: list[dict[str, Any]] = []
+    if identity["phone"]:
+        items.append({"label": identity["phone"]})
+    if identity["email"]:
+        items.append({"label": identity["email"], "url": f"mailto:{identity['email']}"})
+    if location:
+        items.append({"label": location})
+    for label, key in (
+        ("LinkedIn", "linkedin_url"),
+        ("GitHub", "github_url"),
+        ("Portfolio", "portfolio"),
+    ):
+        if identity[key]:
+            items.append({"label": label, "url": web_link(identity[key])})
+    return items
+
+
+def education_items(profile: dict[str, Any], language: str) -> list[dict[str, Any]]:
+    items = []
+    for entry in profile["education"]:
+        degree, subject = entry["degree"], entry["field"]
+        if degree and subject and normalized(subject) not in normalized(degree):
+            degree = f"{degree}, {subject}"
+        title = degree or subject
+        items.append(
+            {
+                "diplome": title or entry["school"],
+                "ecole": entry["school"] if title else None,
+                "dates": format_period(entry, language),
+            }
+        )
+    return [item for item in items if item["diplome"]]
+
+
+def language_name(name: str, language: str) -> str:
+    for french, english in LANGUAGE_NAMES:
+        if normalized(name) in (normalized(french), normalized(english)):
+            return french if language == "fr" else english
+    return name
+
+
+def languages_line(profile: dict[str, Any], language: str) -> str:
+    texts = []
+    for item in profile["languages"]:
+        level = in_language(item, "proficiency", language)
+        name = language_name(item["language"], language)
+        texts.append(f"{name} ({level})" if level else name)
+    return ", ".join(texts)
+
+
+def newest_first(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Current positions first, then by end date, then by start date."""
+
+    def key(entry: dict[str, Any]) -> tuple[str, str]:
+        end = "9999" if entry["end"] == PRESENT else entry["end"] or entry["start"]
+        return (end or "", entry["start"] or "")
+
+    return sorted(entries, key=key, reverse=True)
+
+
+def shown_stack(name: str, stack: list[str], asked: set[str]) -> list[str]:
+    """The tools that fit beside the name of the project, on one line.
+
+    The tools asked by the offer are kept first. The order of the profile
+    does not change. At least one tool is always shown.
+    """
+    kept: list[str] = []
+    for tool in sorted(stack, key=lambda tool: normalized(tool) not in asked):
+        longer = " · ".join([*kept, tool])
+        if not kept or len(name) + len(longer) <= PROJECT_LINE_LENGTH:
+            kept.append(tool)
+    return [tool for tool in stack if tool in kept]
+
+
+def profile_source(profile: dict[str, Any]) -> str:
+    """Every fact a text about the whole career may use.
+
+    The search criteria are wishes, not facts: an ambition is not a skill. The
+    identifiers, months, links and phone are left out as well: the `3` of
+    `2024-03` must not prove "3 tableaux de bord". The years are kept.
+    """
+    facts = ["positioning", "education", "skills", "certifications", "languages"]
+    facts += ["volunteering", "misc", "experiences", "projects"]
+    parts = [profile["identity"]["title_fr"], profile["identity"]["title_en"]]
+    for section in facts:
+        content = profile[section]
+        for item in content if isinstance(content, list) else [content]:
+            for key, value in item.items():
+                if key in ("start", "end", "certification_date"):
+                    parts.append((value or "")[:4])
+                elif key == "bullets":
+                    parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
+                elif key not in ("id", "url"):
+                    parts.append(value)
+    return all_texts(parts)
+
+
+# --- Selected and written areas -------------------------------------------------------
+
+
+class _Builder:
+    """Reads the choices of the AI one area at a time, and lists the problems."""
+
+    def __init__(
+        self, choices: Any, profile: dict[str, Any], analysis: dict[str, Any]
+    ) -> None:
+        self.choices = choices if isinstance(choices, dict) else {}
+        self.profile = profile
+        self.analysis = analysis
+        self.facts = analysis["facts"]
+        self.language = self.facts["language"]
+        self.names = skill_names(profile, self.facts)
+        self.problems: list[str] = []
+        self.notes: list[str] = []
+        if not isinstance(choices, dict):
+            self.problem("cv", "objet manquant")
+
+    def problem(self, where: str, message: str) -> None:
+        self.problems.append(f"{where} : {message}")
+
+    def items(self, key: str, kind: type, required: bool = True) -> list[Any]:
+        """The list `key` of the AI, without the items of another type."""
+        value = self.choices.get(key)
+        if value is None and not required:
+            return []
+        if not isinstance(value, list):
+            self.problem(key, "liste attendue")
+            return []
+        kept = [item for item in value if isinstance(item, kind)]
+        if len(kept) < len(value):
+            expected = "des objets" if kind is dict else "des textes"
+            self.problem(key, f"la liste doit contenir seulement {expected}")
+        return kept
+
+    def text(self, where: str, value: Any, limit: int) -> str | None:
+        """A written text of the right type and length."""
+        if not isinstance(value, str) or not value.strip():
+            self.problem(where, "texte manquant")
+            return None
+        text = value.strip()
+        if len(text) > limit:
+            self.problem(where, f"{len(text)} caractères, {limit} au maximum")
+        return text
+
+    def written(
+        self, where: str, text: str, source: str, allow_durations: bool = False
+    ) -> None:
+        for message in check_written(text, source, self.names, allow_durations):
+            self.problem(where, message)
+        for word in trap_words_in(text, self.analysis):
+            self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
+
+    def pick(
+        self, key: str, entries: list[dict[str, Any]]
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        """The entries of the profile chosen by the AI, each one once."""
+        known = {entry["id"]: entry for entry in entries}
+        picked = []
+        seen = set()
+        for choice in self.items(key, dict, required=key == "projects"):
+            identifier = choice.get("id")
+            if not isinstance(identifier, str) or identifier not in known:
+                self.problem(key, f"identifiant inconnu « {identifier} »")
+            elif identifier in seen:
+                self.problem(key, f"« {identifier} » est choisi deux fois")
+            else:
+                seen.add(identifier)
+                picked.append((choice, known[identifier]))
+        return picked
+
+    def profile_paragraph(self) -> str | None:
+        text = self.text("profile", self.choices.get("profile"), MAX_PROFILE_LENGTH)
+        if text is None:
+            return None
+        source = profile_source(self.profile)
+        self.written("profile", text, source, allow_durations=True)
+        self.notes += [
+            f"Durée à vérifier dans le profil du CV : « {duration} »."
+            for duration in durations_to_check(text, source)
+        ]
+        return text
+
+    def skills(self) -> list[dict[str, str]]:
+        known = {}
+        for skill in self.profile["skills"]:
+            shown = in_language(skill, "skill", self.language)
+            for key in ("skill_fr", "skill_en"):
+                if skill[key]:
+                    known[normalized(skill[key])] = shown
+        groups = self.items("skills", dict)
+        if len(groups) > MAX_CATEGORIES:
+            self.problem(
+                "skills", f"{len(groups)} catégories, {MAX_CATEGORIES} au maximum"
+            )
+        result = []
+        seen = set()
+        for number, group in enumerate(groups, start=1):
+            where = f"skills[{number}]"
+            category = self.text(where, group.get("category"), MAX_CATEGORY_LENGTH)
+            for message in check_signs(category or ""):
+                self.problem(where, message)
+            for word in trap_words_in(category or "", self.analysis):
+                self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
+            names = group.get("skills")
+            if not isinstance(names, list) or not names:
+                self.problem(where, "aucune compétence dans cette catégorie")
+                continue
+            shown = []
+            for name in names:
+                skill = known.get(normalized(name)) if isinstance(name, str) else None
+                if skill is None:
+                    self.problem(where, f"« {name} » n'est pas dans le profil")
+                elif skill in seen:
+                    self.problem(where, f"« {skill} » est choisie deux fois")
+                else:
+                    seen.add(skill)
+                    shown.append(skill)
+            result.append({"categorie": category, "liste": ", ".join(shown)})
+        if known and not groups:
+            self.problem("skills", "aucune catégorie")
+        return result
+
+    def certifications(self) -> list[str]:
+        """The certifications chosen by the AI, or all of them when they fit."""
+        known = {
+            normalized(item["certification"]): item["certification"]
+            for item in self.profile["certifications"]
+            if item["certification"]
+        }
+        names = []
+        if self.choices.get("certifications") is None:
+            names = list(known.values())
+        for name in self.items("certifications", str, required=False):
+            if normalized(name) not in known:
+                self.problem("certifications", f"« {name} » n'est pas dans le profil")
+            elif known[normalized(name)] not in names:
+                names.append(known[normalized(name)])
+        line = ", ".join(names)
+        if len(line) > MAX_CERTIFICATIONS_LENGTH:
+            self.problem(
+                "certifications",
+                f"{len(line)} caractères, {MAX_CERTIFICATIONS_LENGTH} au maximum : "
+                "choisis les plus utiles à l'offre",
+            )
+        return names
+
+    def bullets(self, choice: dict[str, Any], entry: dict[str, Any]) -> list[str]:
+        where = f"experiences, {entry['id']}"
+        chosen = choice.get("bullets") or []
+        if not isinstance(chosen, list):
+            self.problem(where, "« bullets » doit être une liste")
+            return []
+        if len(chosen) > MAX_BULLETS:
+            self.problem(where, f"{len(chosen)} points, {MAX_BULLETS} au maximum")
+        bank = {bullet["id"]: bullet for bullet in entry["bullets"]}
+        texts = []
+        seen = set()
+        for bullet in chosen:
+            identifier = bullet.get("id") if isinstance(bullet, dict) else None
+            if not isinstance(identifier, str) or identifier not in bank:
+                self.problem(where, f"point inconnu « {identifier} »")
+                continue
+            if identifier in seen:
+                self.problem(where, f"le point {identifier} est choisi deux fois")
+                continue
+            seen.add(identifier)
+            original = bank[identifier][self.language]
+            if not original:
+                self.problem(
+                    where,
+                    f"le point {identifier} n'existe pas dans la langue de l'offre",
+                )
+                continue
+            adjusted = bullet.get("text")
+            if adjusted is None or adjusted == original:
+                texts.append(original)
+                continue
+            place = f"{where}, {identifier}"
+            text = self.text(place, adjusted, max(len(original) + 20, LINE_LENGTH))
+            if text:
+                self.written(place, text, original)
+                texts.append(text)
+        return texts
+
+    def experiences(self) -> list[dict[str, Any]]:
+        entries = self.profile["experiences"]
+        chosen = {
+            entry["id"]: self.bullets(choice, entry)
+            for choice, entry in self.pick("experiences", entries)
+        }
+        result = []
+        for entry in newest_first(entries):
+            title = in_language(entry, "job_title", self.language)
+            if not title or not entry["company"]:
+                self.notes.append(
+                    f"Expérience « {entry['id']} » absente du CV : il manque son "
+                    "poste ou son entreprise dans experiences.md."
+                )
+                continue
+            result.append(
+                {
+                    "id": entry["id"],
+                    "intitule": title,
+                    "dates": format_period(entry, self.language),
+                    "entreprise": entry["company"],
+                    "lieu": in_language(entry, "location", self.language),
+                    "points": chosen.get(entry["id"], []),
+                }
+            )
+        return result
+
+    def projects(self) -> list[dict[str, Any]]:
+        def source_of(entry: dict[str, Any]) -> str:
+            keys = ("full_text", "summary_fr", "summary_en")
+            return all_texts([entry[key] for key in keys])
+
+        asked = {
+            normalized(name)
+            for skill in self.facts["skills"]
+            for name in [*skill["names"], skill["profile_skill"]]
+            if name
+        }
+        entries = self.profile["projects"]
+        usable = [entry for entry in entries if source_of(entry)]
+        picked = self.pick("projects", entries)
+        minimum = min(MIN_PROJECTS, len(usable))
+        if len(picked) < minimum:
+            self.problem("projects", f"{minimum} projet(s) au minimum")
+        result = []
+        for choice, entry in picked:
+            where = f"projects, {entry['id']}"
+            if entry not in usable:
+                self.problem(where, "ce projet n'a aucun texte, choisis-en un autre")
+                continue
+            text = self.text(where, choice.get("synthesis"), MAX_SYNTHESIS_LENGTH)
+            names = [entry["name_fr"], entry["name_en"], entry["stack"]]
+            if text:
+                self.written(where, text, all_texts([source_of(entry), names]))
+            name = in_language(entry, "name", self.language) or ""
+            result.append(
+                {
+                    "id": entry["id"],
+                    "nom": name,
+                    "stack": " · ".join(shown_stack(name, entry["stack"], asked)),
+                    "synthese": text,
+                }
+            )
+        return result
+
+    def misc_lines(self) -> list[dict[str, str]]:
+        """The miscellaneous lines: items of one type share a line."""
+        words = WORDS[self.language]
+        known: dict[str, tuple[str, str]] = {}
+        for item in self.profile["misc"]:
+            label = words.get(item["misc_type"] or "", item["misc_type"])
+            text = in_language(item, "text", self.language)
+            if not label or not text:
+                continue
+            for key in ("text_fr", "text_en"):
+                if item[key]:
+                    known[normalized(item[key])] = (label, text)
+        for item in self.profile["volunteering"]:
+            if item["organization"]:
+                known[normalized(item["organization"])] = (
+                    words["volunteering"],
+                    self.volunteering_text(item),
+                )
+        lines: dict[str, list[str]] = {}
+        for name in self.items("misc", str, required=False):
+            if normalized(name) not in known:
+                self.problem("misc", f"« {name} » n'est pas dans le profil")
+                continue
+            label, text = known[normalized(name)]
+            if text not in lines.setdefault(label, []):
+                lines[label].append(text)
+        if len(lines) > MAX_MISC_LINES:
+            self.problem("misc", f"{len(lines)} lignes, {MAX_MISC_LINES} au maximum")
+        return [
+            {"libelle": label, "texte": ", ".join(texts)}
+            for label, texts in lines.items()
+        ]
+
+    def volunteering_text(self, item: dict[str, Any]) -> str:
+        text = ", ".join(part for part in (item["role"], item["organization"]) if part)
+        if item["end"] == PRESENT and item["start"]:
+            since = WORDS[self.language]["since"]
+            return f"{text} ({since} {format_date(item['start'], self.language)})"
+        period = format_period(item, self.language) if item["start"] else ""
+        return f"{text} ({period})" if period else text
+
+    def judgment_notes(self, title: str) -> None:
+        """What the user must know before sending, decided by nobody else."""
+        if self.facts["zone"] is None:
+            self.notes.append(
+                "L'offre ne correspond à aucune de tes zones de recherche : le CV "
+                "affiche la localisation de la première."
+            )
+        identity = self.profile["identity"]
+        links = (("LinkedIn", "linkedin_url"), ("GitHub", "github_url"))
+        missing = [label for label, key in links if not identity[key]]
+        if missing:
+            self.notes.append(
+                f"Lien absent du CV : {', '.join(missing)}. Pour l'afficher, "
+                "remplis-le dans profil.md, section 1."
+            )
+        seniority = _SENIORITY.search(title)
+        if seniority:
+            self.notes.append(
+                f"Le titre du CV contient un niveau : « {seniority[0]} ». Vérifie "
+                "qu'il te correspond."
+            )
+        if not self.facts["context"]["target_role"]:
+            self.notes.append(
+                "Le titre du CV ne correspond à aucun de tes postes visés."
+            )
+
+
+def build_cv(
+    choices: Any, profile: dict[str, Any], analysis: dict[str, Any]
+) -> CvResult:
+    """The content of the CV, from the choices of the AI and the profile.
+
+    `choices` is the `cv` object of `application_texts.json`, `profile` is
+    `profile.json` and `analysis` is the `analysis.json` of the application.
+    """
+    builder = _Builder(choices, profile, analysis)
+    language, identity = builder.language, profile["identity"]
+    title = document_title(analysis["title"])
+    location = displayed_location(profile, builder.facts)
+    name = " ".join(
+        part for part in (identity["first_name"], identity["last_name"]) if part
+    )
+    if not name:
+        builder.notes.append("Ton nom manque dans profil.md : complète-le.")
+    certifications = builder.certifications()
+    content = {
+        "nom": name,
+        "titre_cv": title,
+        "contact": contact_items(identity, location),
+        "localisation": location,
+        "profil": builder.profile_paragraph(),
+        "competences": builder.skills(),
+        "certifications": ", ".join(certifications),
+        "liste_certifications": certifications,
+        "experiences": builder.experiences(),
+        "projets": builder.projects(),
+        "formation": education_items(profile, language),
+        "langues": languages_line(profile, language),
+        "divers": builder.misc_lines(),
+        "references": profile["references_on_request"] is True,
+    }
+    builder.judgment_notes(title)
+    problems = builder.problems
+    if not problems:
+        # Nobody wrote these words for the offer: they come from the profile.
+        builder.notes += [
+            f"Ton CV contient « {word} », un mot que l'offre utilise comme piège "
+            "pour les IA. Il vient de ton profil : vérifie s'il faut le retirer."
+            for word in trap_words_in(all_texts(content), analysis)
+        ]
+    return CvResult(None if problems else content, problems, builder.notes, content)

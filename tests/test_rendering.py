@@ -11,8 +11,6 @@ fails the tests there instead of skipping them.
 
 import json
 import os
-import shutil
-import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -21,21 +19,10 @@ from pypdf import PdfReader
 
 from job_application_agent.cover_letter import FIXED_TEXTS, render_cover_letter
 from job_application_agent.cv import SECTION_TITLES, render_cv
+from job_application_agent.pdf_export import convert_to_pdf, find_soffice
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LETTER_DATE = date(2026, 11, 22)
-WINDOWS_SOFFICE = Path(r"C:\Program Files\LibreOffice\program\soffice.exe")
-
-
-def find_soffice() -> str | None:
-    """Return the LibreOffice command, or None if it is not installed."""
-    for name in ("soffice", "libreoffice"):
-        command = shutil.which(name)
-        if command:
-            return command
-    if WINDOWS_SOFFICE.exists():
-        return str(WINDOWS_SOFFICE)
-    return None
 
 
 SOFFICE = find_soffice()
@@ -48,33 +35,6 @@ pytestmark = pytest.mark.skipif(SOFFICE is None, reason="LibreOffice not install
 
 def load_fixture(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
-
-
-def convert_to_pdf(docx_path: Path, work_dir: Path) -> Path:
-    """Convert a .docx file to PDF with LibreOffice in headless mode.
-
-    A dedicated LibreOffice profile in `work_dir` keeps the conversion
-    independent from any LibreOffice window the user has open.
-    """
-    profile = (work_dir / "lo_profile").as_uri()
-    subprocess.run(
-        [
-            SOFFICE,
-            f"-env:UserInstallation={profile}",
-            "--headless",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(work_dir),
-            str(docx_path),
-        ],
-        check=True,
-        capture_output=True,
-        timeout=180,
-    )
-    pdf_path = work_dir / f"{docx_path.stem}.pdf"
-    assert pdf_path.exists(), f"LibreOffice did not create {pdf_path.name}"
-    return pdf_path
 
 
 def extract_text(pdf_path: Path) -> str:
@@ -111,7 +71,8 @@ def letter_content() -> dict:
 def cv_pdf(cv_content, tmp_path_factory) -> Path:
     work_dir = tmp_path_factory.mktemp("cv")
     docx_path = render_cv(cv_content, work_dir / "cv.docx")
-    return convert_to_pdf(docx_path, work_dir)
+    convert_to_pdf(docx_path, work_dir / "cv.pdf", SOFFICE)
+    return work_dir / "cv.pdf"
 
 
 @pytest.fixture(scope="module")
@@ -120,7 +81,8 @@ def letter_pdf(letter_content, tmp_path_factory) -> Path:
     docx_path = render_cover_letter(
         letter_content, work_dir / "lettre.docx", letter_date=LETTER_DATE
     )
-    return convert_to_pdf(docx_path, work_dir)
+    convert_to_pdf(docx_path, work_dir / "lettre.pdf", SOFFICE)
+    return work_dir / "lettre.pdf"
 
 
 def test_cv_fits_on_one_page(cv_pdf):
@@ -141,7 +103,10 @@ def test_cv_text_follows_reading_order(cv_pdf, cv_content):
         titles["experience"],
     ]
     for experience in cv_content["experiences"]:
-        parts += [experience["intitule"], experience["dates"], experience["entreprise"]]
+        dates, company = experience["dates"], experience["entreprise"]
+        # Without a point, the company is on the line of the title.
+        line = [dates, company] if experience["points"] else [company, dates]
+        parts += [experience["intitule"], *line]
     parts.append(titles["projets"])
     parts += [project["nom"] for project in cv_content["projets"]]
     parts += [titles["formation"], titles["langues"], titles["references"]]

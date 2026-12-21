@@ -6,6 +6,7 @@ pre-commit hook protect them with a single rule:
 
     user_data/
     ├── profil.md, experiences.md, projets.md   the profile, reviewed by the user
+    ├── regles_lettre.md   the cover letter rules, edited by the user
     ├── archive_snapshot.json   the profile data the profile was written from
     ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
     ├── cover_letters/     former cover letters, dropped by the user (optional)
@@ -49,10 +50,18 @@ OFFER_HIDDEN_PATH = WORK / "offer_hidden.txt"
 OFFER_PATH = WORK / "offer.txt"
 OFFER_FACTS_PATH = WORK / "offer_facts.json"
 
+# What the AI chose and wrote for the CV and the cover letter of an offer (#28).
+APPLICATION_TEXTS_PATH = WORK / "application_texts.json"
+# The text of both documents, for the second reading.
+PREVIEW_PATH = WORK / "preview.md"
+
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
 PROJECTS_PATH = USER_DATA / "projets.md"
+
+# The cover letter rules of the user, created from the default file (#62).
+LETTER_RULES_PATH = USER_DATA / "regles_lettre.md"
 
 # The profile data `write-profile` used, kept outside `work/` so that it
 # survives cleanups. `update-profil` compares a newer archive with it (#24).
@@ -64,6 +73,8 @@ UNKNOWN_COMPANY = "entreprise"
 # The files of an application folder written by the analysis (#29).
 OFFER_NAME = "offer.txt"
 ANALYSIS_NAME = "analysis.json"
+# The choices and texts of the last version of the documents (#28).
+TEXTS_NAME = "application_texts.json"
 
 
 def application_folder(

@@ -19,7 +19,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | --- | --- | --- |
 | Copied | Copies the value from the source files, unchanged | The text in the document is identical to the source |
 | Selected | Chooses and orders existing items, without writing anything | Every item in the document has an identifier or a value that exists in the source files |
-| Written | Writes a text, within the rules of its area | Every tool, figure and result in the text exists in the source files |
+| Written | Writes a text, within the rules of its area | Every skill and every figure in the text exists in the source files; a result is checked in the second reading |
 
 ## CV
 
@@ -30,7 +30,6 @@ This document defines what the agent may change in the CV and the cover letter f
 | Name and contact details | `profil.md`, section 1 | Phone, email, city, LinkedIn, GitHub and portfolio, on a single line. Links are shown as short clickable labels (`LinkedIn`, `GitHub`, `Portfolio`), not as full addresses. A hidden value is not shown, with its separator. |
 | Company, job title, location and dates of each experience | `experiences.md` | Copied in the language of the offer |
 | Education | `profil.md` | Copied unchanged |
-| Certifications | `profil.md`, section 7 | One line at the end of the skills section: "Certifications: name, name". Not shown if there is none. |
 | Languages | `profil.md`, section 9 | First line of the "Langues & divers" section |
 | "References available on request" | `profil.md`, section 11 | Shown only if the value is `oui`, as defined in `profil-structure.md` |
 | Layout | CV template | Never changed |
@@ -41,8 +40,9 @@ This document defines what the agent may change in the CV and the cover letter f
 | --- | --- | --- |
 | Displayed location | Search zones from the onboarding (#16) | The zone that matches the offer. If the offer matches no zone, the agent uses the first zone and flags the offer as out of scope. |
 | Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 4 or 5 categories chosen for the offer (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. |
+| Certifications | `profil.md`, section 7 | The agent chooses and orders those that serve the offer. One line at the end of the skills section, two at most: "Certifications: name, name". Not shown if there is none. |
 | Experience bullet points | `experiences.md` | 0 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 0 or 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
-| Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. At least two projects are shown when two or more exist. |
+| Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. The stack stays on the line of the name: when it is too long, Python keeps the tools asked by the offer first. At least two projects are shown when two or more exist. |
 | Miscellaneous lines | `profil.md`, sections 10 and 13 | Up to two lines below the languages, chosen among volunteering, open source contributions, coding competitions and interests (see [Page fit](#page-fit)). |
 | Hidden items | `experiences.md`, `projets.md` | An experience or a project with `Afficher: non` never appears. |
 | Oldest experience | `experiences.md` | May be removed in favour of a project (see [Removing the oldest experience](#removing-the-oldest-experience)). |
@@ -51,7 +51,7 @@ This document defines what the agent may change in the CV and the cover letter f
 
 | Area | Source | Rule |
 | --- | --- | --- |
-| CV title | Job offer | The exact title of the offer, word for word, so that ATS filters match it. If the title contains a seniority level (Senior, Lead, Confirmé…) or matches no target role in `profil.md`, the agent flags it. |
+| CV title | Job offer | The exact title of the offer, word for word, so that ATS filters match it. Only its gender marks (`(H/F)`, `F/H/X`, `(m/w/d)`) are removed, by code. If the title contains a seniority level (Senior, Lead, Confirmé…) or matches no target role in `profil.md`, the agent flags it. |
 | Profile paragraph | `profil.md`, `experiences.md`, `projets.md` | At most 5 lines in the template. Uses the keywords of the offer and highlights the most relevant experience and skills. Facts only from the source files. |
 | Project synthesis | `projets.md` | 2 to 4 lines written from the 120 to 150 word summary: 2 or 3 lines by default, up to 4 when space remains (see [Page fit](#page-fit)). |
 | Experience bullet points | `experiences.md` | Small adjustments only (see below). |
@@ -81,20 +81,38 @@ The CV always fits on one page. The agent fills the page in this order of priori
 
 1. Relevant experiences with 2 or 3 bullet points each.
 2. At least two projects, when two or more exist.
-3. Old or unrelated experiences, with 0 or 1 bullet point each. With 0 points, only the line with the job title, company and dates is shown, so the timeline has no gap.
+3. Old or unrelated experiences, with 0 or 1 bullet point each. With 0 points, the job title, company, place and dates share a single line, so the timeline has no gap.
 4. If space remains: longer project syntheses (up to 4 lines, starting with the most relevant project), then more projects.
 5. If space remains: up to two miscellaneous lines in "Langues & divers". Lines related to the offer come first (open source, coding competitions, data volunteering), then the others, such as interests.
 
-If the CV still does not fit, the agent removes the oldest experience as a last resort (see below).
+#### When the CV is too long
+
+Python counts the pages with LibreOffice and shortens the CV itself, without any AI call. It always removes content in this order, and stops as soon as the CV fits on one page:
+
+1. the miscellaneous lines, the last one first;
+2. the projects beyond two, the last chosen first;
+3. the certifications beyond one line, the last chosen first;
+4. the points of the positions unrelated to the offer, from the oldest one;
+5. the points of the related positions beyond two each;
+6. the oldest experience, if it is unrelated to the offer (see below);
+7. the points of the related positions beyond one each, except for the two most recent ones;
+8. the skill lines beyond four, the last one first.
+
+When this is not enough, the AI shortens the longest texts once, to a length given by Python.
+
+A position is related when the analysis counted it in the experience asked, or as a business asset. When the offer names no field, the most recent position counts as related. Everything removed is listed in the generation summary. If no version fits, the full CV is kept and the user is told.
+
+Without LibreOffice, nothing is removed: the user is asked to check the length in Word.
 
 ### Removing the oldest experience
 
-As a last resort, the agent may remove an experience to make room for a personal project that matches the offer better. To keep this choice predictable:
+As a last resort, an experience can be removed to keep the projects that match the offer better. To keep this choice predictable:
 
 - Only the **oldest** shown experience can be removed. An experience in the middle of the timeline is never removed, so the CV has no gap.
-- At most **one** experience is removed per CV.
-- The removed experience must be less relevant to the offer than the project that replaces it.
+- At most **one** experience is removed per CV, and never the only one.
+- An experience related to the offer is never removed.
 - The removal is listed in the generation summary, so the user can restore the experience.
+- When the cover letter cites it, the letter is corrected before anything is written.
 
 ## Cover letter
 
@@ -135,7 +153,7 @@ The cover letter uses the layout of a classic French letter, not the CV header. 
 | City of the job | Job offer | The city of the job. Left out if the offer gives none. |
 | Date | System date | The date of the day |
 | Subject line | CV title | "Candidature au poste de [title]" or "Application for the position of [title]", with exactly the same title as the CV |
-| Body | Source files, job offer, style portrait (#16), rules of the user (#62) | At most 3 paragraphs. See [Writing rules](#writing-rules). |
+| Body | Source files, job offer, style portrait (#16), rules of the user (#62) | At most 3 paragraphs. See [Writing rules](#writing-rules). A skill that the user does not have is never mentioned: it is listed in the [generation summary](#generation-summary). |
 
 ### Facts used in the cover letter
 
@@ -193,6 +211,8 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - The CV title contains a seniority level or matches no target role in `profil.md`.
 - The offer matches none of the search zones.
 - The oldest experience was removed in favour of a project, with both names.
+- Every requirement of the offer that the profile does not cover. The documents never name a missing skill, and never claim it.
+- A number of years in the profile paragraph that no source gives, such as the sum of several positions.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
 A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
@@ -208,6 +228,7 @@ Every rule of this document can be tested automatically, except the statements a
 | Every skill exists in `profil.md`, section 6 | Skills |
 | No item with `Afficher: non` appears | Experiences and projects |
 | Every tool and every figure exists in the source files | Written areas |
+| No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |
 | Every tool and every figure of an adjusted point exists in the original point | Small adjustments |
 | At most one experience is removed, and it is the oldest | Experiences |
 | At least two projects are shown when two or more exist | Projects |

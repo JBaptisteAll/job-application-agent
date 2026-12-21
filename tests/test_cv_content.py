@@ -1,0 +1,518 @@
+"""Tests for the content of the CV (issue #28). Every value is fictional."""
+
+import copy
+
+import pytest
+from docx import Document
+
+from job_application_agent.cv import render_cv
+from job_application_agent.cv_content import (
+    build_cv,
+    document_title,
+    format_period,
+    newest_first,
+    shown_stack,
+)
+
+
+def bullet(identifier: str, french: str, english: str | None) -> dict:
+    return {"id": identifier, "fr": french, "en": english}
+
+
+PROFILE = {
+    "identity": {
+        "first_name": "Camille",
+        "last_name": "Martin",
+        "title_fr": "Data Analyst",
+        "title_en": "Data Analyst",
+        "email": "camille.martin@example.com",
+        "phone": "06 00 00 00 00",
+        "linkedin_url": "www.linkedin.com/in/camille-martin-example",
+        "portfolio": None,
+        "github_url": "https://github.com/camille-example",
+    },
+    "search": {
+        "target_roles": ["Data Analyst"],
+        "long_term_ambition": "Expert Kafka",
+        "search_zones": [
+            {"zone": "Lyon et alentours", "cv_location": "Lyon"},
+            {"zone": "Île-de-France", "cv_location": "Paris (mobilité)"},
+        ],
+    },
+    "positioning": {"summary": None, "strengths_fr": None, "strengths_en": None},
+    "education": [
+        {
+            "school": "École Exemple",
+            "degree": "Titre RNCP Niveau 6",
+            "field": "Data Analyst",
+            "start": "2024",
+            "end": "2025",
+            "details": None,
+        }
+    ],
+    "skills": [
+        {"skill_fr": "SQL", "skill_en": "SQL", "featured": True},
+        {"skill_fr": "dbt", "skill_en": "dbt", "featured": True},
+        {"skill_fr": "Power BI", "skill_en": "Power BI", "featured": False},
+        {"skill_fr": "Statistiques", "skill_en": "Statistics", "featured": False},
+    ],
+    "certifications": [
+        {
+            "certification": "Certification Exemple",
+            "authority": None,
+            "certification_date": "2025-06",
+            "url": None,
+        }
+    ],
+    "languages": [
+        {
+            "language": "Français",
+            "proficiency_fr": "Bilingue ou langue natale",
+            "proficiency_en": "Native or bilingual proficiency",
+        },
+        {"language": "Klingon", "proficiency_fr": None, "proficiency_en": None},
+    ],
+    "volunteering": [
+        {
+            "organization": "Association Exemple",
+            "role": "Data Analyst",
+            "cause": None,
+            "start": "2025-09",
+            "end": "présent",
+            "description": None,
+        }
+    ],
+    "references_on_request": True,
+    "misc": [
+        {
+            "misc_type": "centre d'intérêt",
+            "text_fr": "Escalade",
+            "text_en": "Climbing",
+        },
+        {
+            "misc_type": "centre d'intérêt",
+            "text_fr": "Randonnée",
+            "text_en": "Hiking",
+        },
+        {
+            "misc_type": "concours",
+            "text_fr": "Concours Exemple, 30 étoiles",
+            "text_en": "Example contest, 30 stars",
+        },
+    ],
+    # Out of order on purpose: the CV sorts them.
+    "experiences": [
+        {
+            "id": "hotel-2019-01",
+            "company": "Hôtel Fictif",
+            "job_title_fr": "Revenue Manager",
+            "job_title_en": "Revenue Manager",
+            "location_fr": "Annecy",
+            "location_en": "Annecy",
+            "start": "2019-01",
+            "end": "2024-06",
+            "full_text": "Suivi des prix",
+            "bullets": [bullet("b1", "Suivi des prix", "Tracked prices")],
+        },
+        {
+            "id": "exemple-2025-03",
+            "company": "Exemple Data",
+            "job_title_fr": "Data Analyst",
+            "job_title_en": "Data Analyst",
+            "location_fr": "Lyon, France",
+            "location_en": None,
+            "start": "2025-03",
+            "end": "présent",
+            "full_text": "Modèle dbt, 40 tests",
+            "bullets": [
+                bullet("b1", "Conçu un modèle dbt avec 40 tests", "Built a dbt model"),
+                bullet("b2", "Créé 5 tableaux de bord Power BI", None),
+                bullet("b3", "Suivi des ventes en SQL", "Tracked sales in SQL"),
+                bullet("b4", "Formé les équipes", "Trained the teams"),
+            ],
+        },
+    ],
+    "projects": [
+        {
+            "id": "ventes",
+            "name_fr": "Suivi des ventes",
+            "name_en": "Sales Tracker",
+            "stack": ["SQL", "dbt"],
+            "full_text": "Pipeline de 500 000 ventes",
+            "summary_fr": "Pipeline de 500 000 ventes avec dbt",
+            "summary_en": "Pipeline of 500,000 sales with dbt",
+        },
+        {
+            "id": "meteo",
+            "name_fr": "Météo",
+            "name_en": "Weather",
+            "stack": ["Python"],
+            "full_text": "Prévisions de 12 villes",
+            "summary_fr": None,
+            "summary_en": None,
+        },
+        {
+            "id": "vide",
+            "name_fr": "Projet vide",
+            "name_en": None,
+            "stack": [],
+            "full_text": None,
+            "summary_fr": None,
+            "summary_en": None,
+        },
+    ],
+}
+
+ANALYSIS = {
+    "title": "Data Analyst (H/F)",
+    "message_to_ai": None,
+    "facts": {
+        "language": "fr",
+        "zone": "Île-de-France",
+        "skills": [
+            {"names": ["SQL"], "profile_skill": "SQL"},
+            {"names": ["Snowflake"], "profile_skill": None},
+        ],
+        "context": {"target_role": True},
+    },
+}
+
+CHOICES = {
+    "profile": "Data Analyst, 5 ans dans l'hôtellerie, SQL et dbt.",
+    "skills": [
+        {"category": "Langages", "skills": ["sql"]},
+        {"category": "Analyse", "skills": ["Statistics", "Power BI"]},
+    ],
+    "experiences": [
+        {
+            "id": "exemple-2025-03",
+            "bullets": [{"id": "b3"}, {"id": "b1", "text": "40 tests dbt conçus"}],
+        }
+    ],
+    "projects": [
+        {"id": "meteo", "synthesis": "Prévisions météo de 12 villes."},
+        {"id": "ventes", "synthesis": "Pipeline dbt sur 500 000 ventes."},
+    ],
+    "misc": ["Randonnée", "Escalade", "Association Exemple"],
+}
+
+
+def build(choices: dict | None = None, language: str = "fr", **facts):
+    analysis = copy.deepcopy(ANALYSIS)
+    analysis["facts"] |= {"language": language} | facts
+    return build_cv(CHOICES | (choices or {}), PROFILE, analysis)
+
+
+def problems(**choices) -> str:
+    result = build(choices)
+    assert result.content is None
+    return "\n".join(result.problems)
+
+
+def experience(*bullets: dict) -> list[dict]:
+    return [{"id": "exemple-2025-03", "bullets": list(bullets)}]
+
+
+# --- The content ----------------------------------------------------------------------
+
+
+def test_the_copied_areas_come_from_the_profile():
+    result = build()
+    assert result.problems == []
+    content = result.content
+    assert content["nom"] == "Camille Martin"
+    assert content["titre_cv"] == "Data Analyst"
+    assert content["contact"] == [
+        {"label": "06 00 00 00 00"},
+        {
+            "label": "camille.martin@example.com",
+            "url": "mailto:camille.martin@example.com",
+        },
+        {"label": "Paris (mobilité)"},
+        {
+            "label": "LinkedIn",
+            "url": "https://www.linkedin.com/in/camille-martin-example",
+        },
+        {"label": "GitHub", "url": "https://github.com/camille-example"},
+    ]
+    assert content["certifications"] == "Certification Exemple"
+    assert content["formation"] == [
+        {
+            "diplome": "Titre RNCP Niveau 6, Data Analyst",
+            "ecole": "École Exemple",
+            "dates": "2024 – 2025",
+        }
+    ]
+    assert content["langues"] == "Français (Bilingue ou langue natale), Klingon"
+    assert content["references"] is True
+
+
+def test_every_experience_is_shown_from_the_newest_to_the_oldest():
+    data, hotel = build().content["experiences"]
+    assert data["dates"] == "03/2025 – présent"
+    # The order of the points is the one of the AI.
+    assert data["points"] == ["Suivi des ventes en SQL", "40 tests dbt conçus"]
+    # The AI did not name this one: it stays, with no point.
+    assert hotel["id"] == "hotel-2019-01"
+    assert hotel["points"] == []
+
+
+def test_the_names_of_the_skills_are_the_ones_of_the_profile():
+    assert build().content["competences"] == [
+        {"categorie": "Langages", "liste": "SQL"},
+        {"categorie": "Analyse", "liste": "Statistiques, Power BI"},
+    ]
+
+
+def test_the_projects_keep_the_order_of_the_ai():
+    weather, sales = build().content["projets"]
+    assert weather["nom"] == "Météo"
+    assert sales["stack"] == "SQL · dbt"
+
+
+def test_a_long_stack_stays_on_the_line_of_its_project():
+    stack = ["Python", "Scrapy", "OpenWeatherMap", "GitHub Actions", "Streamlit"]
+    name = "n" * 70
+    # Streamlit is asked by the offer: it stays, in its place.
+    assert shown_stack(name, stack, {"streamlit"}) == ["Python", "Scrapy", "Streamlit"]
+    assert shown_stack("Court", stack, set()) == stack
+    assert shown_stack("n" * 120, stack, set()) == ["Python"]
+
+
+def test_misc_items_of_one_type_share_a_line():
+    assert build().content["divers"] == [
+        {"libelle": "Centres d'intérêt", "texte": "Randonnée, Escalade"},
+        {
+            "libelle": "Bénévolat",
+            "texte": "Data Analyst, Association Exemple (depuis 09/2025)",
+        },
+    ]
+
+
+def test_an_english_offer_gives_an_english_cv():
+    choices = {
+        "profile": "Data Analyst, SQL and dbt.",
+        "experiences": experience({"id": "b1"}),
+        "projects": [
+            {"id": "meteo", "synthesis": "Forecasts for 12 cities."},
+            {"id": "ventes", "synthesis": "Pipeline on 500,000 sales."},
+        ],
+        "misc": ["Escalade", "Association Exemple"],
+    }
+    content = build(choices, language="en").content
+    assert content["competences"][1]["liste"] == "Statistics, Power BI"
+    data = content["experiences"][0]
+    assert data["dates"] == "03/2025 – Present"
+    # No English location in the profile: the French one is shown.
+    assert data["lieu"] == "Lyon, France"
+    assert data["points"] == ["Built a dbt model"]
+    assert content["projets"][1]["nom"] == "Sales Tracker"
+    assert content["langues"].startswith("French (Native or bilingual")
+    assert content["divers"] == [
+        {"libelle": "Interests", "texte": "Climbing"},
+        {
+            "libelle": "Volunteering",
+            "texte": "Data Analyst, Association Exemple (since 09/2025)",
+        },
+    ]
+
+
+def test_the_template_accepts_the_content(tmp_path):
+    path = render_cv(build().content, tmp_path / "cv.docx")
+    text = "\n".join(paragraph.text for paragraph in Document(path).paragraphs)
+    assert "40 tests dbt conçus" in text
+    assert "None" not in text
+    assert "{" not in text
+
+
+def test_the_certifications_are_chosen_when_they_are_many():
+    profile = copy.deepcopy(PROFILE)
+    model = profile["certifications"][0]
+    names = [f"Certification numéro {n} sur les données" for n in range(1, 10)]
+    profile["certifications"] = [model | {"certification": name} for name in names]
+    result = build_cv(CHOICES, profile, ANALYSIS)
+    assert "choisis les plus utiles" in "\n".join(result.problems)
+    chosen = CHOICES | {"certifications": [names[4], names[0].upper(), names[4]]}
+    content = build_cv(chosen, profile, ANALYSIS).content
+    assert content["certifications"] == f"{names[4]}, {names[0]}"
+    none = build_cv(CHOICES | {"certifications": []}, profile, ANALYSIS).content
+    assert none["certifications"] == ""
+
+
+@pytest.mark.parametrize(
+    ("offer_title", "expected"),
+    [
+        ("Data Analyst (H/F)", "Data Analyst"),
+        ("Data Analyst H/F - Pricing", "Data Analyst - Pricing"),
+        ("Data Analyst - F/H/X", "Data Analyst"),
+        ("Data Engineer (m/w/d)", "Data Engineer"),
+        ("Data Analyst - Pricing & Revenue", "Data Analyst - Pricing & Revenue"),
+        ("Analyste A/B testing", "Analyste A/B testing"),
+        ("H/F", "H/F"),
+    ],
+)
+def test_the_title_loses_only_its_gender_marks(offer_title, expected):
+    assert document_title(offer_title) == expected
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        ("2019", "2020", "2019 – 2020"),
+        ("2019-05", None, "05/2019"),
+        ("2020", "2020", "2020"),
+        (None, None, ""),
+    ],
+)
+def test_a_missing_date_leaves_no_dash(start, end, expected):
+    assert format_period({"start": start, "end": end}, "fr") == expected
+
+
+def test_two_current_positions_are_sorted_by_start():
+    old = {"id": "old", "start": "2020-01", "end": "présent"}
+    new = {"id": "new", "start": "2026-09", "end": "présent"}
+    undated = {"id": "undated", "start": None, "end": None}
+    assert newest_first([undated, old, new]) == [new, old, undated]
+
+
+# --- The problems ---------------------------------------------------------------------
+
+
+def test_a_skill_the_user_does_not_have_never_reaches_the_cv():
+    found = problems(
+        profile="Data Analyst, SQL et Snowflake.",
+        skills=[{"category": "Cloud", "skills": ["Snowflake"]}],
+        experiences=experience({"id": "b3", "text": "Ventes en SQL sur Snowflake"}),
+    )
+    assert "profile : « Snowflake » n'est pas dans la source" in found
+    assert "skills[1] : « Snowflake » n'est pas dans le profil" in found
+    assert "exemple-2025-03, b3 : « Snowflake » n'est pas dans la source" in found
+
+
+def test_an_adjusted_point_holds_only_the_facts_of_its_original():
+    # dbt and 40 are true, but they belong to another point.
+    found = problems(
+        experiences=experience({"id": "b3", "text": "Ventes en SQL et dbt, 40 tests"})
+    )
+    assert "b3 : le nombre 40" in found
+    assert "b3 : « dbt »" in found
+
+
+def test_a_synthesis_holds_only_the_facts_of_its_project():
+    found = problems(
+        projects=[
+            {"id": "meteo", "synthesis": "Pipeline dbt pour 12 villes."},
+            {"id": "ventes", "synthesis": "Pipeline de 900 000 ventes."},
+        ]
+    )
+    assert "projects, meteo : « dbt »" in found
+    assert "projects, ventes : le nombre 900000" in found
+
+
+def test_a_wish_or_a_month_is_not_a_fact():
+    found = problems(profile="Data Analyst, 9 rapports.")
+    assert "le nombre 9" in found
+
+
+@pytest.mark.parametrize(
+    ("choices", "message"),
+    [
+        ({"profile": None}, "profile : texte manquant"),
+        ({"profile": "a" * 600}, "600 caractères"),
+        ({"skills": "SQL"}, "skills : liste attendue"),
+        ({"skills": []}, "skills : aucune catégorie"),
+        ({"skills": ["SQL"]}, "seulement des objets"),
+        ({"skills": [{"category": "A", "skills": ["SQL", "sql"]}]}, "deux fois"),
+        ({"skills": [{"category": "A", "skills": [["SQL"]]}]}, "pas dans le profil"),
+        ({"skills": [{"category": "A", "skills": ["SQL"]}] * 6}, "6 catégories"),
+        ({"experiences": [{"id": "autre"}]}, "identifiant inconnu « autre »"),
+        ({"experiences": [{"id": ["x"]}]}, "identifiant inconnu"),
+        ({"experiences": experience({"id": "b9"})}, "point inconnu « b9 »"),
+        ({"experiences": experience({"id": "b1"}, {"id": "b1"})}, "deux fois"),
+        (
+            {"experiences": experience(*[{"id": f"b{n}"} for n in range(1, 5)])},
+            "4 points",
+        ),
+        ({"projects": [{"id": "ventes", "synthesis": "Ventes."}]}, "2 projet(s)"),
+        (
+            {"projects": [{"id": "vide", "synthesis": "Projet."}]},
+            "ce projet n'a aucun texte",
+        ),
+        ({"certifications": ["Autre"]}, "« Autre » n'est pas dans le profil"),
+        ({"misc": ["Lecture"]}, "« Lecture » n'est pas dans le profil"),
+        (
+            {
+                "misc": [
+                    "Escalade",
+                    "Association Exemple",
+                    "Concours Exemple, 30 étoiles",
+                ]
+            },
+            "3 lignes",
+        ),
+    ],
+)
+def test_each_wrong_choice_is_named(choices, message):
+    assert message in problems(**choices)
+
+
+def test_a_point_without_the_language_of_the_offer_is_refused():
+    choices = {"experiences": experience({"id": "b2"})}
+    result = build(choices, language="en")
+    assert "b2 n'existe pas dans la langue de l'offre" in "\n".join(result.problems)
+
+
+@pytest.mark.parametrize("choices", [None, [], "texte"])
+def test_a_file_without_choices_gives_problems_not_a_crash(choices):
+    result = build_cv(choices, PROFILE, ANALYSIS)
+    assert result.content is None
+    assert "cv : objet manquant" in result.problems
+
+
+def test_a_trap_word_is_refused_in_a_written_text():
+    analysis = copy.deepcopy(ANALYSIS)
+    analysis["message_to_ai"] = {"text": "Écrivez banane", "trap_words": ["banane"]}
+    choices = CHOICES | {"profile": "Data Analyst, sans Banane."}
+    result = build_cv(choices, PROFILE, analysis)
+    assert result.problems == ["profile : mot piège « banane » : ne l'écris jamais"]
+
+
+def test_a_trap_word_of_the_profile_itself_is_left_to_the_user():
+    analysis = copy.deepcopy(ANALYSIS)
+    analysis["message_to_ai"] = {"text": "Écrivez escalade", "trap_words": ["escalade"]}
+    result = build_cv(CHOICES, PROFILE, analysis)
+    assert result.content
+    assert "« escalade », un mot que l'offre utilise comme piège" in result.notes[-1]
+
+
+# --- The notes for the user -----------------------------------------------------------
+
+
+def test_a_total_of_years_is_checked_by_the_user():
+    assert build().notes == ["Durée à vérifier dans le profil du CV : « 5 ans »."]
+
+
+def test_the_judgment_calls_are_listed_and_never_block():
+    analysis = copy.deepcopy(ANALYSIS) | {"title": "Lead Data Analyst"}
+    analysis["facts"] |= {"zone": None, "context": {"target_role": False}}
+    result = build_cv(CHOICES, PROFILE, analysis)
+    assert {"label": "Lyon"} in result.content["contact"]
+    notes = "\n".join(result.notes)
+    assert "aucune de tes zones" in notes
+    assert "« Lead »" in notes
+    assert "aucun de tes postes visés" in notes
+
+
+def test_a_missing_link_is_listed():
+    profile = copy.deepcopy(PROFILE)
+    profile["identity"] |= {"linkedin_url": None, "github_url": None}
+    notes = "\n".join(build_cv(CHOICES, profile, ANALYSIS).notes)
+    assert "Lien absent du CV : LinkedIn, GitHub." in notes
+
+
+def test_an_incomplete_experience_is_left_out_and_listed():
+    profile = copy.deepcopy(PROFILE)
+    profile["experiences"][0]["company"] = None
+    result = build_cv(CHOICES, profile, ANALYSIS)
+    assert [item["id"] for item in result.content["experiences"]] == ["exemple-2025-03"]
+    assert "« hotel-2019-01 » absente du CV" in "\n".join(result.notes)

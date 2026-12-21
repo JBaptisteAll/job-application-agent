@@ -2,7 +2,7 @@
 
 > Status: implemented. Related issues: #29 (this document), #27 (profile reading), #28 (CV and cover letter), #71 and #72 (coach).
 
-`/candidature` analyses a job offer before the user decides to apply. The AI reads the facts of the offer, Python checks them and gives the points, and the user decides. Nothing is generated before that decision, and nothing is ever sent.
+`/candidature` analyses a job offer before the user decides to apply. The AI reads the facts of the offer, Python checks them and gives the points, and the user decides. Nothing is generated before that decision, and nothing is ever sent. What happens next is in [`document-generation.md`](document-generation.md).
 
 ## Principles
 

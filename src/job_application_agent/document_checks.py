@@ -1,0 +1,163 @@
+"""Check the texts the AI writes for an application, without any AI call (#28).
+
+The CV and the cover letter of an offer hold a few texts written by the AI:
+the profile paragraph, the project syntheses, the adjusted bullet points and
+the body of the letter. Each one has a **source**: the texts of the profile
+that it is allowed to use. This module looks for what the source does not
+hold:
+
+- a **number** that the source does not give;
+- a **skill** that the source does not name: another skill of the profile, or
+  a skill asked by the offer that the user does not have. This is how a skill
+  the user lacks never reaches a document;
+- a **sign** that no written text may hold: em dash, double space, bold or
+  italic marks, placeholder.
+
+Unlike the number alerts of `check-texts` (#25), these are problems to fix:
+nobody reviewed these texts yet, and the AI can always remove a fact.
+
+Known limit: a tool that is neither in the profile nor in the offer is not
+recognised. The second reading (#28) and the user's review cover this case.
+"""
+
+import re
+from typing import Any
+
+from job_application_agent.fact_checks import invented_numbers, normalize_number
+from job_application_agent.found_skills import mentions
+from job_application_agent.profile_reader import normalized
+
+FORBIDDEN_SIGNS = [
+    (re.compile("—"), "tiret long « — »"),
+    (re.compile(r"  +"), "espaces en double"),
+    (re.compile(r"\*\*|__|(?<!\w)\*(?=\w)"), "marques de gras ou d'italique"),
+    (re.compile(r"\[[^\]]*\]"), "repère entre crochets"),
+    (re.compile(r"[\r\n]"), "retour à la ligne"),
+]
+# "6 ans d'expérience" is often the sum of several positions: no source holds
+# this number, so the user checks it instead of the AI removing it.
+_DURATION = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ans|années|years)\b", re.IGNORECASE)
+
+
+def all_texts(data: Any) -> str:
+    """Every text of a part of `profile.json`, one per line: a source."""
+    if isinstance(data, str):
+        return data
+    if isinstance(data, dict):
+        data = data.values()
+    elif not isinstance(data, list | tuple):
+        return ""
+    return "\n".join(text for text in map(all_texts, data) if text)
+
+
+def skill_names(profile: dict[str, Any], facts: dict[str, Any]) -> dict[str, list[str]]:
+    """The skills to look for in a text, with every name each one is known by.
+
+    The key is the name shown in a problem. A skill of the profile has its
+    French and English names, plus the one used by the offer; a skill that
+    the user does not have only has the names of the offer.
+    """
+    groups: dict[str, list[str]] = {}
+    keys: dict[str, str] = {}
+    for skill in profile["skills"]:
+        both = (skill["skill_fr"], skill["skill_en"])
+        names = list(dict.fromkeys(name for name in both if name))
+        if names:
+            groups[names[0]] = names
+            keys.update({normalized(name): names[0] for name in names})
+    for skill in facts["skills"]:
+        owner = keys.get(normalized(skill["profile_skill"] or ""))
+        for name in skill["names"]:
+            if normalized(name) in keys:
+                continue
+            # "Snowflake ou BigQuery", covered by Snowflake: BigQuery is still
+            # a skill that the user does not have. Only a choice of one name
+            # is another way to write the skill of the profile.
+            if owner and len(skill["names"]) == 1:
+                groups[owner].append(name)
+            else:
+                groups[name] = [name]
+            keys[normalized(name)] = owner or name
+    return groups
+
+
+def names_skill(name: str, text: str) -> bool:
+    """`text` names this skill, accents and case ignored.
+
+    A name of one or two letters is also a common word or a part of one:
+    `R`, `C` and `Go` must have their capital letters, and `R&D` is not `R`.
+    """
+    if len(name) <= 2:
+        pattern = rf"(?<![\w&]){re.escape(name)}(?![\w&+#])"
+        return re.search(pattern, text) is not None
+    return mentions(normalized(name), normalized(text))
+
+
+def unknown_skills(text: str, source: str, names: dict[str, list[str]]) -> list[str]:
+    """The skills named in `text` that `source` names under none of their names."""
+    return [
+        shown
+        for shown, group in names.items()
+        if any(names_skill(name, text) for name in group)
+        and not any(names_skill(name, source) for name in group)
+    ]
+
+
+def check_signs(text: str) -> list[str]:
+    """The forbidden signs of a written text."""
+    return [
+        f"{label} interdit(s)"
+        for pattern, label in FORBIDDEN_SIGNS
+        if pattern.search(text)
+    ]
+
+
+def durations_to_check(text: str, source: str) -> list[str]:
+    """The durations in years that the source does not give, such as `"6 ans"`.
+
+    A duration is compared with durations only: "6 tableaux" does not prove it.
+    """
+    known = {normalize_number(match[1]) for match in _DURATION.finditer(source)}
+    return [
+        match[0]
+        for match in _DURATION.finditer(text)
+        if normalize_number(match[1]) not in known
+    ]
+
+
+def trap_words(analysis: dict[str, Any]) -> list[str]:
+    """The words that a message hidden in the offer asks an AI to write (#29)."""
+    message = analysis["message_to_ai"]
+    return message["trap_words"] if message else []
+
+
+def trap_words_in(text: str, analysis: dict[str, Any]) -> list[str]:
+    """The trap words found in `text`. A recruiter's filter would discard it."""
+    compared = normalized(text)
+    return [
+        word for word in trap_words(analysis) if mentions(normalized(word), compared)
+    ]
+
+
+def check_written(
+    text: str,
+    source: str,
+    names: dict[str, list[str]],
+    allow_durations: bool = False,
+) -> list[str]:
+    """What the AI must fix in a written text.
+
+    With `allow_durations`, a number of years is left to the user, who gets
+    it through `durations_to_check`.
+    """
+    problems = check_signs(text)
+    checked = _DURATION.sub(" ", text) if allow_durations else text
+    problems += [
+        f"le nombre {number} n'est pas dans la source"
+        for number in invented_numbers(checked, source)
+    ]
+    problems += [
+        f"« {name} » n'est pas dans la source"
+        for name in unknown_skills(text, source, names)
+    ]
+    return problems

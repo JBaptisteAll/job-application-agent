@@ -17,6 +17,7 @@ SRC = Path(__file__).parents[1] / "src" / "job_application_agent"
 ALLOWED_IMPORTS = {
     "argparse",
     "collections",
+    "copy",
     "csv",
     "dataclasses",
     "datetime",
@@ -43,6 +44,9 @@ ALLOWED_IMPORTS = {
 EXTRA_IMPORTS = {
     "style_sources.py": {"docx", "pypdf"},
     "offer_page.py": {"http"},
+    # `pdf_export.py` starts LibreOffice on the computer of the user (#28).
+    "pdf_export.py": {"os", "pypdf", "shutil", "subprocess", "tempfile"},
+    "generate_documents.py": {"shutil", "tempfile"},
 }
 
 
@@ -86,6 +90,13 @@ def imported_modules(path: Path) -> set[str]:
         "console.py",
         "paths.py",
         "style_sources.py",
+        "document_checks.py",
+        "cv_content.py",
+        "letter_rules.py",
+        "letter_content.py",
+        "page_fit.py",
+        "pdf_export.py",
+        "generate_documents.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):
