@@ -50,6 +50,7 @@ This document defines what the agent may change in the CV and the cover letter f
 ### Skill lines
 
 - One line holds tools of **one kind** (languages, databases, orchestration, visualization...), under a name that says exactly what it holds. No category is added to reach a number of lines.
+- A library is shown with its language, in parentheses: "Python (pandas, Polars)". The AI names the link, and Python writes the parentheses and checks each name. A tool with a place of its own (dbt, Airflow, Streamlit) keeps its line.
 - General notions (Data Modeling, Data Quality, Data Pipelines, Artificial Intelligence...) are never in a line of tools. Those that the offer asks for share one last line, "Pratiques" or "Practices". Without any, there is no such line.
 - Python writes the line of practices and checks that the offer asks for each notion. The second reading checks that tools and notions are not mixed: code cannot tell them apart without a list that would never be complete.
 

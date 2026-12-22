@@ -290,6 +290,39 @@ def test_the_names_of_the_skills_are_the_ones_of_the_profile():
     ]
 
 
+def in_languages(*skills) -> dict:
+    return {"skills": [{"category": "Langages", "skills": list(skills)}]}
+
+
+@pytest.mark.parametrize(
+    ("libraries", "line"),
+    [
+        (["DBT", "Power BI"], "SQL (dbt, Power BI), Statistiques"),
+        ([], "SQL, Statistiques"),
+        (None, "SQL, Statistiques"),
+    ],
+)
+def test_the_libraries_are_shown_with_their_language(libraries, line):
+    # The fictional profile has no library: any other skill does the job.
+    choice = in_languages({"name": "sql", "libraries": libraries}, "Statistiques")
+    assert build(choice).content["competences"][0]["liste"] == line
+
+
+@pytest.mark.parametrize(
+    ("skills", "message"),
+    [
+        ([{"name": "SQL", "libraries": ["pandas"]}], "« pandas » n'est pas dans le"),
+        ([{"name": "Python", "libraries": ["dbt"]}], "« Python » n'est pas dans le"),
+        ([{"name": "SQL", "libraries": ["dbt"]}, "dbt"], "« dbt » est choisie deux"),
+        ([{"name": "SQL", "libraries": "dbt"}], "doit être une liste de textes"),
+        ([{"name": "SQL", "libraries": [{}]}], "doit être une liste de textes"),
+        ([{"libraries": ["dbt"]}], "« None » n'est pas dans le profil"),
+    ],
+)
+def test_a_wrong_library_is_named(skills, message):
+    assert message in problems(**in_languages(*skills))
+
+
 TOOLS = [{"category": "Langages", "skills": ["SQL"]}]
 ASKS_STATISTICS = {
     "skills": [{"names": ["statistics"], "profile_skill": "Statistiques"}]

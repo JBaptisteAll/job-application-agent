@@ -5,7 +5,10 @@ The AI never writes a fact of the CV. It gives its choices and a few texts in
 
     "cv": {
       "profile": "Data Analyst avec...",
-      "skills": [{"category": "Langages", "skills": ["SQL", "Python"]}],
+      "skills": [
+        {"category": "Langages",
+         "skills": ["SQL", {"name": "Python", "libraries": ["pandas"]}]}
+      ],
       "practices": ["Modélisation de données"],
       "experiences": [
         {"id": "exemple-sa-2024-03", "bullets": [{"id": "b2"},
@@ -389,6 +392,9 @@ class _Builder:
         def shown_skills(where: str, names: list[Any]) -> list[str]:
             shown = []
             for name in names:
+                if isinstance(name, dict):
+                    shown += with_libraries(where, name)
+                    continue
                 skill = known.get(normalized(name)) if isinstance(name, str) else None
                 if skill is None:
                     self.problem(where, f"« {name} » n'est pas dans le profil")
@@ -398,6 +404,20 @@ class _Builder:
                     seen.add(skill)
                     shown.append(skill)
             return shown
+
+        def with_libraries(where: str, choice: dict[str, Any]) -> list[str]:
+            """A language and its libraries, such as "Python (pandas, Polars)"."""
+            language = shown_skills(where, [str(choice.get("name"))])
+            libraries = choice.get("libraries") or []
+            if not isinstance(libraries, list) or not all(
+                isinstance(name, str) for name in libraries
+            ):
+                self.problem(where, "« libraries » doit être une liste de textes")
+                return language
+            shown = shown_skills(where, libraries)
+            if not language or not shown:
+                return language
+            return [f"{language[0]} ({', '.join(shown)})"]
 
         for number, group in enumerate(groups, start=1):
             where = f"skills[{number}]"

@@ -44,7 +44,7 @@ None of them makes an AI call.
   "folder": "exemple-sa_2026-12-16",
   "cv": {
     "profile": "Data Analyst...",
-    "skills": [{"category": "Langages", "skills": ["SQL", "Python"]}],
+    "skills": [{"category": "Langages", "skills": ["SQL", {"name": "Python", "libraries": ["pandas"]}]}],
     "experiences": [
       {"id": "exemple-2025-03", "bullets": [{"id": "b2"}, {"id": "b1", "text": "..."}]}
     ],
@@ -60,6 +60,7 @@ None of them makes an AI call.
 - `folder` is the folder of the application. The texts of another offer are refused.
 - `bullets`: without `text`, the point is copied from `experiences.md`. With it, it is a small adjustment.
 - Every experience needs at least one point. Only an experience with no point in the language of the offer is shown without one, with a note for the user.
+- `skills`: a skill is a name, or a language with its `libraries`, shown as "Python (pandas)".
 - `practices`: the general notions that the offer asks for. Python writes them on the last skill line. Optional.
 - `certifications`: the certifications to show, in order, each with the tool that it covers. The offer must ask for this tool. Python adds the issuer. When the key is missing, none is shown.
 - `misc`: the text of an item of section 13 of `profil.md`, or the name of a volunteering organization.
