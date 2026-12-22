@@ -113,6 +113,17 @@ def shown_on_cv(profile: dict[str, Any], cv: dict[str, Any]) -> dict[str, Any]:
     return profile | kept
 
 
+def _names(name: str, text: str) -> bool:
+    """Whether `text` holds this exact name, as a whole word."""
+    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+
+
+def cited_experiences(body: list[str], experiences: list[dict[str, Any]]) -> set[str]:
+    """The identifiers of the experiences of the CV whose company is named."""
+    text = "\n".join(body)
+    return {item["id"] for item in experiences if _names(item["entreprise"], text)}
+
+
 def names_absent_from_cv(text: str, profile: dict, shown: dict) -> list[str]:
     """The companies and projects named in `text` that the CV does not show.
 
@@ -127,9 +138,7 @@ def names_absent_from_cv(text: str, profile: dict, shown: dict) -> list[str]:
 
     allowed = names(shown)
     return [
-        name
-        for name in names(profile)
-        if name not in allowed and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
+        name for name in names(profile) if name not in allowed and _names(name, text)
     ]
 
 

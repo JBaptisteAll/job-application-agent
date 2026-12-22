@@ -176,7 +176,7 @@ Skill levels are deliberately not recorded: they are never shown on a CV, and as
 
 ### 7. Certifications
 
-Nom, Organisme, Date, Lien, from `Certifications.csv`. A CV shows them as one line at the end of the skills section (see [`editable-areas.md`](editable-areas.md)).
+Nom, Organisme, Date, Lien, from `Certifications.csv`. A CV shows only those that cover a tool named in the offer, on one line at the end of the education section (see [`editable-areas.md`](editable-areas.md)).
 
 ### 8. Projets
 

@@ -174,13 +174,34 @@ def test_a_long_cv_is_shortened_and_the_user_is_told(folder, capsys, monkeypatch
     assert "- ligne « Bénévolat »" in out
 
 
-def test_a_letter_that_cites_a_removed_experience_is_refused(
-    folder, capsys, monkeypatch
+@pytest.mark.parametrize("cited", [True, False])
+def test_an_old_experience_leaves_the_cv_unless_the_letter_cites_it(
+    folder, capsys, monkeypatch, cited
 ):
-    # BODY cites the Hôtel Fictif, the oldest and unrelated experience.
+    profile = copy.deepcopy(PROFILE)
+    profile["experiences"][0] |= {"start": "2010-01", "end": "2014-06"}
+    write(PROFILE_PATH, profile)
+    # The third paragraph of BODY names the Hôtel Fictif.
+    texts = copy.deepcopy(TEXTS)
+    texts["letter"]["body"] = BODY if cited else BODY[:2]
+    write(APPLICATION_TEXTS_PATH, texts)
     set_pages(monkeypatch, lambda cv: 2 if len(cv["experiences"]) > 1 else 1)
+    assert main([str(folder)]) == 0
+    out = capsys.readouterr().out
+    assert ("chez Hôtel Fictif, terminée il y a plus de 10 ans" in out) is not cited
+    assert ("Le CV fait 2 pages" in out) is cited
+
+
+def test_a_letter_that_cites_a_removed_project_is_refused(folder, capsys, monkeypatch):
+    profile, texts = copy.deepcopy(PROFILE), copy.deepcopy(TEXTS)
+    profile["projects"][2] |= {"name_fr": "Projet Phare", "full_text": "Un outil"}
+    texts["cv"]["projects"].append({"id": "vide", "synthesis": "Un outil."})
+    texts["letter"]["body"] = [*BODY[:2], "Projet Phare répond à ce besoin."]
+    write(PROFILE_PATH, profile)
+    write(APPLICATION_TEXTS_PATH, texts)
+    set_pages(monkeypatch, lambda cv: 2 if len(cv["projets"]) > 2 else 1)
     assert main([str(folder)]) == 1
-    assert "« Hôtel Fictif » n'est pas sur le CV" in capsys.readouterr().err
+    assert "« Projet Phare » n'est pas sur le CV" in capsys.readouterr().err
 
 
 def test_a_document_too_long_is_flagged_and_never_blocks(folder, capsys, monkeypatch):
@@ -199,6 +220,25 @@ def test_the_check_names_the_texts_to_shorten(folder, capsys, monkeypatch):
     assert main([str(folder), "--check"]) == 0
     out = capsys.readouterr().out
     assert "textes à raccourcir une fois**\n\n- projects, ventes : 329" in out
+
+
+def test_the_check_names_the_points_of_two_lines_once_content_is_removed(
+    folder, capsys, monkeypatch
+):
+    profile = copy.deepcopy(PROFILE)
+    long_point = "Suivi des prix " + "de chaque chambre " * 6
+    profile["experiences"][0]["bullets"][0]["fr"] = long_point.strip()
+    write(PROFILE_PATH, profile)
+    heading = "Points à raccourcir une fois"
+    set_pages(monkeypatch, lambda cv: 1)
+    assert main([str(folder), "--check"]) == 0
+    assert heading not in capsys.readouterr().out
+    set_pages(monkeypatch, lambda cv: 2 if cv["divers"] else 1)
+    assert main([str(folder), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert heading in out
+    assert "- experiences, hotel-2019-01, « Suivi des prix de chaque" in out
+    assert "122 caractères, vise 105" in out
 
 
 # --- The summary ----------------------------------------------------------------------

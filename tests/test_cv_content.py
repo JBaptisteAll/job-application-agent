@@ -163,6 +163,8 @@ PROFILE = {
     ],
 }
 
+HOTEL = "hotel-2019-01"
+
 ANALYSIS = {
     "title": "Data Analyst (H/F)",
     "message_to_ai": None,
@@ -187,7 +189,8 @@ CHOICES = {
         {
             "id": "exemple-2025-03",
             "bullets": [{"id": "b3"}, {"id": "b1", "text": "40 tests dbt conçus"}],
-        }
+        },
+        {"id": "hotel-2019-01", "bullets": [{"id": "b1"}]},
     ],
     "projects": [
         {"id": "meteo", "synthesis": "Prévisions météo de 12 villes."},
@@ -210,7 +213,10 @@ def problems(**choices) -> str:
 
 
 def experience(*bullets: dict) -> list[dict]:
-    return [{"id": "exemple-2025-03", "bullets": list(bullets)}]
+    return [
+        {"id": "exemple-2025-03", "bullets": list(bullets)},
+        {"id": "hotel-2019-01", "bullets": [{"id": "b1"}]},
+    ]
 
 
 # --- The content ----------------------------------------------------------------------
@@ -235,7 +241,8 @@ def test_the_copied_areas_come_from_the_profile():
         },
         {"label": "GitHub", "url": "https://github.com/camille-example"},
     ]
-    assert content["certifications"] == "Certification Exemple"
+    # The AI chose none: the line is optional.
+    assert content["certifications"] == ""
     assert content["formation"] == [
         {
             "diplome": "Titre RNCP Niveau 6, Data Analyst",
@@ -252,9 +259,28 @@ def test_every_experience_is_shown_from_the_newest_to_the_oldest():
     assert data["dates"] == "03/2025 – présent"
     # The order of the points is the one of the AI.
     assert data["points"] == ["Suivi des ventes en SQL", "40 tests dbt conçus"]
-    # The AI did not name this one: it stays, with no point.
     assert hotel["id"] == "hotel-2019-01"
-    assert hotel["points"] == []
+    assert hotel["points"] == ["Suivi des prix"]
+
+
+def test_every_experience_needs_a_point():
+    unnamed = problems(experiences=experience({"id": "b3"})[:1])
+    assert "experiences, hotel-2019-01 : choisis au moins un point" in unnamed
+    empty = problems(experiences=[*experience({"id": "b3"})[:1], {"id": HOTEL}])
+    assert "experiences, hotel-2019-01 : choisis au moins un point" in empty
+    # A wrong point is named once, without a second message.
+    wrong = problems(experiences=experience({"id": "b9"}))
+    assert "choisis au moins un point" not in wrong
+
+
+def test_an_experience_with_no_point_in_the_profile_is_shown_with_a_note():
+    profile = copy.deepcopy(PROFILE)
+    profile["experiences"][0]["bullets"] = []
+    choices = CHOICES | {"experiences": experience({"id": "b3"})[:1]}
+    result = build_cv(choices, profile, ANALYSIS)
+    assert result.problems == []
+    assert result.content["experiences"][1]["points"] == []
+    assert "« hotel-2019-01 » affichée sans point" in "\n".join(result.notes)
 
 
 def test_the_names_of_the_skills_are_the_ones_of_the_profile():
@@ -262,6 +288,78 @@ def test_the_names_of_the_skills_are_the_ones_of_the_profile():
         {"categorie": "Langages", "liste": "SQL"},
         {"categorie": "Analyse", "liste": "Statistiques, Power BI"},
     ]
+
+
+def in_languages(*skills) -> dict:
+    return {"skills": [{"category": "Langages", "skills": list(skills)}]}
+
+
+@pytest.mark.parametrize(
+    ("libraries", "line"),
+    [
+        (["DBT", "Power BI"], "SQL (dbt, Power BI), Statistiques"),
+        ([], "SQL, Statistiques"),
+        (None, "SQL, Statistiques"),
+    ],
+)
+def test_the_libraries_are_shown_with_their_language(libraries, line):
+    # The fictional profile has no library: any other skill does the job.
+    choice = in_languages({"name": "sql", "libraries": libraries}, "Statistiques")
+    assert build(choice).content["competences"][0]["liste"] == line
+
+
+@pytest.mark.parametrize(
+    ("skills", "message"),
+    [
+        ([{"name": "SQL", "libraries": ["pandas"]}], "« pandas » n'est pas dans le"),
+        ([{"name": "Python", "libraries": ["dbt"]}], "« Python » n'est pas dans le"),
+        ([{"name": "SQL", "libraries": ["dbt"]}, "dbt"], "« dbt » est choisie deux"),
+        ([{"name": "SQL", "libraries": "dbt"}], "doit être une liste de textes"),
+        ([{"name": "SQL", "libraries": [{}]}], "doit être une liste de textes"),
+        ([{"libraries": ["dbt"]}], "« None » n'est pas dans le profil"),
+    ],
+)
+def test_a_wrong_library_is_named(skills, message):
+    assert message in problems(**in_languages(*skills))
+
+
+TOOLS = [{"category": "Langages", "skills": ["SQL"]}]
+ASKS_STATISTICS = {
+    "skills": [{"names": ["statistics"], "profile_skill": "Statistiques"}]
+}
+
+
+@pytest.mark.parametrize(
+    ("language", "line"),
+    [
+        ("fr", {"categorie": "Pratiques", "liste": "Statistiques"}),
+        ("en", {"categorie": "Practices", "liste": "Statistics"}),
+    ],
+)
+def test_the_practices_asked_share_the_last_line(language, line):
+    choices = {"skills": TOOLS, "practices": ["Statistics"]}
+    result = build(choices, language=language, **ASKS_STATISTICS)
+    assert not any("practices" in problem for problem in result.problems)
+    assert result.draft["competences"][-1] == line
+
+
+def test_the_practices_come_on_top_of_five_lines_of_tools():
+    lines = [{"category": f"C{n}", "skills": ["SQL"]} for n in range(5)]
+    choices = {"skills": lines, "practices": ["Statistiques"]}
+    result = build(choices, **ASKS_STATISTICS)
+    assert not any("catégories" in problem for problem in result.problems)
+    assert len(result.draft["competences"]) == 6
+
+
+def test_a_practice_the_offer_does_not_ask_is_refused():
+    found = problems(skills=TOOLS, practices=["Statistiques"])
+    assert "practices : « Statistiques » n'est pas demandé par l'offre" in found
+
+
+@pytest.mark.parametrize("name", ["Pratiques", "practices"])
+def test_only_python_writes_the_line_of_practices(name):
+    found = problems(skills=[{"category": name, "skills": ["Statistiques"]}])
+    assert "écris les notions générales dans « practices »" in found
 
 
 def test_the_projects_keep_the_order_of_the_ai():
@@ -325,18 +423,38 @@ def test_the_template_accepts_the_content(tmp_path):
     assert "{" not in text
 
 
-def test_the_certifications_are_chosen_when_they_are_many():
+def certified(*choices: dict, issuer: str | None = "Exemple", name: str | None = None):
     profile = copy.deepcopy(PROFILE)
-    model = profile["certifications"][0]
-    names = [f"Certification numéro {n} sur les données" for n in range(1, 10)]
-    profile["certifications"] = [model | {"certification": name} for name in names]
-    result = build_cv(CHOICES, profile, ANALYSIS)
-    assert "choisis les plus utiles" in "\n".join(result.problems)
-    chosen = CHOICES | {"certifications": [names[4], names[0].upper(), names[4]]}
-    content = build_cv(chosen, profile, ANALYSIS).content
-    assert content["certifications"] == f"{names[4]}, {names[0]}"
-    none = build_cv(CHOICES | {"certifications": []}, profile, ANALYSIS).content
-    assert none["certifications"] == ""
+    profile["certifications"][0]["authority"] = issuer
+    if name:
+        profile["certifications"][0]["certification"] = name
+    return build_cv(CHOICES | {"certifications": list(choices)}, profile, ANALYSIS)
+
+
+@pytest.mark.parametrize(
+    ("name", "issuer", "expected"),
+    [
+        ("SQL Associate", "Éditeur Fictif", "SQL Associate (Éditeur Fictif)"),
+        ("Fictif SQL Associate", "Fictif", "Fictif SQL Associate"),
+        ("SQL Associate", None, "SQL Associate"),
+    ],
+)
+def test_a_certification_is_shown_with_its_issuer(name, issuer, expected):
+    choice = {"name": name.upper(), "tool": "sql"}
+    result = certified(choice, choice, issuer=issuer, name=name)
+    assert result.content["certifications"] == expected
+
+
+@pytest.mark.parametrize("tool", ["Power BI", None, ["SQL"]])
+def test_a_certification_for_a_tool_the_offer_does_not_ask_is_refused(tool):
+    result = certified({"name": "Certification Exemple", "tool": tool})
+    assert "n'est pas demandé par l'offre" in "\n".join(result.problems)
+
+
+def test_the_certifications_take_one_line():
+    name = "Certification " + "x" * 90
+    result = certified({"name": name, "tool": "SQL"}, name=name)
+    assert "garde les plus utiles" in "\n".join(result.problems)
 
 
 @pytest.mark.parametrize(
@@ -438,7 +556,12 @@ def test_a_wish_or_a_month_is_not_a_fact():
             {"projects": [{"id": "vide", "synthesis": "Projet."}]},
             "ce projet n'a aucun texte",
         ),
-        ({"certifications": ["Autre"]}, "« Autre » n'est pas dans le profil"),
+        (
+            {"certifications": [{"name": "Autre", "tool": "SQL"}]},
+            "« Autre » n'est pas dans le profil",
+        ),
+        ({"certifications": ["Autre"]}, "seulement des objets"),
+        ({"practices": ["Autre"]}, "« Autre » n'est pas dans le profil"),
         ({"misc": ["Lecture"]}, "« Lecture » n'est pas dans le profil"),
         (
             {

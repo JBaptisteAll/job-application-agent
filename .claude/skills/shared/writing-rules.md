@@ -11,6 +11,7 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 - **Never inflate a role**: "a participé à" never becomes "a dirigé".
 - **Never state a result the source does not state.** A result verb (fiabilisé, amélioré, réduit, optimisé, sécurisé, accéléré, augmenté; improved, reduced, optimized, secured) needs that result written in the source. "Mise en place d'un suivi de la qualité des données" gives "Mis en place un suivi de la qualité des données", never "Fiabilisé la donnée": setting up monitoring is the fact, a more reliable data is a result nobody wrote.
 - **Never add an intensifier** the source does not hold: "en lien avec le CTO" never becomes "en lien direct avec le CTO"; no "complet", "entièrement", "fortement", "significativement" that the source does not say.
+- **Never present an exercise as a mission.** A project is personal unless its description names a real organization the user worked for, and does not speak of an exercise, a case study, a course or a fictional scenario. An unnamed client is a scenario: from "Un client veut analyser ses ventes sur 30 jours", keep the subject ("Pipeline qui analyse 30 jours de ventes") and never write « pour un client », « mission » or "for a client".
 - You may rewrite, structure and highlight, use the usual CV vocabulary and translate between French and English.
 - Write French texts in French and English texts in English, whatever the language of the archive.
 - The French and English versions of a text always contain the same facts.

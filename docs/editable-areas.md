@@ -39,13 +39,28 @@ This document defines what the agent may change in the CV and the cover letter f
 | Area | Source | Rule |
 | --- | --- | --- |
 | Displayed location | Search zones from the onboarding (#16) | The zone that matches the offer. If the offer matches no zone, the agent uses the first zone and flags the offer as out of scope. |
-| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 4 or 5 categories chosen for the offer (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. |
-| Certifications | `profil.md`, section 7 | The agent chooses and orders those that serve the offer. One line at the end of the skills section, two at most: "Certifications: name, name". Not shown if there is none. |
-| Experience bullet points | `experiences.md` | 0 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 0 or 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
+| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 3 to 5 lines of tools (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. See [Skill lines](#skill-lines). |
+| Certifications | `profil.md`, section 7 | Optional: none is shown without a reason. See [Certifications](#certifications). |
+| Experience bullet points | `experiences.md` | 1 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
 | Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. The stack stays on the line of the name: when it is too long, Python keeps the tools asked by the offer first. At least two projects are shown when two or more exist. |
 | Miscellaneous lines | `profil.md`, sections 10 and 13 | Up to two lines below the languages, chosen among volunteering, open source contributions, coding competitions and interests (see [Page fit](#page-fit)). |
 | Hidden items | `experiences.md`, `projets.md` | An experience or a project with `Afficher: non` never appears. |
-| Oldest experience | `experiences.md` | May be removed in favour of a project (see [Removing the oldest experience](#removing-the-oldest-experience)). |
+| Old experiences | `experiences.md` | May be removed when the CV is too long (see [Removing an old experience](#removing-an-old-experience)). |
+
+### Skill lines
+
+- One line holds tools of **one kind** (languages, databases, orchestration, visualization...), under a name that says exactly what it holds. No category is added to reach a number of lines, and two kinds are never merged to save one. Five lines of tools at most; the line of practices comes on top.
+- A library is shown with its language, in parentheses: "Python (pandas, Polars)". The AI names the link, and Python writes the parentheses and checks each name. A tool with a place of its own (dbt, Airflow, Streamlit) keeps its line.
+- When the offer gives several tools as a choice ("AWS/GCP/Azure"), the CV shows only those that an experience or a project proves: the user must be able to defend each one in an interview. When none is proven, it shows one only, the first of the offer that the profile holds. A skill asked alone may be shown without a proof. The AI applies this rule and the second reading checks it.
+- General notions (Data Modeling, Data Quality, Data Pipelines, Artificial Intelligence...) are never in a line of tools. Those that the offer asks for share one last line, "Pratiques" or "Practices". Without any, there is no such line.
+- Python writes the line of practices and checks that the offer asks for each notion. The second reading checks that tools and notions are not mixed: code cannot tell them apart without a list that would never be complete.
+
+### Certifications
+
+- Shown only when the offer names the tool or platform that the certification covers. The AI names this tool, and Python checks that the offer asks for it.
+- Only recognized certifications: issued by the publisher of the tool about its own tool, or by its official certification body. A certificate of completion of an online course (Coursera, Udemy, Google Data Analytics...) is never shown. The AI applies this rule and the second reading checks it, because the profile does not always say where a certificate comes from.
+- One line at most, at the end of the education section, with the issuer: "Certifications : PL-300 (Microsoft)". The issuer is left out when the name already holds it, or when the profile does not give it.
+- Never removed to fit on one page.
 
 ### Written areas
 
@@ -53,7 +68,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | --- | --- | --- |
 | CV title | Job offer | The exact title of the offer, word for word, so that ATS filters match it. Only its gender marks (`(H/F)`, `F/H/X`, `(m/w/d)`) are removed, by code. If the title contains a seniority level (Senior, Lead, Confirmé…) or matches no target role in `profil.md`, the agent flags it. |
 | Profile paragraph | `profil.md`, `experiences.md`, `projets.md` | At most 5 lines in the template. Uses the keywords of the offer and highlights the most relevant experience and skills. Facts only from the source files. |
-| Project synthesis | `projets.md` | 2 to 4 lines written from the 120 to 150 word summary: 2 or 3 lines by default, up to 4 when space remains (see [Page fit](#page-fit)). |
+| Project synthesis | `projets.md` | Never presents the scenario of an exercise as a real client or mission: a project is personal unless its text names a real organization the user worked for. 2 to 4 lines written from the 120 to 150 word summary: 2 or 3 lines by default, up to 4 when space remains (see [Page fit](#page-fit)). |
 | Experience bullet points | `experiences.md` | Small adjustments only (see below). |
 
 ### Small adjustments
@@ -81,7 +96,7 @@ The CV always fits on one page. The agent fills the page in this order of priori
 
 1. Relevant experiences with 2 or 3 bullet points each.
 2. At least two projects, when two or more exist.
-3. Old or unrelated experiences, with 0 or 1 bullet point each. With 0 points, the job title, company, place and dates share a single line, so the timeline has no gap.
+3. Old or unrelated experiences, with 1 bullet point each. A position with no point in the profile, in the language of the offer, is shown on a single line, and the user is told to complete it.
 4. If space remains: longer project syntheses (up to 4 lines, starting with the most relevant project), then more projects.
 5. If space remains: up to two miscellaneous lines in "Langues & divers". Lines related to the offer come first (open source, coding competitions, data volunteering), then the others, such as interests.
 
@@ -91,12 +106,15 @@ Python counts the pages with LibreOffice and shortens the CV itself, without any
 
 1. the miscellaneous lines, the last one first;
 2. the projects beyond two, the last chosen first;
-3. the certifications beyond one line, the last chosen first;
-4. the points of the positions unrelated to the offer, from the oldest one;
+3. the points of the positions unrelated to the offer beyond one each, from the oldest one;
+4. the positions that ended more than 10 years ago, from the oldest one (see below);
 5. the points of the related positions beyond two each;
-6. the oldest experience, if it is unrelated to the offer (see below);
-7. the points of the related positions beyond one each, except for the two most recent ones;
-8. the skill lines beyond four, the last one first.
+6. the points of the related positions beyond one each, except for the two most recent ones;
+7. the lines of tools beyond four skill lines, the last one first. The line of practices stays.
+
+Each position shown keeps at least one point.
+
+When something was removed, Python lists the points that take a second line. The AI shortens them once, without changing a fact, and Python fits the page again: each line won keeps more content.
 
 When this is not enough, the AI shortens the longest texts once, to a length given by Python.
 
@@ -104,15 +122,14 @@ A position is related when the analysis counted it in the experience asked, or a
 
 Without LibreOffice, nothing is removed: the user is asked to check the length in Word.
 
-### Removing the oldest experience
+### Removing an old experience
 
-As a last resort, an experience can be removed to keep the projects that match the offer better. To keep this choice predictable:
+When space is missing, an old experience can be removed. To keep this choice predictable:
 
-- Only the **oldest** shown experience can be removed. An experience in the middle of the timeline is never removed, so the CV has no gap.
-- At most **one** experience is removed per CV, and never the only one.
-- An experience related to the offer is never removed.
-- The removal is listed in the generation summary, so the user can restore the experience.
-- When the cover letter cites it, the letter is corrected before anything is written.
+- Only an experience that **ended more than 10 years ago** can be removed. One without an end date stays.
+- Python starts with the oldest one and stops at the first that must stay, so the timeline never has a gap in the middle.
+- An experience related to the offer, or whose company is named in the cover letter, is never removed, nor is the only one.
+- Each removal is listed in the generation summary, so the user can restore the experience.
 
 ## Cover letter
 
@@ -198,8 +215,7 @@ The agent works in this order for each offer. The CV comes first because it is t
 1. Read the offer and set the language, the displayed location and the CV title.
 2. Build the whole CV:
    1. select the skills, the bullet points and the projects;
-   2. decide whether to remove the oldest experience;
-   3. write the profile paragraph, the project syntheses and the small adjustments.
+   2. write the profile paragraph, the project syntheses and the small adjustments.
 3. Write the cover letter from the experiences and projects shown on the CV.
 4. Run the checks of this document.
 5. Write the generation summary.
@@ -210,7 +226,8 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 
 - The CV title contains a seniority level or matches no target role in `profil.md`.
 - The offer matches none of the search zones.
-- The oldest experience was removed in favour of a project, with both names.
+- An experience that ended more than 10 years ago was removed.
+- An experience is shown without a point, because the profile has none in the language of the offer.
 - Every requirement of the offer that the profile does not cover. The documents never name a missing skill, and never claim it.
 - A number of years in the profile paragraph that no source gives, such as the sum of several positions.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
@@ -230,7 +247,9 @@ Every rule of this document can be tested automatically, except the statements a
 | Every tool and every figure exists in the source files | Written areas |
 | No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |
 | Every tool and every figure of an adjusted point exists in the original point | Small adjustments |
-| At most one experience is removed, and it is the oldest | Experiences |
+| Only experiences that ended more than 10 years ago are removed, from the oldest one | Experiences |
+| Every experience shown has at least one point, when the profile has one | Experiences |
+| Every practice, and the tool of every certification, is asked by the offer | Skills and certifications |
 | At least two projects are shown when two or more exist | Projects |
 | At most two miscellaneous lines are shown | Langues & divers |
 | The CV fits on one page after PDF export | CV |

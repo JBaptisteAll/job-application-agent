@@ -1,35 +1,36 @@
 """Tests for the one-page CV (issue #28). Every value is fictional."""
 
+from datetime import date
+
 import pytest
 
 from job_application_agent.page_fit import (
+    ended_long_ago,
     fit_on_one_page,
     shorter_versions,
     texts_to_shorten,
 )
 
+TODAY = date(2026, 12, 16)
 FACTS = {
     "experience": {"matching": ["data", "stage", "ancien"]},
     "business": {"experience": None},
 }
 
 
-def experience(identifier: str, points: int) -> dict:
+def experience(identifier: str, points: int, end: str = "2020-06") -> dict:
     return {
         "id": identifier,
         "intitule": f"Poste {identifier}",
         "entreprise": identifier.upper(),
+        "fin": end,
         "points": [f"{identifier}{n}" for n in range(1, points + 1)],
     }
 
 
-LONG_NAME = "Certification " + "x" * 70
-
-
 def content() -> dict:
     return {
-        "liste_certifications": ["Courte", LONG_NAME, "Autre"],
-        "certifications": f"Courte, {LONG_NAME}, Autre",
+        "certifications": "Certification Exemple (Exemple)",
         "competences": [{"categorie": f"C{n}", "liste": "SQL"} for n in range(1, 6)],
         "divers": [{"libelle": "Bénévolat"}, {"libelle": "Concours"}],
         "projets": [{"nom": "P1"}, {"nom": "P2"}, {"nom": "P3"}],
@@ -37,14 +38,18 @@ def content() -> dict:
             experience("data", 3),
             experience("stage", 2),
             experience("ancien", 2),
-            experience("hotel", 1),
-            experience("vente", 1),
+            experience("hotel", 2, "2015-06"),
+            experience("vente", 2, "2012"),
         ],
     }
 
 
-def removed(facts: dict = FACTS, cv: dict | None = None) -> list[str]:
-    return shorter_versions(cv or content(), facts)[-1][1]
+def versions_of(cv: dict | None = None, facts: dict = FACTS, cited=frozenset()):
+    return shorter_versions(cv or content(), facts, set(cited), TODAY)
+
+
+def removed(facts: dict = FACTS, cv: dict | None = None, cited=()) -> list[str]:
+    return versions_of(cv, facts, cited)[-1][1]
 
 
 def test_the_content_is_removed_in_the_agreed_order():
@@ -52,11 +57,11 @@ def test_the_content_is_removed_in_the_agreed_order():
         "ligne « Concours »",
         "ligne « Bénévolat »",
         "projet « P3 »",
-        "certification « Autre »",
-        "point « vente1 » (VENTE)",
-        "point « hotel1 » (HOTEL)",
+        "point « vente2 » (VENTE)",
+        "point « hotel2 » (HOTEL)",
+        "expérience Poste vente chez VENTE, terminée il y a plus de 10 ans",
+        "expérience Poste hotel chez HOTEL, terminée il y a plus de 10 ans",
         "point « data3 » (DATA)",
-        "expérience la plus ancienne, Poste vente chez VENTE, au profit de tes projets",
         "point « ancien2 » (ANCIEN)",
         "compétences « C5 »",
     ]
@@ -64,7 +69,7 @@ def test_the_content_is_removed_in_the_agreed_order():
 
 def test_the_first_version_is_the_full_cv_and_stays_unchanged():
     cv = content()
-    versions = shorter_versions(cv, FACTS)
+    versions = versions_of(cv)
     assert versions[0] == (cv, [])
     assert cv == content()
 
@@ -72,9 +77,44 @@ def test_the_first_version_is_the_full_cv_and_stays_unchanged():
 def test_an_experience_useful_to_the_offer_is_never_removed():
     facts = FACTS | {"business": {"experience": "vente"}}
     listed = removed(facts)
-    assert not any("la plus ancienne" in item for item in listed)
-    # Its only point stays as well.
-    assert "point « vente1 » (VENTE)" not in listed
+    # The one before it stays too: the timeline never gets a gap.
+    assert not any(item.startswith("expérience") for item in listed)
+
+
+def test_an_experience_cited_in_the_letter_is_never_removed():
+    assert not any(item.startswith("expérience") for item in removed(cited=["vente"]))
+    listed = removed(cited=["hotel"])
+    assert [item for item in listed if item.startswith("expérience")] == [
+        "expérience Poste vente chez VENTE, terminée il y a plus de 10 ans"
+    ]
+
+
+@pytest.mark.parametrize("facts", [FACTS, FACTS | {"experience": {"matching": []}}])
+def test_every_experience_shown_keeps_a_point_and_the_certifications_stay(facts):
+    for version, _ in versions_of(facts=facts):
+        assert all(item["points"] for item in version["experiences"])
+        assert version["certifications"] == "Certification Exemple (Exemple)"
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [
+        ("2016-11", True),
+        ("2016-12", False),
+        ("2015", True),
+        ("2016", False),
+        ("présent", False),
+        (None, False),
+    ],
+)
+def test_only_a_position_that_ended_more_than_ten_years_ago_is_old(end, expected):
+    assert ended_long_ago(end, TODAY) is expected
+
+
+def test_the_line_of_practices_stays():
+    cv = content()
+    cv["competences"][-1]["categorie"] = "Pratiques"
+    assert removed(cv=cv)[-1] == "compétences « C4 »"
 
 
 def test_without_a_field_the_most_recent_position_counts_as_related():
@@ -82,17 +122,18 @@ def test_without_a_field_the_most_recent_position_counts_as_related():
     listed = removed(facts)
     assert "point « data3 » (DATA)" in listed
     assert "point « data2 » (DATA)" not in listed
-    assert "point « stage1 » (STAGE)" in listed
+    assert "point « stage2 » (STAGE)" in listed
+    assert "point « stage1 » (STAGE)" not in listed
 
 
 def test_the_only_experience_is_never_removed():
-    cv = content() | {"experiences": [experience("hotel", 1)]}
-    assert not any("la plus ancienne" in item for item in removed(cv=cv))
+    cv = content() | {"experiences": [experience("vente", 1, "2012")]}
+    assert not any(item.startswith("expérience") for item in removed(cv=cv))
 
 
 @pytest.mark.parametrize("needed", range(11))
 def test_the_longest_version_that_fits_is_kept(needed):
-    versions = shorter_versions(content(), FACTS)
+    versions = versions_of()
     calls = []
 
     def pages_of(cv: dict) -> int:
@@ -106,7 +147,7 @@ def test_the_longest_version_that_fits_is_kept(needed):
 
 
 def test_a_cv_that_never_fits_stays_whole():
-    versions = shorter_versions(content(), FACTS)
+    versions = versions_of()
     assert fit_on_one_page(versions, lambda cv: 3) == (versions[0], 3)
 
 
