@@ -48,7 +48,8 @@ None of them makes an AI call.
     "experiences": [
       {"id": "exemple-2025-03", "bullets": [{"id": "b2"}, {"id": "b1", "text": "..."}]}
     ],
-    "certifications": ["Certification Exemple"],
+    "practices": ["Modélisation de données"],
+    "certifications": [{"name": "Certification Exemple", "tool": "SQL"}],
     "projects": [{"id": "suivi-des-ventes", "synthesis": "..."}],
     "misc": ["Escalade et randonnée"]
   },
@@ -58,8 +59,9 @@ None of them makes an AI call.
 
 - `folder` is the folder of the application. The texts of another offer are refused.
 - `bullets`: without `text`, the point is copied from `experiences.md`. With it, it is a small adjustment.
-- An experience that the AI does not name is shown with no point.
-- `certifications`: the names to show, in order. When the key is missing, all of them are shown, if they fit on two lines.
+- Every experience needs at least one point. Only an experience with no point in the language of the offer is shown without one, with a note for the user.
+- `practices`: the general notions that the offer asks for. Python writes them on the last skill line. Optional.
+- `certifications`: the certifications to show, in order, each with the tool that it covers. The offer must ask for this tool. Python adds the issuer. When the key is missing, none is shown.
 - `misc`: the text of an item of section 13 of `profil.md`, or the name of a volunteering organization.
 
 ## Problems, alerts and notes

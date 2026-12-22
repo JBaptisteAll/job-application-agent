@@ -76,7 +76,7 @@ STACK_SEPARATOR = " · "
 ABOUT_EXPERIENCES_FR = """\
 > **À propos de ce fichier**
 >
-> Ce fichier contient **toutes tes expériences**, rédigées une fois pour toutes. Pour chaque offre, l'agent choisit les points les plus adaptés : un CV en affiche de 0 à 3 par expérience, selon leur lien avec l'offre. Pour corriger une information, corrige-la **ici**, jamais dans un CV déjà généré.
+> Ce fichier contient **toutes tes expériences**, rédigées une fois pour toutes. Pour chaque offre, l'agent choisit les points les plus adaptés : un CV en affiche de 1 à 3 par expérience, selon leur lien avec l'offre. Pour corriger une information, corrige-la **ici**, jamais dans un CV déjà généré.
 >
 > **Ce qu'il faut faire**
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.

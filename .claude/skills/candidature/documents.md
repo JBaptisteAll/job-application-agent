@@ -26,13 +26,15 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
     "profile": "Après le suivi des prix dans l'hôtellerie, je construis en SQL et dbt des modèles de données testés pour les équipes de vente.",
     "skills": [
       {"category": "Langages", "skills": ["SQL"]},
-      {"category": "Analyse", "skills": ["Power BI", "Statistiques"]}
+      {"category": "Transformation", "skills": ["dbt"]},
+      {"category": "Visualisation", "skills": ["Power BI"]}
     ],
+    "practices": [],
     "experiences": [
       {"id": "exemple-2025-03", "bullets": [{"id": "b1"}, {"id": "b3", "text": "Ventes suivies en SQL"}]},
       {"id": "hotel-2019-01", "bullets": [{"id": "b1"}]}
     ],
-    "certifications": ["Certification Exemple"],
+    "certifications": [{"name": "Certification Exemple", "tool": "SQL"}],
     "projects": [
       {"id": "ventes", "synthesis": "Pipeline dbt sur 500 000 ventes."},
       {"id": "meteo", "synthesis": "Prévisions météo de 12 villes."}
@@ -57,16 +59,22 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
 - **Never name a skill that the user does not have**: every `gap` of type `skill` in the analysis. Not in the CV, not in the letter, not to say honestly that it is missing, not to say that the user is learning it. The summary lists them for the user, and that is enough.
 - Never write a word of `trap_words`.
 - Plain text: no em dash, no bold, no italic, no placeholder, no line break. In the letter, no parentheses, no ellipsis and no list.
+- **A project is personal unless its text proves otherwise.** Never write « pour un client », « mission » or "for a client" about it, in the CV or in the letter. The only exception: its text names a real organization the user worked for, and does not speak of an exercise, a case study, a course or a fictional scenario. An unnamed client (« un client veut analyser ses ventes ») is the scenario of an exercise: keep the subject, drop the client (« Pipeline qui analyse 30 jours de ventes »).
 - Use the words of the offer when they mean the same thing as those of the profile: an ATS looks for them.
 
 ### The CV
 
 - **The CV fits on one page, and a line holds 115 characters, a point 105.** Write short from the start. When the profile has 5 positions or more, count 3 lines for `profile`, 2 lines for a synthesis and 1 line for a point.
 - `profile`: 575 characters at most, 3 to 5 lines. What the user brings to **this** position, with their strongest fact. When the analysis found a business asset (`business` in `facts`), open with the link between this former career and the position. Avoid a total number of years, unless the offer asks for one and the dates of the profile clearly give it: the user will have to check it.
-- `skills`: 4 or 5 categories, one line each, 40 characters at most for a category name, named for this offer. Start with the skills that the offer names, then those that complete them. Copy the names of the profile. Leave out what does not serve the position.
-- `experiences`: for each position, the `id` of its points, the most useful first: 2 or 3 for the positions that serve the offer, 0 or 1 for the others. A position you do not name is shown without a point. Choose first; adjust only when it helps:
+- `skills`: 3 to 5 lines, `practices` included, 40 characters at most for a category name. Start with the skills that the offer names, then those that complete them. Copy the names of the profile. Leave out what does not serve the position.
+  - **One line holds tools of one kind only**: languages, databases, transformation and orchestration, cloud, visualization... Its name says exactly what the line holds. Never add a category or a skill to reach a number of lines.
+  - **Never put a general notion in a line of tools**: Data Modeling, Data Quality, Data Pipelines, ETL, Statistics, Artificial Intelligence, Agile... are not tools.
+- `practices`: the general notions of the profile that the offer asks for, `[]` when it asks for none. Python writes them on one last line, « Pratiques » or "Practices", and refuses a notion that the offer does not ask for.
+- `experiences`: for each position, the `id` of its points, the most useful first: 2 or 3 for the positions that serve the offer, 1 for the others. **Name every position of the profile that has points**: each one shows at least one. Python removes an old position itself when the page is too short. Choose first; adjust only when it helps:
   - `text` is optional. Without it, Python copies the point. With it, you may replace a word with the one of the offer, move a keyword to the start, or shorten a point longer than one line. Nothing else: no added tool, figure or result, no stronger verb, no merge of two points.
-- `certifications`: the names that serve this offer, the most useful first, copied from `certifications` of the profile. About one line in all, `[]` when none is useful.
+- `certifications`: **optional, `[]` by default.** Choose one only when the offer names the tool or platform it covers: `name` is copied from the profile, `tool` is this tool, as written in `skills` of the analysis. One line in all: Python adds the issuer.
+  - Only a **recognized** certification: issued by the publisher of the tool, about its own tool (Microsoft for Power BI, Databricks for Databricks), or by its official certification body.
+  - Never a certificate of completion of an online course or program (Coursera, Udemy, LinkedIn Learning, Google Data Analytics, Meta Data Analyst...), even when a famous company signs it, nor a certificate of a school already shown in the education.
 - `projects`: at least two when two exist, 3 or 4 when they serve the offer, the most relevant first. `synthesis`: 2 to 4 lines, 460 characters at most: the problem, what was built, the result when the profile gives one. Do not repeat the stack, which is shown beside the name.
 - `misc`: up to two lines, the closest to the offer first. Copy `text_fr` of an item of `misc`, or the `organization` of an item of `volunteering`. Items of the same type share a line.
 - When the CV is still longer than a page, Python removes content, starting with the least useful. It never adds anything and never cuts a sentence.
@@ -112,7 +120,7 @@ When the user asks for a change:
 
 - a **wrong fact** is corrected in `user_data/profil.md`, `user_data/experiences.md` or `user_data/projets.md`, by the user. Say which file and which line. Then run `uv run read-profile` and go back to step 10;
 - a **choice or a wording** is corrected in `user_data/work/application_texts.json`, by you. A fact that the user gives in the conversation must first be added to their profile: otherwise Python refuses it, and the next application would not know it. Then run steps 10 and 12, without a second reading. The files get a new version, the former ones stay;
-- when the user wants to **keep or bring back** something that Python removed, make room for it first: take out something less useful of the same size (a third point, a certification), then check that it is no longer listed under `Retiré du CV`. Tell the user what left in exchange. Python removes the `misc` lines first, so a volunteering line needs one free line;
+- when the user wants to **keep or bring back** something that Python removed, make room for it first: take out something less useful of the same size (a third point, a project), then check that it is no longer listed under `Retiré du CV`. Tell the user what left in exchange. Python removes the `misc` lines first, so a volunteering line needs one free line;
 - a small change is faster in Word. Remind the user that `uv run export-pdf "<folder>"` then creates the PDF again. Run it when they ask.
 
 Then stop. Never send anything.

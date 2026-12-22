@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docxtpl import DocxTemplate
 
 from job_application_agent.cv import MAX_MISC_LINES, TEMPLATE_PATH, render_cv
@@ -66,6 +67,24 @@ def test_contact_line_uses_short_link_labels(content, tmp_path):
     contact_line = text.splitlines()[2]
     assert "LinkedIn  |  GitHub  |  Portfolio" in contact_line
     assert "https://" not in contact_line
+
+
+@pytest.mark.parametrize("language", ["fr", "en"])
+def test_only_the_header_is_centred(content, tmp_path, language):
+    path = render_cv(content, tmp_path / "cv.docx", language=language)
+    centred = [
+        paragraph.alignment == WD_ALIGN_PARAGRAPH.CENTER
+        for paragraph in Document(path).paragraphs
+    ]
+    assert centred[:3] == [True] * 3
+    assert not any(centred[3:])
+
+
+def test_the_certifications_close_the_education_section(content, tmp_path):
+    lines = document_text(render_cv(content, tmp_path / "cv.docx")).splitlines()
+    position = lines.index(f"Certifications : {content['certifications']}")
+    assert lines.index("FORMATION") < position
+    assert lines[position + 1] == "LANGUES & DIVERS"
 
 
 def test_special_characters_are_kept(content, tmp_path):

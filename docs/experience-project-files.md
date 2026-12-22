@@ -24,7 +24,7 @@ This text follows the front matter of `experiences.md` (French version). `projet
 ```markdown
 > **À propos de ce fichier**
 >
-> Ce fichier contient **toutes tes expériences**, rédigées une fois pour toutes. Pour chaque offre, l'agent choisit les points les plus adaptés : un CV en affiche de 0 à 3 par expérience, selon leur lien avec l'offre. Pour corriger une information, corrige-la **ici**, jamais dans un CV déjà généré.
+> Ce fichier contient **toutes tes expériences**, rédigées une fois pour toutes. Pour chaque offre, l'agent choisit les points les plus adaptés : un CV en affiche de 1 à 3 par expérience, selon leur lien avec l'offre. Pour corriger une information, corrige-la **ici**, jamais dans un CV déjà généré.
 >
 > **Ce qu'il faut faire**
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.
@@ -71,7 +71,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 ### Bullet point bank
 
 - **3 to 8 bullet points per position**, depending on how much the full text contains. The agent never adds points to reach a number: a short, old position gets 3, a rich, recent one up to 8.
-- At least 3 points give the agent a real choice when a CV shows up to 3 of them. A CV shows 0 to 3 points per position, depending on its relevance to the offer, as defined in [`editable-areas.md`](editable-areas.md).
+- At least 3 points give the agent a real choice when a CV shows up to 3 of them. A CV shows 1 to 3 points per position, depending on its relevance to the offer, as defined in [`editable-areas.md`](editable-areas.md).
 - Each point is written in French **and** English under the same identifier. Selecting `b2` for an offer gives the same content in a French or an English CV, and the user can check each translation line by line.
 - Points are written for a CV: one line, an action verb first, what the task brought to the business, the most concrete fact available. They **sell** the facts of the full text (result first, aimed at the target roles) instead of paraphrasing it. The full rules and examples are in the `/init-profil` skill.
 - The user can edit, delete or add points. A point written by the user gets `<!-- src: user -->`.

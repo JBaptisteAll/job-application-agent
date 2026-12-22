@@ -38,7 +38,7 @@ from job_application_agent.document_checks import (
     skill_names,
 )
 from job_application_agent.identifiers import file_part
-from job_application_agent.letter_content import build_letter
+from job_application_agent.letter_content import build_letter, cited_experiences
 from job_application_agent.letter_rules import (
     RulesError,
     ensure_rules_file,
@@ -149,7 +149,8 @@ def build_documents(
     removed: list[str] = []
     to_shorten: list[str] = []
     if not problems and soffice:
-        versions = shorter_versions(cv.content, analysis["facts"])
+        cited = cited_experiences(letter.content["corps"], cv.content["experiences"])
+        versions = shorter_versions(cv.content, analysis["facts"], cited, today())
         (content, removed), pages = fit_on_one_page(
             versions,
             lambda version: count_pages(render_cv, version, language, soffice),
@@ -226,8 +227,6 @@ def render_preview(documents: Documents) -> str:
     lines += [
         f"- {group['categorie']} : {group['liste']}" for group in cv["competences"]
     ]
-    if cv["certifications"]:
-        lines.append(f"- Certifications : {cv['certifications']}")
     for item in cv["experiences"]:
         place = f", {item['lieu']}" if item["lieu"] else ""
         lines += ["", f"## {item['intitule']}, {item['entreprise']}{place}"]
@@ -240,6 +239,8 @@ def render_preview(documents: Documents) -> str:
         f"- {item['diplome']}, {item['ecole'] or ''} {item['dates']}".rstrip(" ,")
         for item in cv["formation"]
     ]
+    if cv["certifications"]:
+        lines.append(f"- Certifications : {cv['certifications']}")
     lines.append(f"- {cv['langues']}")
     lines += [f"- {line['libelle']} : {line['texte']}" for line in cv["divers"]]
     lines += ["", "# Lettre", "", f"{fixed['objet_prefixe']} {letter['titre']}", ""]

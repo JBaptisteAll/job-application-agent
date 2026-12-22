@@ -6,11 +6,12 @@ The AI never writes a fact of the CV. It gives its choices and a few texts in
     "cv": {
       "profile": "Data Analyst avec...",
       "skills": [{"category": "Langages", "skills": ["SQL", "Python"]}],
+      "practices": ["Modélisation de données"],
       "experiences": [
         {"id": "exemple-sa-2024-03", "bullets": [{"id": "b2"},
                                                  {"id": "b1", "text": "..."}]}
       ],
-      "certifications": ["Certification Exemple"],
+      "certifications": [{"name": "Certification Exemple", "tool": "SQL"}],
       "projects": [{"id": "suivi-des-ventes", "synthesis": "..."}],
       "misc": ["Escalade et randonnée"]
     }
@@ -21,8 +22,9 @@ Python does the rest, under the rules of `docs/editable-areas.md`:
   education, languages) come from `user_data/work/profile.json`, in the
   language of the offer;
 - **selected** areas are named by the AI and must exist in the profile. Every
-  experience is shown, with no point when the AI chose none, so the CV has no
-  gap. Experiences are always in reverse chronological order;
+  experience is shown with at least one point, so the CV has no gap.
+  Experiences are always in reverse chronological order. A practice or a
+  certification is shown only when the offer asks for it;
 - **written** areas are compared with their source (`document_checks.py`), and
   never hold a trap word of the offer.
 
@@ -57,8 +59,10 @@ POINT_LENGTH = 105
 PROJECT_LINE_LENGTH = 105
 MAX_PROFILE_LENGTH = 5 * LINE_LENGTH
 MAX_SYNTHESIS_LENGTH = 4 * LINE_LENGTH
-# Two lines, with the title "Certifications : ".
-MAX_CERTIFICATIONS_LENGTH = 2 * LINE_LENGTH - 17
+# One line, with the title "Certifications : ".
+MAX_CERTIFICATIONS_LENGTH = LINE_LENGTH - 17
+# The names of the only line that holds general notions. Python writes it.
+PRACTICES = {"fr": "Pratiques", "en": "Practices"}
 
 WORDS = {
     "fr": {
@@ -286,6 +290,13 @@ class _Builder:
         self.facts = analysis["facts"]
         self.language = self.facts["language"]
         self.names = skill_names(profile, self.facts)
+        # The skills asked by the offer, under every name they have.
+        self.asked = {
+            normalized(name)
+            for skill in self.facts["skills"]
+            for name in [*skill["names"], skill["profile_skill"]]
+            if name
+        }
         self.problems: list[str] = []
         self.notes: list[str] = []
         if not isinstance(choices, dict):
@@ -357,30 +368,25 @@ class _Builder:
         return text
 
     def skills(self) -> list[dict[str, str]]:
-        known = {}
+        """The lines of tools, then the line of practices, always the last."""
+        known: dict[str, str] = {}
         for skill in self.profile["skills"]:
             shown = in_language(skill, "skill", self.language)
             for key in ("skill_fr", "skill_en"):
                 if skill[key]:
                     known[normalized(skill[key])] = shown
         groups = self.items("skills", dict)
-        if len(groups) > MAX_CATEGORIES:
+        practices = self.items("practices", str, required=False)
+        count = len(groups) + bool(practices)
+        if count > MAX_CATEGORIES:
             self.problem(
-                "skills", f"{len(groups)} catégories, {MAX_CATEGORIES} au maximum"
+                "skills",
+                f"{count} catégories, {MAX_CATEGORIES} au maximum, pratiques comprises",
             )
         result = []
-        seen = set()
-        for number, group in enumerate(groups, start=1):
-            where = f"skills[{number}]"
-            category = self.text(where, group.get("category"), MAX_CATEGORY_LENGTH)
-            for message in check_signs(category or ""):
-                self.problem(where, message)
-            for word in trap_words_in(category or "", self.analysis):
-                self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
-            names = group.get("skills")
-            if not isinstance(names, list) or not names:
-                self.problem(where, "aucune compétence dans cette catégorie")
-                continue
+        seen: set[str] = set()
+
+        def shown_skills(where: str, names: list[Any]) -> list[str]:
             shown = []
             for name in names:
                 skill = known.get(normalized(name)) if isinstance(name, str) else None
@@ -391,34 +397,81 @@ class _Builder:
                 else:
                     seen.add(skill)
                     shown.append(skill)
+            return shown
+
+        for number, group in enumerate(groups, start=1):
+            where = f"skills[{number}]"
+            category = self.text(where, group.get("category"), MAX_CATEGORY_LENGTH)
+            for message in check_signs(category or ""):
+                self.problem(where, message)
+            for word in trap_words_in(category or "", self.analysis):
+                self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
+            if normalized(category or "") in map(normalized, PRACTICES.values()):
+                self.problem(where, "écris les notions générales dans « practices »")
+            names = group.get("skills")
+            if not isinstance(names, list) or not names:
+                self.problem(where, "aucune compétence dans cette catégorie")
+                continue
+            shown = shown_skills(where, names)
             result.append({"categorie": category, "liste": ", ".join(shown)})
+        shown = shown_skills("practices", practices)
+        for skill in shown:
+            names = {
+                normalized(item[key])
+                for item in self.profile["skills"]
+                if in_language(item, "skill", self.language) == skill
+                for key in ("skill_fr", "skill_en")
+                if item[key]
+            }
+            if not names & self.asked:
+                self.problem("practices", f"« {skill} » n'est pas demandé par l'offre")
+        if shown:
+            result.append(
+                {"categorie": PRACTICES[self.language], "liste": ", ".join(shown)}
+            )
         if known and not groups:
             self.problem("skills", "aucune catégorie")
         return result
 
-    def certifications(self) -> list[str]:
-        """The certifications chosen by the AI, or all of them when they fit."""
+    def certifications(self) -> str:
+        """The line of certifications, each one with its issuer.
+
+        The line is optional: nothing is shown unless the AI chose it. The AI
+        names the tool that each certification covers, since its name does not
+        always say it, and the offer must ask for this tool.
+        """
         known = {
-            normalized(item["certification"]): item["certification"]
+            normalized(item["certification"]): item
             for item in self.profile["certifications"]
             if item["certification"]
         }
-        names = []
-        if self.choices.get("certifications") is None:
-            names = list(known.values())
-        for name in self.items("certifications", str, required=False):
-            if normalized(name) not in known:
+        shown = []
+        for choice in self.items("certifications", dict, required=False):
+            name, tool = choice.get("name"), choice.get("tool")
+            item = known.get(normalized(name)) if isinstance(name, str) else None
+            if item is None:
                 self.problem("certifications", f"« {name} » n'est pas dans le profil")
-            elif known[normalized(name)] not in names:
-                names.append(known[normalized(name)])
-        line = ", ".join(names)
+                continue
+            if not isinstance(tool, str) or normalized(tool) not in self.asked:
+                self.problem(
+                    "certifications",
+                    f"« {name} » : l'outil « {tool} » n'est pas demandé par l'offre, "
+                    "retire cette certification",
+                )
+                continue
+            text, issuer = item["certification"], item["authority"]
+            if issuer and normalized(issuer) not in normalized(text):
+                text = f"{text} ({issuer})"
+            if text not in shown:
+                shown.append(text)
+        line = ", ".join(shown)
         if len(line) > MAX_CERTIFICATIONS_LENGTH:
             self.problem(
                 "certifications",
                 f"{len(line)} caractères, {MAX_CERTIFICATIONS_LENGTH} au maximum : "
-                "choisis les plus utiles à l'offre",
+                "garde les plus utiles à l'offre",
             )
-        return names
+        return line
 
     def bullets(self, choice: dict[str, Any], entry: dict[str, Any]) -> list[str]:
         where = f"experiences, {entry['id']}"
@@ -460,10 +513,10 @@ class _Builder:
 
     def experiences(self) -> list[dict[str, Any]]:
         entries = self.profile["experiences"]
-        chosen = {
-            entry["id"]: self.bullets(choice, entry)
-            for choice, entry in self.pick("experiences", entries)
-        }
+        picked = self.pick("experiences", entries)
+        chosen = {entry["id"]: self.bullets(choice, entry) for choice, entry in picked}
+        # A wrong point is already a problem: no need to ask for another one.
+        with_points = {entry["id"] for choice, entry in picked if choice.get("bullets")}
         result = []
         for entry in newest_first(entries):
             title = in_language(entry, "job_title", self.language)
@@ -473,11 +526,22 @@ class _Builder:
                     "poste ou son entreprise dans experiences.md."
                 )
                 continue
+            if not any(bullet[self.language] for bullet in entry["bullets"]):
+                self.notes.append(
+                    f"Expérience « {entry['id']} » affichée sans point : elle n'en a "
+                    "aucun dans la langue de l'offre. Complète-la dans experiences.md."
+                )
+            elif entry["id"] not in with_points:
+                self.problem(
+                    f"experiences, {entry['id']}",
+                    "choisis au moins un point, chaque poste affiché en garde un",
+                )
             result.append(
                 {
                     "id": entry["id"],
                     "intitule": title,
                     "dates": format_period(entry, self.language),
+                    "fin": entry["end"],
                     "entreprise": entry["company"],
                     "lieu": in_language(entry, "location", self.language),
                     "points": chosen.get(entry["id"], []),
@@ -490,12 +554,6 @@ class _Builder:
             keys = ("full_text", "summary_fr", "summary_en")
             return all_texts([entry[key] for key in keys])
 
-        asked = {
-            normalized(name)
-            for skill in self.facts["skills"]
-            for name in [*skill["names"], skill["profile_skill"]]
-            if name
-        }
         entries = self.profile["projects"]
         usable = [entry for entry in entries if source_of(entry)]
         picked = self.pick("projects", entries)
@@ -517,7 +575,7 @@ class _Builder:
                 {
                     "id": entry["id"],
                     "nom": name,
-                    "stack": " · ".join(shown_stack(name, entry["stack"], asked)),
+                    "stack": " · ".join(shown_stack(name, entry["stack"], self.asked)),
                     "synthese": text,
                 }
             )
@@ -608,7 +666,6 @@ def build_cv(
     )
     if not name:
         builder.notes.append("Ton nom manque dans profil.md : complète-le.")
-    certifications = builder.certifications()
     content = {
         "nom": name,
         "titre_cv": title,
@@ -616,8 +673,7 @@ def build_cv(
         "localisation": location,
         "profil": builder.profile_paragraph(),
         "competences": builder.skills(),
-        "certifications": ", ".join(certifications),
-        "liste_certifications": certifications,
+        "certifications": builder.certifications(),
         "experiences": builder.experiences(),
         "projets": builder.projects(),
         "formation": education_items(profile, language),
