@@ -70,7 +70,7 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
   - **One line holds tools of one kind only**: languages, databases, transformation and orchestration, cloud, visualization... Its name says exactly what the line holds. Never add a category or a skill to reach a number of lines.
   - **Never put a general notion in a line of tools**: Data Modeling, Data Quality, Data Pipelines, ETL, Statistics, Artificial Intelligence, Agile... are not tools.
 - `practices`: the general notions of the profile that the offer asks for, `[]` when it asks for none. Python writes them on one last line, « Pratiques » or "Practices", and refuses a notion that the offer does not ask for.
-- `experiences`: for each position, the `id` of its points, the most useful first: 2 or 3 for the positions that serve the offer, 1 for the others. **Name every position of the profile that has points**: each one shows at least one. Python removes an old position itself when the page is too short. Choose first; adjust only when it helps:
+- `experiences`: for each position, the `id` of its points, the most useful first: 2 or 3 for the positions that serve the offer, 1 for the others. Never give only 1 to a position that serves the offer in order to save space: Python removes what does not fit. **Name every position of the profile that has points**: each one shows at least one. Python removes an old position itself when the page is too short. Choose first; adjust only when it helps:
   - `text` is optional. Without it, Python copies the point. With it, you may replace a word with the one of the offer, move a keyword to the start, or shorten a point longer than one line. Nothing else: no added tool, figure or result, no stronger verb, no merge of two points.
 - `certifications`: **optional, `[]` by default.** Choose one only when the offer names the tool or platform it covers: `name` is copied from the profile, `tool` is this tool, as written in `skills` of the analysis. One line in all: Python adds the issuer.
   - Only a **recognized** certification: issued by the publisher of the tool, about its own tool (Microsoft for Power BI, Databricks for Databricks), or by its official certification body.
@@ -96,6 +96,7 @@ Run `uv run generate-documents "<folder>" --check`.
 
 - `À corriger`: correct **only** the texts listed, then run the command again. Remove a fact that is refused, never reword it to pass. After three attempts, show the message as it is, and stop.
 - `CV trop long, textes à raccourcir`: shorten each text listed to the length given, **once**, without any new fact, then run the command again. For a point, use `text`.
+- `Points à raccourcir`: Python removed content while these points take a second line, often for a few words. Shorten each one to the length given, **once**, with `text`: drop the words that say nothing (« afin de », "in order to", a repetition), keep the figure, the tool and the result, and add no fact. A point that would lose its meaning stays as it is. Then run the command again: Python keeps more content.
 - `Règles de la lettre à corriger`: correct the letter **once**, then run the command again. What remains will be shown to the user.
 - Any other error: show the message as it is, and stop.
 

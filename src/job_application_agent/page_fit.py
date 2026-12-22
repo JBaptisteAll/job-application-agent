@@ -122,28 +122,40 @@ def shorter_versions(
     return versions
 
 
+def _too_long(where: str, text: str, limit: int) -> list[str]:
+    if len(text) <= limit:
+        return []
+    return [f"{where} : {len(text)} caractères, vise {limit}"]
+
+
+def points_to_shorten(content: dict[str, Any]) -> list[str]:
+    """The points that take a second line, often for a few words.
+
+    When Python had to remove content, the AI shortens them once: each line won
+    keeps something useful on the page.
+    """
+    return [
+        line
+        for item in content["experiences"]
+        for point in item["points"]
+        for line in _too_long(
+            f"experiences, {item['id']}, « {point[:40]}… »", point, POINT_LENGTH
+        )
+    ]
+
+
 def texts_to_shorten(shortest: dict[str, Any]) -> list[str]:
     """The long texts that still fill the shortest version of the CV.
 
     Python never cuts a sentence: when removing content is not enough, the AI
     shortens these texts once, with the length to reach.
     """
-    found = []
-
-    def measure(where: str, text: str, limit: int) -> None:
-        if len(text) > limit:
-            found.append(f"{where} : {len(text)} caractères, vise {limit}")
-
-    measure("profile", shortest["profil"], 3 * LINE_LENGTH)
+    found = _too_long("profile", shortest["profil"], 3 * LINE_LENGTH)
     for item in shortest["projets"]:
-        measure(f"projects, {item['id']}", item["synthese"], 2 * LINE_LENGTH)
-    for item in shortest["experiences"]:
-        for point in item["points"]:
-            measure(
-                f"experiences, {item['id']}, « {point[:40]}… »", point, POINT_LENGTH
-            )
+        found += _too_long(f"projects, {item['id']}", item["synthese"], 2 * LINE_LENGTH)
+    found += points_to_shorten(shortest)
     for item in shortest["competences"]:
-        measure(
+        found += _too_long(
             f"skills, « {item['categorie']} »",
             f"{item['categorie']} : {item['liste']}",
             LINE_LENGTH,

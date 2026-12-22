@@ -112,6 +112,8 @@ Python counts the pages with LibreOffice and shortens the CV itself, without any
 
 Each position shown keeps at least one point.
 
+When something was removed, Python lists the points that take a second line. The AI shortens them once, without changing a fact, and Python fits the page again: each line won keeps more content.
+
 When this is not enough, the AI shortens the longest texts once, to a length given by Python.
 
 A position is related when the analysis counted it in the experience asked, or as a business asset. When the offer names no field, the most recent position counts as related. Everything removed is listed in the generation summary. If no version fits, the full CV is kept and the user is told.

@@ -222,6 +222,25 @@ def test_the_check_names_the_texts_to_shorten(folder, capsys, monkeypatch):
     assert "textes à raccourcir une fois**\n\n- projects, ventes : 329" in out
 
 
+def test_the_check_names_the_points_of_two_lines_once_content_is_removed(
+    folder, capsys, monkeypatch
+):
+    profile = copy.deepcopy(PROFILE)
+    long_point = "Suivi des prix " + "de chaque chambre " * 6
+    profile["experiences"][0]["bullets"][0]["fr"] = long_point.strip()
+    write(PROFILE_PATH, profile)
+    heading = "Points à raccourcir une fois"
+    set_pages(monkeypatch, lambda cv: 1)
+    assert main([str(folder), "--check"]) == 0
+    assert heading not in capsys.readouterr().out
+    set_pages(monkeypatch, lambda cv: 2 if cv["divers"] else 1)
+    assert main([str(folder), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert heading in out
+    assert "- experiences, hotel-2019-01, « Suivi des prix de chaque" in out
+    assert "122 caractères, vise 105" in out
+
+
 # --- The summary ----------------------------------------------------------------------
 
 

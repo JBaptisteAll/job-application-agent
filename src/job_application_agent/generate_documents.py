@@ -47,6 +47,7 @@ from job_application_agent.letter_rules import (
 from job_application_agent.offer_analysis import bullets, gap_text
 from job_application_agent.page_fit import (
     fit_on_one_page,
+    points_to_shorten,
     shorter_versions,
     texts_to_shorten,
 )
@@ -80,6 +81,8 @@ class Documents:
     removed: list[str] = field(default_factory=list)
     # Too long for one page, whatever Python removes: for the AI, once.
     to_shorten: list[str] = field(default_factory=list)
+    # Points of two lines, while Python had to remove content: for the AI, once.
+    long_points: list[str] = field(default_factory=list)
     # The rules of the user that the letter does not respect.
     alerts: list[str] = field(default_factory=list)
     # What only the user can check.
@@ -148,6 +151,7 @@ def build_documents(
     problems += [f"Lettre, {problem}" for problem in letter.problems]
     removed: list[str] = []
     to_shorten: list[str] = []
+    long_points: list[str] = []
     if not problems and soffice:
         cited = cited_experiences(letter.content["corps"], cv.content["experiences"])
         versions = shorter_versions(cv.content, analysis["facts"], cited, today())
@@ -163,6 +167,7 @@ def build_documents(
             )
             to_shorten = texts_to_shorten(versions[-1][0])
         if removed:
+            long_points = points_to_shorten(cv.content)
             # The letter must not cite what has just left the CV.
             cv.content = content
             letter = build_letter(
@@ -188,6 +193,7 @@ def build_documents(
         language=language,
         removed=removed,
         to_shorten=to_shorten,
+        long_points=long_points,
         alerts=letter.alerts,
         notes=notes,
     )
@@ -363,6 +369,10 @@ def generate(folder: Path, check: bool, day: date) -> str:
         lines += bullets("Retiré du CV pour tenir sur une page", documents.removed)
         lines += bullets(
             "CV trop long, textes à raccourcir une fois", documents.to_shorten
+        )
+        lines += bullets(
+            "Points à raccourcir une fois, pour garder plus de contenu",
+            documents.long_points,
         )
         lines += bullets("Règles de la lettre à corriger", documents.alerts)
         return "\n".join(lines).rstrip()
