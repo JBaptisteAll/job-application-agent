@@ -51,6 +51,7 @@ from job_application_agent.document_checks import (
 from job_application_agent.profile_reader import normalized
 from job_application_agent.profile_writer import PRESENT
 
+# Lines of tools. The line of practices comes on top.
 MAX_CATEGORIES = 5
 MAX_CATEGORY_LENGTH = 40
 MAX_BULLETS = 3
@@ -380,11 +381,9 @@ class _Builder:
                     known[normalized(skill[key])] = shown
         groups = self.items("skills", dict)
         practices = self.items("practices", str, required=False)
-        count = len(groups) + bool(practices)
-        if count > MAX_CATEGORIES:
+        if len(groups) > MAX_CATEGORIES:
             self.problem(
-                "skills",
-                f"{count} catégories, {MAX_CATEGORIES} au maximum, pratiques comprises",
+                "skills", f"{len(groups)} catégories, {MAX_CATEGORIES} au maximum"
             )
         result = []
         seen: set[str] = set()

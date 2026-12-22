@@ -343,6 +343,14 @@ def test_the_practices_asked_share_the_last_line(language, line):
     assert result.draft["competences"][-1] == line
 
 
+def test_the_practices_come_on_top_of_five_lines_of_tools():
+    lines = [{"category": f"C{n}", "skills": ["SQL"]} for n in range(5)]
+    choices = {"skills": lines, "practices": ["Statistiques"]}
+    result = build(choices, **ASKS_STATISTICS)
+    assert not any("catégories" in problem for problem in result.problems)
+    assert len(result.draft["competences"]) == 6
+
+
 def test_a_practice_the_offer_does_not_ask_is_refused():
     found = problems(skills=TOOLS, practices=["Statistiques"])
     assert "practices : « Statistiques » n'est pas demandé par l'offre" in found

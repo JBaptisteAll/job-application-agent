@@ -39,7 +39,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | Area | Source | Rule |
 | --- | --- | --- |
 | Displayed location | Search zones from the onboarding (#16) | The zone that matches the offer. If the offer matches no zone, the agent uses the first zone and flags the offer as out of scope. |
-| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 3 to 5 lines (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. See [Skill lines](#skill-lines). |
+| Skills | `profil.md`, section 6 | The agent filters and reorders the skills, starting with those named in the offer, then groups them into 3 to 5 lines of tools (for example Langages, Cloud, Visualisation). It never adds a skill and never renames one. See [Skill lines](#skill-lines). |
 | Certifications | `profil.md`, section 7 | Optional: none is shown without a reason. See [Certifications](#certifications). |
 | Experience bullet points | `experiences.md` | 1 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
 | Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. The stack stays on the line of the name: when it is too long, Python keeps the tools asked by the offer first. At least two projects are shown when two or more exist. |
@@ -49,8 +49,9 @@ This document defines what the agent may change in the CV and the cover letter f
 
 ### Skill lines
 
-- One line holds tools of **one kind** (languages, databases, orchestration, visualization...), under a name that says exactly what it holds. No category is added to reach a number of lines.
+- One line holds tools of **one kind** (languages, databases, orchestration, visualization...), under a name that says exactly what it holds. No category is added to reach a number of lines, and two kinds are never merged to save one. Five lines of tools at most; the line of practices comes on top.
 - A library is shown with its language, in parentheses: "Python (pandas, Polars)". The AI names the link, and Python writes the parentheses and checks each name. A tool with a place of its own (dbt, Airflow, Streamlit) keeps its line.
+- When the offer gives several tools as a choice ("AWS/GCP/Azure"), the CV shows only those that an experience or a project proves: the user must be able to defend each one in an interview. When none is proven, it shows one only, the first of the offer that the profile holds. A skill asked alone may be shown without a proof. The AI applies this rule and the second reading checks it.
 - General notions (Data Modeling, Data Quality, Data Pipelines, Artificial Intelligence...) are never in a line of tools. Those that the offer asks for share one last line, "Pratiques" or "Practices". Without any, there is no such line.
 - Python writes the line of practices and checks that the offer asks for each notion. The second reading checks that tools and notions are not mixed: code cannot tell them apart without a list that would never be complete.
 
