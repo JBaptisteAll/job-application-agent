@@ -274,6 +274,23 @@ def test_a_refused_or_missing_reading_never_reaches_the_target(folder, capsys):
     assert f"- `{missing.as_posix()}`" in shown
 
 
+def test_check_lists_the_facts_to_correct_without_a_report(folder, capsys):
+    write_readings()
+    assert main(["check", "public"]) == 0
+    assert "Toutes les lectures sont utilisables." in capsys.readouterr().out
+
+    broken = reading_path(PUBLIC, "data-analyst", 1)
+    facts = json.loads(broken.read_text(encoding="utf-8"))
+    facts["skills"][0]["names"] = ["Kafka"]
+    broken.write_text(json.dumps(facts), encoding="utf-8")
+    assert main(["check", "public"]) == 1
+    shown = capsys.readouterr().err
+    assert "Lectures à corriger" in shown
+    assert f"- `{broken.as_posix()}`" in shown
+    assert "« Kafka » absent de l'offre" in shown
+    assert not REPORT.exists()
+
+
 def test_each_report_is_kept(folder):
     write_readings()
     main(["compare", "public"])

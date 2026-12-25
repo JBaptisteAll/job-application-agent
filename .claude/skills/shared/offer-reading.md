@@ -1,6 +1,6 @@
 # Reading rules for a job offer
 
-> Used by the `/candidature` skill (issue #29). Read this file in full before reading an offer, and apply every rule. Change a rule here only, so that every reading of an offer follows the same ones (#32).
+> Used by the `/candidature` skill (issue #29) and by the `lecteur-offre` agent, which measures the readings (issue #32). Read this file in full before reading an offer, and apply every rule. Change a rule here only, then measure it with `/test-lecture`.
 
 You read the text of an offer and the profile, `user_data/work/profile.json`, and you write the facts in one JSON file. Python checks them and gives the points: never give a score yourself.
 

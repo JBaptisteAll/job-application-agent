@@ -140,7 +140,7 @@ The answer is written with the cover letter (#28): the agent asks the user wheth
 
 Every problem is listed at once, for the AI to fix, and nothing is written before the facts are right.
 
-Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree written in words ("Master") are not compared. The code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them. For the same reason, two analyses of one offer can differ by a few points.
+Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree written in words ("Master") are not compared. The code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them. For the same reason, two analyses of one offer can differ by a few points: [`offer-readings.md`](offer-readings.md) explains how this is measured.
 
 ## The folder of an application
 

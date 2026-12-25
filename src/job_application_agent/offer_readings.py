@@ -14,10 +14,12 @@ Two sets of offers, with the same layout:
     <set>/offers/<name>/offer.txt       the text of the offer
     <set>/offers/<name>/expected.toml   the skills that a human reads in it
 
-Two actions:
+Three actions:
 
 - `uv run offer-readings prepare public|private` checks the set, removes the
   former readings and lists the files to write;
+- `uv run offer-readings check public|private` lists the facts to correct, with
+  the checks of `analyse-offer`;
 - `uv run offer-readings compare public|private` compares the readings, shows
   the report and keeps it in `user_data/evaluation/results/`.
 
@@ -288,6 +290,17 @@ def links(offer: Offer, facts: dict[str, Any]) -> dict[str, str]:
 # --- One offer, then the report -----------------------------------------------
 
 
+def reading_facts(
+    path: Path, offer: Offer, profile: dict[str, Any]
+) -> tuple[dict[str, Any], list[str]]:
+    """The facts of a reading, and why they cannot be used."""
+    try:
+        facts = read_json(path)
+    except (WriteError, UnicodeDecodeError) as error:
+        return {}, [str(error)]
+    return facts, check_offer_facts(facts, profile, offer.text)
+
+
 def compare_offer(
     offers: OfferSet, offer: Offer, profile: dict[str, Any], today: date
 ) -> OfferResult:
@@ -296,12 +309,7 @@ def compare_offer(
     seen: dict[str, list[str]] = {}
     for number in range(1, READINGS + 1):
         path = reading_path(offers, offer.name, number)
-        try:
-            facts = read_json(path)
-        except (WriteError, UnicodeDecodeError) as error:
-            result.refused[path.as_posix()] = [str(error)]
-            continue
-        problems = check_offer_facts(facts, profile, offer.text)
+        facts, problems = reading_facts(path, offer, profile)
         if problems:
             result.refused[path.as_posix()] = problems
             continue
@@ -333,6 +341,13 @@ def is_steady(result: OfferResult) -> bool:
     """Every reading has a score, and they are close to each other."""
     numbers = [score for score in result.scores if score is not None]
     return len(numbers) == READINGS and max(numbers) - min(numbers) <= MAX_SPREAD
+
+
+def refused_lines(refused: dict[str, list[str]]) -> list[str]:
+    lines = ["**Lectures à corriger**", ""]
+    for path, why in refused.items():
+        lines += [f"- `{path}`", *(f"  - {problem}" for problem in why)]
+    return [*lines, ""]
 
 
 def render_report(offers: OfferSet, results: list[OfferResult], today: date) -> str:
@@ -382,10 +397,7 @@ def render_report(offers: OfferSet, results: list[OfferResult], today: date) -> 
         lines += [f"- change d'une lecture à l'autre, {text}" for text in item.unsteady]
         lines.append("")
     if refused:
-        lines += ["**Lectures à corriger**", ""]
-        for path, why in refused.items():
-            lines += [f"- `{path}`", *(f"  - {problem}" for problem in why)]
-        lines.append("")
+        lines += refused_lines(refused)
     return "\n".join(lines)
 
 
@@ -420,6 +432,21 @@ def prepare(offers: OfferSet) -> str:
     return "\n".join(lines)
 
 
+def check(offers: OfferSet) -> str:
+    """Raise when a reading has facts to correct. No report is written."""
+    profile = read_json(offers.profile)
+    refused = {}
+    for offer in load_offers(offers):
+        for number in range(1, READINGS + 1):
+            path = reading_path(offers, offer.name, number)
+            problems = reading_facts(path, offer, profile)[1]
+            if problems:
+                refused[path.as_posix()] = problems
+    if refused:
+        raise AnalysisError("\n".join(refused_lines(refused)).rstrip())
+    return "Toutes les lectures sont utilisables."
+
+
 def compare(offers: OfferSet, today: date) -> str:
     found = load_offers(offers)
     profile = read_json(offers.profile)
@@ -436,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="offer-readings",
         description="Mesure si les offres sont bien lues, et toujours pareil.",
     )
-    parser.add_argument("action", choices=["prepare", "compare"])
+    parser.add_argument("action", choices=["prepare", "check", "compare"])
     parser.add_argument(
         "set",
         choices=list(SETS),
@@ -447,6 +474,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.action == "prepare":
             print(prepare(offers))
+        elif args.action == "check":
+            print(check(offers))
         else:
             print(compare(offers, today_here()))
     except (AnalysisError, GridError, WriteError) as error:

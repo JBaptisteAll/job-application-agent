@@ -88,6 +88,10 @@ From then on, a commit that fails a check is blocked. Fix the reported issue, ru
 
 The CV template is `src/job_application_agent/templates/cv_template.docx`. It can be edited in Word: type each `{{ ... }}` or `{% ... %}` tag in one go, without changing its formatting in the middle, then run the tests to check that every tag still works.
 
+## Measuring the reading of the offers
+
+In Claude Code, `/test-lecture public` reads fictional offers three times each and compares the result with the expected answers. Run it after a change of the reading rules: see [docs/offer-readings.md](docs/offer-readings.md).
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report a vulnerability.
