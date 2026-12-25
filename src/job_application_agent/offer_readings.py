@@ -52,7 +52,13 @@ from job_application_agent.paths import (
     READINGS_FOLDER,
 )
 from job_application_agent.profile_reader import normalized
-from job_application_agent.scoring import LEVELS, GridError, load_grid, score_offer
+from job_application_agent.scoring import (
+    LEVELS,
+    GridError,
+    load_grid,
+    score_offer,
+    with_best_choices,
+)
 from job_application_agent.write_profile import WriteError, read_json
 
 # The fictional offers, in the repository: nothing personal is there.
@@ -266,10 +272,15 @@ def other_facts(facts: dict[str, Any]) -> dict[str, str]:
         f"{normalized(item['name'])} ({'oui' if item['level_reached'] else 'non'})"
         for item in facts["languages"]
     )
+    # The experiences are only compared with a number of years.
+    counted = "sans effet"
+    if experience["years"] and not experience["junior_accepted"]:
+        counted = ", ".join(sorted(experience["matching"])) or "aucune"
+        if not experience["field"]:
+            counted = "toutes"
     return {
         "années demandées": years,
-        "expériences qui comptent": ", ".join(sorted(experience["matching"]))
-        or "toutes ou aucune",
+        "expériences qui comptent": counted,
         "atout métier": facts["business"]["level"],
         "langues": ", ".join(languages) or "aucune",
         "diplôme": level,
@@ -313,6 +324,7 @@ def compare_offer(
         if problems:
             result.refused[path.as_posix()] = problems
             continue
+        facts = with_best_choices(facts, profile)
         comparison = compare_skills(offer, facts["skills"])
         result.right += comparison.right
         result.total += comparison.total

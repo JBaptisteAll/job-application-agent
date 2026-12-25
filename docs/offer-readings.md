@@ -30,7 +30,7 @@ In Claude Code, from the root of the repository:
 /test-lecture public
 ```
 
-A reading takes about a minute, and three run at the same time. They use the Claude plan of the user, so the measure is for a change of the rules, not for each application.
+Three readings run at the same time: about 1 minute 30 for the 9 readings of the public set, and 3 minutes for 15 readings of real offers. They use the Claude plan of the user, so the measure is for a change of the rules, not for each application.
 
 ## Read the report
 

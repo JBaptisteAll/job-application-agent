@@ -258,6 +258,17 @@ def test_other_facts_that_change_the_score_are_shown(folder, capsys):
     assert "années demandées : aucune ; aucune ; 3" in capsys.readouterr().out
 
 
+def test_a_fact_without_effect_on_the_score_is_not_shown(folder, capsys):
+    def change(name, number, facts):
+        if name == "analytics-engineer" and number == 3:
+            facts["experience"]["field"] = "data"
+            facts["experience"]["matching"] = ["exemple-distribution-2024-01"]
+
+    write_readings(change)
+    main(["compare", "public"])
+    assert "expériences qui comptent" not in capsys.readouterr().out
+
+
 def test_a_refused_or_missing_reading_never_reaches_the_target(folder, capsys):
     def change(name, number, facts):
         if name == "data-analyst" and number == 1:

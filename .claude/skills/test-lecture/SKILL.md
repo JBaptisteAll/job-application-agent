@@ -31,7 +31,7 @@ The user gave: $ARGUMENTS
 
 Run `uv run offer-readings prepare <set>`. On an error, show the message as it is, and stop.
 
-It prints the path of the profile, then one line per reading: the offer to read and the file to write. Say how many readings will start, and that one takes about a minute.
+It prints the path of the profile, then one line per reading: the offer to read and the file to write. Say how many readings will start, and that one takes less than a minute.
 
 ## Step 3: read
 

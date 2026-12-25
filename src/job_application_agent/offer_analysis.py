@@ -56,6 +56,7 @@ from job_application_agent.scoring import (
     load_grid,
     missing_skills,
     score_offer,
+    with_best_choices,
 )
 from job_application_agent.write_profile import WriteError, read_json
 
@@ -139,6 +140,7 @@ def build_analysis(
     today: date,
 ) -> dict[str, Any]:
     """The content of `analysis.json`. An offer that stops gets no score."""
+    facts = with_best_choices(facts, profile)
     if facts["url"]:
         facts = facts | {"url": clean_url(facts["url"])}
     score = None if facts["stop"] else score_offer(facts, profile, grid, today)
