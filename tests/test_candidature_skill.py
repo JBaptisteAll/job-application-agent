@@ -17,7 +17,7 @@ from job_application_agent.cv_content import (
 from job_application_agent.letter_content import build_letter
 from job_application_agent.letter_rules import DEFAULT_RULES_PATH, parse_rules
 from job_application_agent.offer_analysis import DISCARD_REASONS
-from job_application_agent.offer_facts import OFFER_CONTRACTS, check_offer_facts
+from job_application_agent.offer_facts import KEYS, OFFER_CONTRACTS, check_offer_facts
 from job_application_agent.paths import OFFER_URL_PATH
 
 ROOT = Path(__file__).parents[1]
@@ -25,6 +25,7 @@ SKILL = (ROOT / ".claude/skills/candidature/SKILL.md").read_text(encoding="utf-8
 DOCUMENTS = (ROOT / ".claude/skills/candidature/documents.md").read_text(
     encoding="utf-8"
 )
+READING = (ROOT / ".claude/skills/shared/offer-reading.md").read_text(encoding="utf-8")
 REVIEWER = (ROOT / ".claude/agents/relecteur-candidature.md").read_text(
     encoding="utf-8"
 )
@@ -47,15 +48,25 @@ PROFILE = {
 }
 
 
-def test_the_example_of_the_skill_passes_the_checks():
-    example = re.search(r"```json\n(.*?)```", SKILL, re.DOTALL)
+def test_the_example_of_the_reading_rules_passes_the_checks():
+    example = re.search(r"```json\n(.*?)```", READING, re.DOTALL)
     assert example
     assert check_offer_facts(json.loads(example[1]), PROFILE, OFFER) == []
 
 
 def test_the_skill_names_every_fixed_value():
-    for value in [*OFFER_CONTRACTS, *DISCARD_REASONS]:
+    for value in OFFER_CONTRACTS:
+        assert f"`{value}`" in READING
+    for value in DISCARD_REASONS:
         assert f"`{value}`" in SKILL
+
+
+def test_the_reading_rules_are_written_in_one_place():
+    # The skill and the measure of the readings follow the same rules (#32).
+    assert "(../shared/offer-reading.md)" in SKILL
+    for key in KEYS:
+        assert f"`{key}`" in READING
+    assert "`profile_skill`: " not in SKILL
 
 
 def test_the_commands_are_allowed_and_exist():
