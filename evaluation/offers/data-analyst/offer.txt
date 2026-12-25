@@ -1,0 +1,11 @@
+Exemple Santé
+Data Analyst F/H
+CDI à Lyon, sur site
+
+Vos missions
+Analyser l'activité en SQL.
+Créer des tableaux de bord Power BI.
+Contrôler la qualité des données.
+Automatiser les rapports avec Python.
+Utiliser nos outils d'automatisation (CI/CD, conteneurisation, orchestration).
+Excel est apprécié.

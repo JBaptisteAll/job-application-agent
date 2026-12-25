@@ -11,6 +11,7 @@
 | `archive_snapshot.json` | Copie des données de l'archive utilisées pour ton profil : `/update-profil` s'en sert pour trouver ce qui a changé. Ne le supprime pas. | L'agent |
 | `work/` | Fichiers de travail des commandes | L'agent |
 | `applications/` | Un dossier par candidature : CV, lettre, analyse de l'offre | L'agent |
+| `evaluation/` | De vraies offres pour vérifier que l'IA les lit bien (optionnel) : tes bonnes réponses et les résultats | Toi, puis l'agent |
 
 Pour **tout supprimer** en gardant les `README.md`, depuis la racine du dépôt (irréversible) :
 

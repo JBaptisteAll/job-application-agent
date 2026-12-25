@@ -1,0 +1,15 @@
+Exemple Energy
+Data Engineer
+Permanent contract, Lyon, hybrid
+
+About the team
+We build the data platform of a fictional energy supplier. We work with Databricks every day.
+
+Requirements
+Strong Python and SQL.
+Experience connecting systems via APIs, webhooks or file transfers.
+A cloud data warehouse such as Snowflake, BigQuery or Redshift.
+Terraform is a big plus.
+Docker is a plus.
+Strong interest in AI.
+Fluent English.

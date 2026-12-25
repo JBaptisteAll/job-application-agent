@@ -11,7 +11,8 @@ pre-commit hook protect them with a single rule:
     ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
     ├── cover_letters/     former cover letters, dropped by the user (optional)
     ├── work/              work files of the commands
-    └── applications/      one folder per application: CV, cover letter, analysis
+    ├── applications/      one folder per application: CV, cover letter, analysis
+    └── evaluation/        real offers to measure the reading of the AI (optional)
 
 `user_data/`, `linkedin_export/` and `cover_letters/` exist from the first
 clone: each holds a `README.md`, the only files of `user_data/` kept by Git.
@@ -70,6 +71,11 @@ LETTER_RULES_PATH = USER_DATA / "regles_lettre.md"
 # The profile data `write-profile` used, kept outside `work/` so that it
 # survives cleanups. `update-profil` compares a newer archive with it (#24).
 SNAPSHOT_PATH = USER_DATA / "archive_snapshot.json"
+
+# Real offers used to measure the reading of the AI, and every report (#32).
+PRIVATE_EVALUATION_FOLDER = USER_DATA / "evaluation"
+EVALUATION_RESULTS_FOLDER = PRIVATE_EVALUATION_FOLDER / "results"
+READINGS_FOLDER = WORK / "readings"
 
 # One folder per application (milestone 5).
 APPLICATIONS_FOLDER = USER_DATA / "applications"
