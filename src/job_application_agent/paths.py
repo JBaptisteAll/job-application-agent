@@ -34,6 +34,8 @@ COVER_LETTERS_FOLDER = USER_DATA / "cover_letters"
 # Work files written by the commands and the `/init-profil` skill.
 WORK = USER_DATA / "work"
 PROFILE_DATA_PATH = WORK / "profile_data.json"
+# The phone and the email of the archive, which the AI must not read (#103).
+ARCHIVE_CONTACT_PATH = WORK / "archive_contact.json"
 QUESTIONS_PATH = WORK / "questions.json"
 ANSWERS_PATH = WORK / "onboarding_answers.json"
 AI_TEXTS_PATH = WORK / "ai_texts.json"
@@ -43,6 +45,8 @@ UPDATE_REPORT_PATH = WORK / "update_report.md"
 
 # The three profile files read by `read-profile`, for every application (#27).
 PROFILE_PATH = WORK / "profile.json"
+# The phone and the email of `profil.md`, which the AI must not read (#103).
+CONTACT_PATH = WORK / "contact.json"
 
 # A job offer being analysed: its link, its text and the facts read by the AI (#29).
 OFFER_URL_PATH = WORK / "offer_url.txt"

@@ -14,7 +14,7 @@ from job_application_agent.init_profile import (
     find_latest_archive,
     main,
 )
-from job_application_agent.paths import ARCHIVE_FOLDER
+from job_application_agent.paths import ARCHIVE_CONTACT_PATH, ARCHIVE_FOLDER
 
 FICTIONAL_FILES = {
     "Profile.csv": (
@@ -117,6 +117,21 @@ def test_main_writes_the_profile_structure_as_json(in_tmp, capsys):
     assert data["experiences"][0]["title"]["value"] == "Data Analyst"
     assert [skill["value"] for skill in data["skills"]] == ["SQL", "Python"]
     assert "1 expérience(s)" in capsys.readouterr().out
+
+
+def test_main_keeps_the_contact_details_apart(in_tmp):
+    files = FICTIONAL_FILES | {
+        "Email Addresses.csv": "Email Address,Primary\ncamille@example.com,Yes\n",
+        "PhoneNumbers.csv": "Number,Type\n06 00 00 00 00,Mobile\n",
+    }
+    assert main([str(make_archive(in_tmp / "export.zip", files))]) == 0
+    contact = json.loads((in_tmp / ARCHIVE_CONTACT_PATH).read_text(encoding="utf-8"))
+    assert contact["email"]["value"] == "camille@example.com"
+    assert contact["phones"][0]["value"] == "06 00 00 00 00"
+    for path in (OUTPUT_PATH, QUESTIONS_PATH):
+        text = (in_tmp / path).read_text(encoding="utf-8")
+        assert "camille@example.com" not in text
+        assert "06 00 00 00 00" not in text
 
 
 def test_main_keeps_accents_readable_in_the_json(in_tmp):

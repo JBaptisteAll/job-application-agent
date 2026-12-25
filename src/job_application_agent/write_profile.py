@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.contact import restore_contact
 from job_application_agent.entries_writer import (
     ABOUT_EXPERIENCES_FR,
     ABOUT_PROJECTS_FR,
@@ -30,6 +31,7 @@ from job_application_agent.entries_writer import (
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     ANSWERS_PATH,
+    ARCHIVE_CONTACT_PATH,
     EXPERIENCES_PATH,
     PROFIL_PATH,
     PROFILE_DATA_PATH,
@@ -107,7 +109,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        profile = read_json(PROFILE_DATA_PATH)
+        profile = restore_contact(
+            read_json(PROFILE_DATA_PATH), read_json(ARCHIVE_CONTACT_PATH)
+        )
         answers = read_json(ANSWERS_PATH)
         ai = read_json(AI_TEXTS_PATH, required=False)
     except WriteError as error:

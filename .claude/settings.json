@@ -1,5 +1,9 @@
 {
   "permissions": {
+    "deny": [
+      "Read(user_data/work/contact.json)",
+      "Read(user_data/work/archive_contact.json)"
+    ],
     "ask": [
       "Edit(user_data/work/offer_url.txt)"
     ],

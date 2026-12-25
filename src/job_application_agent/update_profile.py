@@ -28,6 +28,7 @@ from typing import Any
 
 from job_application_agent.archive import read_archive
 from job_application_agent.console import use_utf8_output
+from job_application_agent.contact import CONTACT_FIELDS, restore_contact
 from job_application_agent.entries_writer import LABELS_FR as ENTRY_LABELS_FR
 from job_application_agent.entries_writer import (
     allowed_skills,
@@ -39,10 +40,12 @@ from job_application_agent.init_profile import (
     InitError,
     check_archive,
     find_latest_archive,
+    save_profile_data,
     write_json,
 )
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
+    ARCHIVE_CONTACT_PATH,
     ARCHIVE_FOLDER,
     EXPERIENCES_PATH,
     PROFIL_PATH,
@@ -315,6 +318,10 @@ def describe_changed(
             "  Après :",
             *quoted(change.after),
         ]
+    if change.section == "identity" and change.field in CONTACT_FIELDS:
+        # The AI reads this report: the value stays in its own file (#103).
+        place = ARCHIVE_CONTACT_PATH.as_posix()
+        return [f"- {label} : modifié sur LinkedIn. Nouvelle valeur dans {place}."]
     before, after = shown(change.before), shown(change.after)
     if change.field == "end" and change.section in ENTRY_NAMES:
         # An empty end date means a current position, project or role.
@@ -669,7 +676,9 @@ def apply_update() -> tuple[list[Change], Applied]:
     any is written, so an error leaves no half-updated profile.
     """
     plan = read_work_json(UPDATE_CHANGES_PATH)
-    new_data = read_work_json(PROFILE_DATA_PATH)
+    new_data = restore_contact(
+        read_work_json(PROFILE_DATA_PATH), read_work_json(ARCHIVE_CONTACT_PATH)
+    )
     ai = read_work_json(AI_TEXTS_PATH, required=False)
     snapshot = read_snapshot()
     previous, current = plan.get("previous_archive_date"), plan.get("archive_date")
@@ -747,7 +756,7 @@ def run(zip_path: Path) -> UpdateResult:
 
     new_data = build_profile_data(read_archive(zip_path), current)
     changes = compare_profiles(snapshot, new_data)
-    write_json(new_data, PROFILE_DATA_PATH)
+    save_profile_data(new_data, PROFILE_DATA_PATH)
     write_json(changes_for_ai(changes, previous, current), UPDATE_CHANGES_PATH)
     UPDATE_REPORT_PATH.write_text(
         render_report(changes, previous, current), encoding="utf-8"

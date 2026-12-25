@@ -135,7 +135,7 @@ Found in real exports. They are handled in two places.
 | --- | --- | --- |
 | `schema_version` | `1` | |
 | `archive_date` | `YYYY-MM-DD` | Read in the name of the `.zip`, `null` if absent |
-| `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`) | Primary email only. Every phone row is kept: duplicates are handled at profile generation. |
+| `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`) | Primary email only. Every phone row is kept: duplicates are handled at profile generation. The commands save `email` and `phones` apart, in `archive_contact.json`, so that the AI never reads them (#103). |
 | `summary` | `V` | |
 | `experiences` | `id`, `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". `id` is a plain string, created from the company and the start date (see [`experience-project-files.md`](experience-project-files.md#identifiers)). |
 | `education` | `school`, `degree`, `start`, `end`, `notes`, `activities` | |

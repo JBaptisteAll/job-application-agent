@@ -29,6 +29,8 @@ PERSONAL = [
     "user_data/linkedin_export/notes.txt",
     "user_data/cover_letters/lettre_exemple.docx",
     "user_data/work/profile_data.json",
+    "user_data/work/contact.json",
+    "user_data/work/archive_contact.json",
     "user_data/applications/decathlon_2026-12-08/CV_Decathlon.docx",
     "user_data/applications/README.md",
     "Complete_LinkedInDataExport_12-02-2026.zip",

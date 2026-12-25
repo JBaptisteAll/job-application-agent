@@ -8,7 +8,9 @@ import pytest
 from test_init_profile import make_archive
 
 from job_application_agent.archive import read_archive
+from job_application_agent.init_profile import save_profile_data
 from job_application_agent.paths import (
+    ARCHIVE_CONTACT_PATH,
     ARCHIVE_FOLDER,
     EXPERIENCES_PATH,
     PROFIL_PATH,
@@ -139,7 +141,11 @@ def test_report_groups_what_is_added(in_tmp):
 def test_report_lists_what_to_report_by_hand(in_tmp):
     assert main([]) == 0
     manual = report().split("## ✏️")[1].split("## 🗑️")[0]
-    assert "- Email : camille.martin@example.com → c.martin@example.com" in manual
+    # The AI reads the report: the email is named, never written (#103).
+    place = ARCHIVE_CONTACT_PATH.as_posix()
+    assert f"- Email : modifié sur LinkedIn. Nouvelle valeur dans {place}." in manual
+    assert "@example.com" not in report()
+    assert "c.martin@example.com" in ARCHIVE_CONTACT_PATH.read_text(encoding="utf-8")
     assert "- exemple-sa-2024-03, Fin : présent → 2027-02" in manual
     assert "Description modifiée sur LinkedIn" in manual
     assert "  > Tableaux de bord pour 3 équipes" in manual
@@ -253,8 +259,7 @@ def written(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     previous = make_archive(tmp_path / "ancienne" / PREVIOUS_NAME, PREVIOUS_FILES)
     data = build_profile_data(read_archive(previous), "2026-11-16")
-    PROFILE_DATA_PATH.parent.mkdir(parents=True)
-    PROFILE_DATA_PATH.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    save_profile_data(data, PROFILE_DATA_PATH)
     ANSWERS_PATH.write_text(
         (FIXTURES / "onboarding_answers_fictif.json").read_text("utf-8"), "utf-8"
     )

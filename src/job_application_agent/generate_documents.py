@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.contact import restore_contact
 from job_application_agent.cover_letter import FIXED_TEXTS, render_cover_letter, today
 from job_application_agent.cv import render_cv
 from job_application_agent.cv_content import build_cv
@@ -55,6 +56,7 @@ from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATION_TEXTS_PATH,
     APPLICATIONS_FOLDER,
+    CONTACT_PATH,
     COVER_LETTERS_FOLDER,
     LETTER_RULES_PATH,
     OFFER_NAME,
@@ -348,13 +350,16 @@ def write_documents(
 
 def generate(folder: Path, check: bool, day: date) -> str:
     """Run the command and return the text to show."""
-    if not PROFILE_PATH.is_file():
-        raise GenerationError(
-            f"{PROFILE_PATH.as_posix()} introuvable : lance d'abord "
-            "« uv run read-profile »."
-        )
+    for path in (PROFILE_PATH, CONTACT_PATH):
+        if not path.is_file():
+            raise GenerationError(
+                f"{path.as_posix()} introuvable : lance d'abord "
+                "« uv run read-profile »."
+            )
     analysis, offer = read_application(folder)
-    profile, texts = read_json(PROFILE_PATH), read_texts(folder)
+    # The phone and the email are added here, once the AI has done its part.
+    profile = restore_contact(read_json(PROFILE_PATH), read_json(CONTACT_PATH))
+    texts = read_texts(folder)
     created = ensure_rules_file()
     soffice = find_soffice()
     documents = build_documents(texts, profile, analysis, offer, soffice)

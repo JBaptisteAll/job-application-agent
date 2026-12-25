@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent import entries_writer, profile_writer
+from job_application_agent.contact import hide_contact
 from job_application_agent.profile_writer import NONE, TO_COMPLETE
 
 # The labels of the three files. A key used in two files has the same label.
@@ -155,7 +156,10 @@ class Warnings:
         self.items.append(ReadWarning(self.file, message, number))
 
     def skipped(self, line: Line) -> None:
-        self.add(f"ligne non comprise, ignorée : « {shorten(line.text)} »", line)
+        self.add(
+            f"ligne non comprise, ignorée : « {shorten(hide_contact(line.text))} »",
+            line,
+        )
 
 
 def shorten(text: str, limit: int = 60) -> str:

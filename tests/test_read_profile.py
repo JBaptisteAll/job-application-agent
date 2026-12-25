@@ -7,6 +7,7 @@ import pytest
 
 from job_application_agent.entries_writer import render_experiences, render_projects
 from job_application_agent.paths import (
+    CONTACT_PATH,
     EXPERIENCES_PATH,
     PROFIL_PATH,
     PROFILE_PATH,
@@ -81,6 +82,28 @@ def test_the_three_files_are_written_in_one_result(folder, capsys):
     assert profile["projects"][0]["id"] == "suivi-des-ventes"
 
 
+def test_the_contact_details_are_apart(folder):
+    assert main([]) == 0
+    text = PROFILE_PATH.read_text(encoding="utf-8")
+    assert "camille.martin@example.com" not in text
+    assert '"phone"' not in text and '"email"' not in text
+    contact = json.loads(CONTACT_PATH.read_text(encoding="utf-8"))
+    assert list(contact) == ["email", "phone"]
+    assert contact["email"] == "camille.martin@example.com"
+
+
+def test_a_skipped_line_shows_no_contact_detail(folder, capsys):
+    replace(
+        PROFIL_PATH,
+        "- Nom : Martin",
+        "- Tel : 06 00 00 00 00\n- Mel : camille@example.com\n- Nom : Martin",
+    )
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "« - Tel : [téléphone] »" in out
+    assert "« - Mel : [email] »" in out
+
+
 def test_the_accents_are_readable_in_the_file(folder):
     main([])
     assert "École Exemple" in PROFILE_PATH.read_text(encoding="utf-8")
@@ -107,6 +130,7 @@ def test_every_unreadable_file_is_listed_and_the_former_result_deleted(folder, c
     assert "user_data/profil.md : fichier introuvable" in captured.err
     assert "user_data/projets.md, ligne 1 : " in captured.err
     assert not PROFILE_PATH.exists()
+    assert not CONTACT_PATH.exists()
 
 
 def test_the_profile_files_are_never_changed(folder):
