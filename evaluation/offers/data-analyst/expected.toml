@@ -1,0 +1,37 @@
+# This offer has no section for its requirements: its tasks are the only place
+# where it says what it needs.
+
+tolerated = []
+
+[[skills]]
+names = ["SQL"]
+level = "required"
+
+[[skills]]
+names = ["Power BI"]
+level = "required"
+
+[[skills]]
+names = ["qualité des données"]
+level = "required"
+
+[[skills]]
+names = ["Python"]
+level = "required"
+
+# Three different subjects, not a choice between tools.
+[[skills]]
+names = ["CI/CD"]
+level = "required"
+
+[[skills]]
+names = ["conteneurisation"]
+level = "required"
+
+[[skills]]
+names = ["orchestration"]
+level = "required"
+
+[[skills]]
+names = ["Excel"]
+level = "plus"

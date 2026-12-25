@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | `uv run read-profile` | Python | `user_data/work/profile.json`, the profile as corrected by the user |
 | Text of the offer, pasted by the user or read from its link | The skill, or `uv run fetch-offer` | `user_data/work/offer.txt`, the text of the offer without the rest of the page |
-| Facts of the offer | AI | `user_data/work/offer_facts.json` |
+| Facts of the offer | AI, with the rules of [`offer-reading.md`](../.claude/skills/shared/offer-reading.md) | `user_data/work/offer_facts.json` |
 | `uv run analyse-offer` | Python | Checks the facts, computes the score, creates the folder, shows the analysis |
 | `uv run decide-offer <folder> apply` or `discard` | Python, after the user's answer | The decision, in `analysis.json` |
 
@@ -49,7 +49,7 @@ The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_gr
 
 | Component | Points | Rule |
 | --- | --- | --- |
-| Skills | 40 | The skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus), each one by its best proof (see below). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool, and a whole discipline (DataOps, data architecture) only when the profile names it. |
+| Skills | 40 | The skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus), each one by its best proof (see below). When the offer gives a choice, one skill is enough, and Python takes the best proven one of the profile. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is not covered by a similar tool, unless the offer only gives examples of a family ("BI tools such as Looker" is covered by Power BI), and a whole discipline (DataOps, data architecture) only when the profile names it. |
 | Experience | 20 | From the years missing, see below. Not counted when no number of years is asked or when juniors are accepted. |
 | Business asset | 10 | 10 when the offer names the sector or the function of an experience outside the technical field, 5 when it asks for a general business sense that the experience shows, 0 when it asks for a sector or a function that the profile does not have. Not counted when it asks for nothing of the kind. The AI must quote the offer and cite the experience. A personal quality never counts. |
 | Language | 5 | When every language asked is mastered at the level asked, otherwise 0. An offer written in another language than the one of the user asks for this language, even when it does not say so. Not counted when no other language is asked. |
@@ -140,7 +140,7 @@ The answer is written with the cover letter (#28): the agent asks the user wheth
 
 Every problem is listed at once, for the AI to fix, and nothing is written before the facts are right.
 
-Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree written in words ("Master") are not compared. The code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them. For the same reason, two analyses of one offer can differ by a few points.
+Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree written in words ("Master") are not compared. The code cannot check a judgment, such as the level of a skill (required or a plus), a language level, or the field of an experience. The reasons are shown so that the user can correct them. For the same reason, two analyses of one offer can differ by a few points: [`offer-readings.md`](offer-readings.md) explains how this is measured.
 
 ## The folder of an application
 

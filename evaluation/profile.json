@@ -1,0 +1,199 @@
+{
+  "front_matter": {
+    "profil": {
+      "schema_version": 1,
+      "interface_language": "fr",
+      "archive_date": "2026-12-01",
+      "generated_on": "2026-12-01",
+      "reviewed": true
+    },
+    "experiences": {
+      "schema_version": 1,
+      "interface_language": "fr",
+      "archive_date": "2026-12-01",
+      "generated_on": "2026-12-01",
+      "reviewed": true
+    },
+    "projects": {
+      "schema_version": 1,
+      "interface_language": "fr",
+      "archive_date": "2026-12-01",
+      "generated_on": "2026-12-01",
+      "reviewed": true
+    }
+  },
+  "identity": {
+    "first_name": "Camille",
+    "last_name": "Exemple",
+    "title_fr": "Data Analyst",
+    "title_en": "Data Analyst",
+    "linkedin_url": null,
+    "portfolio": null,
+    "github_url": null
+  },
+  "search": {
+    "target_roles": [
+      "Data Analyst",
+      "Analytics Engineer"
+    ],
+    "contract_types": [
+      "CDI"
+    ],
+    "remote": "hybride",
+    "availability": null,
+    "long_term_ambition": null,
+    "not_wanted": null,
+    "search_zones": [
+      {
+        "zone": "Lyon et alentours",
+        "cv_location": "Lyon"
+      }
+    ]
+  },
+  "positioning": {
+    "summary": null,
+    "strengths_fr": null,
+    "strengths_en": null
+  },
+  "education": [
+    {
+      "school": "École Exemple",
+      "degree": "Licence professionnelle",
+      "field": "Statistiques",
+      "start": "2021",
+      "end": "2022",
+      "details": null
+    }
+  ],
+  "skills": [
+    {
+      "skill_fr": "SQL",
+      "skill_en": "SQL",
+      "featured": true
+    },
+    {
+      "skill_fr": "Python",
+      "skill_en": "Python",
+      "featured": true
+    },
+    {
+      "skill_fr": "Power BI",
+      "skill_en": "Power BI",
+      "featured": true
+    },
+    {
+      "skill_fr": "Excel",
+      "skill_en": "Excel",
+      "featured": false
+    },
+    {
+      "skill_fr": "dbt",
+      "skill_en": "dbt",
+      "featured": false
+    },
+    {
+      "skill_fr": "Qualité des données",
+      "skill_en": "Data Quality",
+      "featured": false
+    },
+    {
+      "skill_fr": "GitHub Actions",
+      "skill_en": "GitHub Actions",
+      "featured": false
+    },
+    {
+      "skill_fr": "Docker",
+      "skill_en": "Docker",
+      "featured": false
+    },
+    {
+      "skill_fr": "Snowflake",
+      "skill_en": "Snowflake",
+      "featured": false
+    },
+    {
+      "skill_fr": "API",
+      "skill_en": "API",
+      "featured": false
+    }
+  ],
+  "certifications": [],
+  "languages": [
+    {
+      "language": "Français",
+      "proficiency_fr": "Langue maternelle",
+      "proficiency_en": "Native"
+    },
+    {
+      "language": "Anglais",
+      "proficiency_fr": "Courant",
+      "proficiency_en": "Fluent"
+    }
+  ],
+  "volunteering": [],
+  "references_on_request": false,
+  "style": {
+    "style_sources": null,
+    "style_portrait": null
+  },
+  "misc": [],
+  "experiences": [
+    {
+      "id": "exemple-distribution-2024-01",
+      "company": "Exemple Distribution",
+      "job_title_fr": "Data Analyst",
+      "job_title_en": "Data Analyst",
+      "location_fr": "Lyon",
+      "location_en": "Lyon",
+      "start": "2024-01",
+      "end": "2026-06",
+      "do_not_cite": [],
+      "full_text": "Tableaux de bord Power BI pour 12 magasins, requêtes SQL sur Snowflake et contrôles de la qualité des données en Python.",
+      "bullets": [
+        {
+          "id": "tableaux-de-bord",
+          "fr": "Création de tableaux de bord Power BI pour 12 magasins",
+          "en": "Built Power BI dashboards for 12 stores"
+        }
+      ]
+    },
+    {
+      "id": "hotel-exemple-2019-05",
+      "company": "Hôtel Exemple",
+      "job_title_fr": "Réceptionniste",
+      "job_title_en": "Receptionist",
+      "location_fr": "Lyon",
+      "location_en": "Lyon",
+      "start": "2019-05",
+      "end": "2021-08",
+      "do_not_cite": [],
+      "full_text": "Accueil des clients et suivi des réservations.",
+      "bullets": [
+        {
+          "id": "accueil",
+          "fr": "Accueil des clients et suivi des réservations",
+          "en": "Welcomed guests and managed bookings"
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "suivi-des-ventes",
+      "name_fr": "Suivi des ventes",
+      "name_en": "Sales tracking",
+      "start": "2025-01",
+      "end": "2025-03",
+      "url": null,
+      "stack": [
+        "dbt",
+        "Docker",
+        "GitHub Actions"
+      ],
+      "do_not_cite": [],
+      "full_text": "Pipeline dbt testé avec GitHub Actions et lancé dans Docker.",
+      "summary_fr": "Pipeline dbt testé et automatisé",
+      "summary_en": "Tested and automated dbt pipeline"
+    }
+  ]
+}

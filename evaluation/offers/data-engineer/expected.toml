@@ -1,0 +1,34 @@
+# Never counted: AI. An interest is not a skill.
+
+tolerated = []
+
+[[skills]]
+names = ["Python"]
+level = "required"
+
+[[skills]]
+names = ["SQL"]
+level = "required"
+
+# One need, three means: one of them is enough.
+[[skills]]
+names = ["APIs", "webhooks", "file transfers"]
+level = "required"
+
+[[skills]]
+names = ["Snowflake", "BigQuery", "Redshift"]
+level = "required"
+
+# "a big plus"
+[[skills]]
+names = ["Terraform"]
+level = "recommended"
+
+[[skills]]
+names = ["Docker"]
+level = "plus"
+
+# Named only in the presentation of the team.
+[[skills]]
+names = ["Databricks"]
+level = "plus"

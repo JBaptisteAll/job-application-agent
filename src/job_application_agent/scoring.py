@@ -29,7 +29,8 @@ Rules applied by the code:
 - **only what the offer asks is scored** (issue #117): a criterion that it does
   not mention leaves the calculation. The points of the others are brought back
   to 100. An offer that cites no skill gets no score;
-- several `names` are a choice given by the offer: one of them is enough;
+- several `names` are a choice given by the offer: one of them is enough, and
+  the best proven one is taken (`with_best_choices`);
 - a skill counts by its best proof: an experience, a project, or the list of
   skills only (`[skills.proof]`);
 - what the AI links to the profile must exist in the profile: an unknown
@@ -231,18 +232,9 @@ def missing_skills(
     ]
 
 
-def skill_proofs(
-    facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
-) -> dict[str, str]:
-    """The best proof of each skill asked that the profile has.
-
-    The key is the name in the profile, as given by the AI. A skill is looked
-    for under all its names: the French and the English one, and the one of the
-    offer. When the offer gives a choice, only a name found in the one of the
-    profile is the same skill: "Azure" for "Microsoft Azure", never "AWS".
-    """
-    known = profile_skills(profile)
-    texts = {
+def proof_texts(profile: dict[str, Any]) -> dict[str, str]:
+    """The texts where a skill can be proven, by kind of proof."""
+    return {
         "experience": all_texts(
             [
                 entry.get(key)
@@ -254,28 +246,77 @@ def skill_proofs(
             [entry.get(key) for entry in profile["projects"] for key in PROJECT_TEXTS]
         ),
     }
-    proofs = {}
+
+
+def find_proof(
+    owned: str, offered: list[str], profile: dict[str, Any], texts: dict[str, str]
+) -> str:
+    """The best proof of a skill of the profile, for these names of the offer."""
+    names = {
+        owned,
+        *(name for name in offered if len(offered) == 1 or mentions(name, owned)),
+    }
+    for item in profile["skills"]:
+        both = {item["skill_fr"], item["skill_en"]} - {None}
+        if normalized(owned) in map(normalized, both):
+            names |= both
+    found = [
+        place
+        for place, text in texts.items()
+        if any(names_skill(name, text) for name in names)
+    ]
+    return min([*found, "listed"], key=PROOFS.index)
+
+
+def with_best_choices(facts: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any]:
+    """The facts, each choice of the offer linked to the best proven skill.
+
+    For "AWS, GCP or Azure", the AI linked AWS once and Azure twice, and the
+    score of one offer moved by 6 points (#32). When the profile has several of
+    them, Python takes the best proven, then the first one of the offer.
+    """
+    known, texts = profile_skills(profile), proof_texts(profile)
+    skills = []
+    for skill in facts["skills"]:
+        owned, offered = skill["profile_skill"], skill["names"]
+        if len(offered) > 1 and normalized(owned or "") in known:
+            named = [
+                item["skill_fr"] or item["skill_en"]
+                for name in offered
+                for item in profile["skills"]
+                if mentions(name, item["skill_fr"]) or mentions(name, item["skill_en"])
+            ]
+            best = min(
+                [*named, owned],
+                key=lambda name: PROOFS.index(
+                    find_proof(name, offered, profile, texts)
+                ),
+            )
+            skill = skill | {"profile_skill": best}
+        skills.append(skill)
+    return facts | {"skills": skills}
+
+
+def skill_proofs(
+    facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
+) -> dict[str, str]:
+    """The best proof of each skill asked that the profile has.
+
+    The key is the name in the profile, as given by the AI. A skill is looked
+    for under all its names: the French and the English one, and the one of the
+    offer. When the offer gives a choice, only a name found in the one of the
+    profile is the same skill: "Azure" for "Microsoft Azure", never "AWS".
+    """
+    known = profile_skills(profile)
+    texts = proof_texts(profile)
+    proofs: dict[str, str] = {}
     for skill in asked_skills(facts["skills"], grid["skills"]["weights"]):
         owned = skill["profile_skill"]
         if normalized(owned or "") not in known:
             continue
-        offered = skill["names"]
-        names = {
-            owned,
-            *(name for name in offered if len(offered) == 1 or mentions(name, owned)),
-        }
-        for item in profile["skills"]:
-            both = {item["skill_fr"], item["skill_en"]} - {None}
-            if normalized(owned) in map(normalized, both):
-                names |= both
-        found = [
-            place
-            for place, text in texts.items()
-            if any(names_skill(name, text) for name in names)
-        ]
         # One skill may answer two needs of the offer: its best proof is kept.
-        best = [*found, proofs.get(owned, "listed"), "listed"]
-        proofs[owned] = min(best, key=PROOFS.index)
+        found = find_proof(owned, skill["names"], profile, texts)
+        proofs[owned] = min(found, proofs.get(owned, "listed"), key=PROOFS.index)
     return proofs
 
 

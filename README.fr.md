@@ -85,6 +85,10 @@ Dès lors, un commit qui échoue à une vérification est bloqué. Corrigez le p
 
 Le modèle de CV est `src/job_application_agent/templates/cv_template.docx`. Il peut être modifié dans Word : tapez chaque balise `{{ ... }}` ou `{% ... %}` d'un seul trait, sans changer sa mise en forme au milieu, puis lancez les tests pour vérifier que toutes les balises fonctionnent encore.
 
+## Mesurer la lecture des offres
+
+Dans Claude Code, `/test-lecture public` lit trois fois chaque offre inventée et compare le résultat avec les réponses attendues. À lancer après un changement des consignes de lecture : voir [docs/offer-readings.md](docs/offer-readings.md) (en anglais).
+
 ## Contribuer
 
 Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais) avant d'ouvrir une pull request, et [SECURITY.md](SECURITY.md) pour signaler une vulnérabilité.

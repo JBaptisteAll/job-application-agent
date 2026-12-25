@@ -1,0 +1,19 @@
+Exemple Voyages
+Analytics Engineer F/H
+CDI
+Paris
+Télétravail : 2 jours par semaine
+Les compétences que l'on cherche
+Communication
+Hadoop
+
+Vos missions
+Construire les modèles de données de l'équipe marketing.
+Documenter ces modèles dans Confluence.
+
+Profil recherché
+3 ans d'expérience en data.
+Solides connaissances de SQL, dbt et Airflow.
+Maîtrise de Python (traitement de données, APIs).
+Un outil de BI (Power BI, Tableau ou Looker).
+Sensibilité au machine learning (mise en production, suivi des modèles).

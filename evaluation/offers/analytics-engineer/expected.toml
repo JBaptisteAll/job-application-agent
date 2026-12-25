@@ -1,0 +1,41 @@
+# Never counted: Hadoop (a tag of the website, not the offer itself), and what the
+# parentheses only explain (traitement de données, mise en production, suivi des
+# modèles).
+
+tolerated = []
+
+[[skills]]
+names = ["SQL"]
+level = "required"
+
+[[skills]]
+names = ["dbt"]
+level = "required"
+
+[[skills]]
+names = ["Airflow"]
+level = "required"
+
+[[skills]]
+names = ["Python"]
+level = "required"
+
+# A skill of its own, in the parentheses of Python.
+[[skills]]
+names = ["APIs"]
+level = "required"
+
+# One of them is enough.
+[[skills]]
+names = ["Power BI", "Tableau", "Looker"]
+level = "required"
+
+# Named only in the tasks of the role.
+[[skills]]
+names = ["Confluence"]
+level = "plus"
+
+# « Sensibilité » asks for less than a skill.
+[[skills]]
+names = ["machine learning"]
+level = "plus"

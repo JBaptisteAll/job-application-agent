@@ -11,6 +11,7 @@ from job_application_agent.scoring import (
     duration,
     load_grid,
     score_offer,
+    with_best_choices,
 )
 
 TODAY = date(2026, 12, 15)
@@ -233,6 +234,33 @@ def test_skills_are_weighted_by_level():
 def test_one_skill_is_enough_when_the_offer_gives_a_choice():
     skills = [skill("SQL/BigQuery", "required", "sql")]
     assert part("skills", skills=skills).points == 40
+
+
+@pytest.mark.parametrize("linked", ["AWS", "Microsoft Azure"])
+def test_the_best_proven_skill_of_a_choice_is_taken(linked):
+    # The AI linked one, then the other: the score must not change (#32).
+    profile = copy.deepcopy(PROFILE)
+    profile["skills"] += [
+        {"skill_fr": "AWS", "skill_en": "AWS"},
+        {"skill_fr": "Microsoft Azure", "skill_en": "Microsoft Azure"},
+    ]
+    profile["experiences"][0]["full_text"] = "Data lake sur Azure"
+    facts = {"skills": [skill("AWS/GCP/Azure", "required", linked)]}
+    chosen = with_best_choices(facts, profile)["skills"][0]
+    assert chosen["profile_skill"] == "Microsoft Azure"
+    assert facts["skills"][0]["profile_skill"] == linked
+
+
+def test_a_choice_without_a_link_or_a_single_name_is_not_changed():
+    # "Looker or Metabase" covered by Power BI: no other name to choose from.
+    facts = {
+        "skills": [
+            skill("Looker/Metabase", "required", "SQL"),
+            skill("Kafka/SQL", "required"),
+            skill("SQL", "required", "SQL"),
+        ]
+    }
+    assert with_best_choices(facts, PROFILE) == facts
 
 
 def test_the_english_name_of_a_skill_is_accepted():
