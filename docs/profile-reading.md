@@ -10,7 +10,7 @@ The command never changes the three files. It is run again at the start of each 
 
 1. **The user's version is the only one.** What the user corrected, added or deleted is what the next steps see.
 2. **Nothing hidden or missing gets through.** No placeholder, hidden value or hidden entry is ever in the result.
-3. **Guide, never block.** A line that is not understood is skipped and listed, with its file and line number. `reviewed: false` never stops the reading.
+3. **Guide, never block.** A line that is not understood is skipped and listed, with its file and line number. `reviewed: false` never stops the reading: when a file is not reviewed, or has values to complete, the command ends with one line that says so, and `uv run check-ready` gives the details.
 4. **One source for the labels.** The French labels are those of `write-profile` (`LABELS_FR`). The result uses their fixed English keys.
 
 ## What is left out

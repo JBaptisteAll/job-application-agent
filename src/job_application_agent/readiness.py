@@ -16,6 +16,10 @@ advice that says what the user gains by fixing it, and the line where to
 look. A placeholder never ends up in a CV: the generation leaves the value
 or the point out.
 
+`/candidature` shows a short version of this list at its first step, printed by
+`read-profile`, and repeats in its final summary that the profile is not
+reviewed (issue #107).
+
 The "About this file" text at the top of each file mentions the
 placeholders to explain them: lines starting with `>` are skipped.
 
@@ -56,6 +60,7 @@ ADVICE_PORTRAIT = (
 )
 
 MISSING_FILE = "fichier absent"
+NOT_REVIEWED = "pas encore relu"
 PORTRAIT_TITLE = f"### {LABELS_FR['style_portrait']} "
 
 # Line numbers shown for one placeholder, so the message stays short.
@@ -69,6 +74,8 @@ class Gap:
     file: str
     message: str
     advice: str
+    # The values left to complete, for the short version.
+    values: int = 0
 
     def __str__(self) -> str:
         return f"- {self.file} : {self.message}\n  → {self.advice}"
@@ -121,10 +128,11 @@ def file_gaps(path: Path, name: str) -> list[Gap]:
     """Every gap of one profile file, shown to the user as `name`."""
     if not path.exists():
         return [Gap(name, MISSING_FILE, ADVICE_MISSING_FILE)]
-    text = path.read_text(encoding="utf-8")
+    # Some editors on Windows add an invisible mark (BOM) at the start.
+    text = path.read_text(encoding="utf-8-sig")
     gaps = []
     if not is_reviewed(text):
-        gaps.append(Gap(name, "pas encore relu", ADVICE_NOT_REVIEWED))
+        gaps.append(Gap(name, NOT_REVIEWED, ADVICE_NOT_REVIEWED))
     portrait = empty_portrait_line(text)
     for placeholder, advice in (
         (TO_COMPLETE, ADVICE_TO_COMPLETE),
@@ -133,10 +141,10 @@ def file_gaps(path: Path, name: str) -> list[Gap]:
         lines = [n for n in placeholder_lines(text, placeholder) if n != portrait]
         if lines:
             message = f"{len(lines)} {placeholder} ({lines_label(lines)})"
-            gaps.append(Gap(name, message, advice))
+            gaps.append(Gap(name, message, advice, len(lines)))
     if portrait is not None:
         message = f"portrait de style vide ({lines_label([portrait])})"
-        gaps.append(Gap(name, message, ADVICE_PORTRAIT))
+        gaps.append(Gap(name, message, ADVICE_PORTRAIT, 1))
     return gaps
 
 
@@ -145,6 +153,24 @@ def find_gaps(root: Path = Path(".")) -> list[Gap]:
     return [
         gap for path in PROFILE_FILES for gap in file_gaps(root / path, path.as_posix())
     ]
+
+
+def short_message(gaps: list[Gap]) -> str | None:
+    """The gaps in one line, for the start of an application, or None."""
+    unreviewed = [Path(gap.file).name for gap in gaps if gap.message == NOT_REVIEWED]
+    values = sum(gap.values for gap in gaps)
+    parts = []
+    if unreviewed:
+        parts.append(f"Profil pas encore relu : {', '.join(unreviewed)}.")
+    if values:
+        counted = f"{values} valeur{'s' if values > 1 else ''} à compléter"
+        if unreviewed:
+            parts.append(f"Il reste aussi {counted}.")
+        else:
+            parts.append(f"Il reste {counted} dans ton profil.")
+    if not parts:
+        return None
+    return " ".join([*parts, "Tu peux continuer. Détail : `uv run check-ready`."])
 
 
 def main(argv: list[str] | None = None) -> int:

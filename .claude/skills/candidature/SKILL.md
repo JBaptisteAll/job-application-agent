@@ -27,7 +27,7 @@ You analyse one job offer before the user decides to apply (issue #29). You read
 
 Run `uv run read-profile`.
 
-- Exit code 0: go on to step 2. If it lists lines under `À vérifier dans tes fichiers`, show them as they are first: these lines are not used.
+- Exit code 0: go on to step 2. If it lists lines under `À vérifier dans tes fichiers`, show them as they are first: these lines are not used. If its last line says that the profile is not reviewed or has values to complete, show it as it is, once, and go on: never ask the user to correct their profile first.
 - A file is missing (`fichier introuvable`): the profile is not there yet. Say that the first use goes through `/init-profil`, and stop.
 - Any other error: show the message as it is, and stop.
 

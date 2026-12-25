@@ -9,6 +9,7 @@ from job_application_agent.readiness import (
     lines_label,
     main,
     placeholder_lines,
+    short_message,
 )
 
 ABOUT = (
@@ -107,6 +108,44 @@ def test_every_gap_comes_with_an_advice(folder):
     gaps = find_gaps(folder.parent)
     assert len(gaps) == 4
     assert all(gap.advice for gap in gaps)
+
+
+def test_a_file_saved_with_an_invisible_mark_is_read(folder):
+    # Some editors on Windows add it (BOM): a reviewed file looked unreviewed.
+    (folder / "profil.md").write_text(profile_file(), encoding="utf-8-sig")
+    assert find_gaps(folder.parent) == []
+
+
+@pytest.mark.parametrize(
+    ("profil", "projets", "expected"),
+    [
+        (("true", "Texte.\n"), ("true", "Texte.\n"), None),
+        (
+            ("false", "Texte.\n"),
+            ("true", "Texte.\n"),
+            "Profil pas encore relu : profil.md. ",
+        ),
+        (
+            ("false", "- Ville : [À COMPLÉTER]\n"),
+            ("false", "- Gain : [CHIFFRE ?]\n"),
+            (
+                "Profil pas encore relu : profil.md, projets.md. Il reste aussi 2 valeurs "
+                "à compléter. "
+            ),
+        ),
+        (
+            ("true", "- Ville : [À COMPLÉTER]\n"),
+            ("true", "Texte.\n"),
+            "Il reste 1 valeur à compléter dans ton profil. ",
+        ),
+    ],
+)
+def test_the_short_message_takes_one_line(folder, profil, projets, expected):
+    (folder / "profil.md").write_text(profile_file(*profil), encoding="utf-8")
+    (folder / "projets.md").write_text(profile_file(*projets), encoding="utf-8")
+    if expected:
+        expected += "Tu peux continuer. Détail : `uv run check-ready`."
+    assert short_message(find_gaps(folder.parent)) == expected
 
 
 # --- Command -----------------------------------------------------------------------
