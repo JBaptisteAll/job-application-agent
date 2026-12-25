@@ -6,15 +6,15 @@
   "year": "2026",
   "title_fr": "Job Application Agent",
   "title_en": "Job Application Agent",
-  "summary_fr": "Agent Claude qui génère un CV et une lettre de motivation à partir d'une archive LinkedIn, puis les personnalise pour chaque offre d'emploi, avec relecture humaine.",
-  "summary_en": "Claude agent that generates a CV and a cover letter from a LinkedIn archive, then tailors them to each job offer, with human review.",
-  "body_fr": "Le problème : adapter son CV et sa lettre de motivation à chaque offre est long et répétitif, et le copier-coller finit par produire des candidatures génériques.\n\nLa solution : un agent construit entièrement avec Claude, **sans code applicatif**. Tout repose sur des skills et des instructions : l'agent lit une archive LinkedIn comme source unique du parcours, analyse l'offre visée, puis rédige un CV et une lettre de motivation ciblés.\n\n**Relecture humaine** : rien ne part sans validation. L'agent propose, je relis et je corrige avant tout envoi.",
-  "body_en": "The problem: tailoring a CV and a cover letter to every job offer is slow and repetitive, and copy-pasting ends up producing generic applications.\n\nThe solution: an agent built entirely with Claude, **with no application code**. Everything relies on skills and instructions: the agent reads a LinkedIn archive as the single source of truth for the career history, analyzes the target offer, then drafts a targeted CV and cover letter.\n\n**Human review**: nothing goes out without validation. The agent drafts, I review and correct before anything is sent.",
+  "summary_fr": "Un agent qui adapte le CV et la lettre de motivation à chaque offre d'emploi : l'IA propose, Python vérifie, l'humain décide.",
+  "summary_en": "An agent that tailors the CV and the cover letter to each job offer: the AI proposes, Python checks, the human decides.",
+  "body_fr": "**Le problème** : adapter son CV et sa lettre à chaque offre prend du temps. Une IA va plus vite, mais elle peut inventer une compétence ou un chiffre.\n\n**La solution** : Claude lit l'offre et rédige les textes à partir d'un profil issu de LinkedIn et corrigé par l'utilisateur. Python calcule une note sur 7 critères, contrôle les chiffres et les compétences, puis crée les documents. Rien n'est envoyé automatiquement.\n\n**Ma part** : j'ai conçu l'outil, tranché chaque choix et testé sur de vraies offres. Le code a été écrit avec l'aide de Claude, et plus de 1 300 tests automatiques le vérifient.",
+  "body_en": "**The problem**: tailoring a CV and a cover letter to each offer takes time. An AI is faster, but it can invent a skill or a number.\n\n**The solution**: Claude reads the offer and writes the texts from a profile that comes from LinkedIn and is corrected by the user. Python computes a score on 7 criteria, checks the numbers and the skills, then creates the documents. Nothing is sent automatically.\n\n**My part**: I designed the tool, made every decision and tested it on real offers. The code was written with the help of Claude, and more than 1,300 automated tests check it.",
   "metrics": [
-    { "label": "approche", "value": "100% Claude" },
-    { "label": "source", "value": "Archive LinkedIn" },
-    { "label": "sorties", "value": "CV + lettre" }
+    { "label": "tests auto", "value": "1 300+" },
+    { "label": "critères notés", "value": "7" },
+    { "label": "envois auto", "value": "0" }
   ],
-  "mermaid": "flowchart LR\n  A[Archive LinkedIn] --> AG[Agent Claude + skills]\n  O[Offre d'emploi] --> AG\n  AG --> CV[CV ciblé]\n  AG --> L[Lettre de motivation]\n  CV --> R[Relecture humaine]\n  L --> R",
-  "bot_description": "Agent construit entièrement avec Claude (skills et instructions, sans code applicatif) : il génère un CV et une lettre de motivation à partir d'une archive LinkedIn et les personnalise pour chaque offre, avec relecture humaine avant envoi."
+  "mermaid": "flowchart LR\n  A[Archive LinkedIn] --> P[Profil corrigé]\n  P --> F[Claude lit l'offre]\n  O[Offre d'emploi] --> F\n  F --> N[Python calcule la note]\n  N --> D{L'utilisateur décide}\n  D --> T[Claude rédige]\n  T --> V[Python vérifie]\n  V --> R[CV et lettre à relire]",
+  "bot_description": "Agent qui adapte le CV et la lettre de motivation à chaque offre d'emploi, à partir d'un profil issu de LinkedIn. Claude lit l'offre et rédige, Python calcule la note, vérifie les chiffres et les compétences et crée les documents, et l'utilisateur décide. Rien n'est envoyé automatiquement. JB a conçu l'outil, et le code a été écrit avec l'aide de Claude."
 }
