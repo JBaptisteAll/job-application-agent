@@ -6,7 +6,8 @@ holds nothing that is absent from the offer or from the profile:
 
 - every key is there, with the expected type;
 - a skill is named as it is written in the offer;
-- every other fact comes with a quote, found word for word in the offer;
+- every other fact comes with a quote, found word for word in the offer. The
+  years and the degree are compared with it (`offer_proofs.py`, #99);
 - a skill, a language, a zone, an experience or a project linked to the
   profile exists in the profile, and a strength only gives its figures.
 
@@ -42,10 +43,16 @@ Messages are in French for now. English texts are tracked in #55.
 """
 
 import json
+import re
 from typing import Any
 
 from job_application_agent.fact_checks import invented_numbers
 from job_application_agent.found_skills import mentions
+from job_application_agent.offer_proofs import (
+    degree_problem,
+    forgotten,
+    years_problem,
+)
 from job_application_agent.onboarding_answers import CONTRACT_TYPES, REMOTE_CHOICES
 from job_application_agent.profile_reader import normalized
 from job_application_agent.scoring import LEVELS, SIGNALS, profile_skills
@@ -161,7 +168,11 @@ class Checker:
             return
         if not self.text(value, place):
             return
-        if normalized(value).strip(' "«».…') not in self.compared_offer:
+        text = normalized(value).strip(' "«».…')
+        # "…" or "de" is in every offer. "CDI" is the shortest useful quote.
+        if not re.search(r"\w{3}", text):
+            self.add(place, f"citation trop courte pour prouver un fait : « {value} »")
+        elif text not in self.compared_offer:
             self.add(place, f"citation absente de l'offre : « {value} »")
 
 
@@ -330,6 +341,13 @@ def check_quotes(facts: dict[str, Any], check: Checker) -> None:
     }
     for key in QUOTES:
         check.quote(quotes[key], f"quotes.{key}", needed=bool(needed[key]))
+    found = {
+        "experience": years_problem(experience["years"], quotes["experience"]),
+        "degree": degree_problem(degree["required"], quotes["degree"]),
+    }
+    for key, message in found.items():
+        if message:
+            check.add(f"quotes.{key}", message)
 
 
 def check_message(facts: dict[str, Any], check: Checker, hidden: str) -> None:
@@ -384,7 +402,7 @@ def check_offer_facts(
 # --- Alerts -------------------------------------------------------------------
 
 
-def alerts(facts: dict[str, Any], profile: dict[str, Any]) -> list[str]:
+def alerts(facts: dict[str, Any], profile: dict[str, Any], offer: str) -> list[str]:
     """What the user should know before deciding. No effect on the score."""
     search = profile["search"]
     found = []
@@ -409,4 +427,4 @@ def alerts(facts: dict[str, Any], profile: dict[str, Any]) -> list[str]:
         f"l'annonce se contredit : {item['reason']} (« {item['quote']} »)"
         for item in facts["contradictions"]
     ]
-    return found
+    return found + forgotten(facts, offer)

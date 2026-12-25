@@ -126,6 +126,7 @@ def find_gaps(
 def build_analysis(
     facts: dict[str, Any],
     profile: dict[str, Any],
+    offer: str,
     grid: dict[str, Any],
     today: date,
 ) -> dict[str, Any]:
@@ -148,7 +149,7 @@ def build_analysis(
         },
         "strengths": facts["strengths"],
         "gaps": [] if score is None else find_gaps(facts, profile, grid, score),
-        "alerts": alerts(facts, profile),
+        "alerts": alerts(facts, profile, offer),
         "message_to_ai": facts["message_to_ai"],
         "decision": None,
         "facts": facts,
@@ -342,7 +343,7 @@ def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
         raise AnalysisError(
             f"Faits à corriger dans {OFFER_FACTS_PATH.as_posix()} :\n{listed}"
         )
-    analysis = build_analysis(facts, profile, load_grid(), today)
+    analysis = build_analysis(facts, profile, offer, load_grid(), today)
     folder = choose_folder(offer, facts, today, again)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / OFFER_NAME).write_text(offer, encoding="utf-8")
