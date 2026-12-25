@@ -63,9 +63,30 @@ level = "plus"
 
 `level` is `required`, `recommended` or `plus`. Each name is written as in the offer, and Python checks it.
 
+## Check the rules on new offers
+
+Offers used to correct the rules cannot tell whether these rules work elsewhere. After a change:
+
+1. put the offers already used apart, out of `user_data/evaluation/offers/`;
+2. add 2 or 3 offers never read before, from different sites, and write their expected answers;
+3. run `/test-lecture private` once, and change neither the rules nor the answers afterwards.
+
+From then on, these offers are known too: the next check needs others.
+
+## Results
+
+Measured on 25 December 2026 with Claude Opus 5.6. The first measure uses the rules of #99 and #117.
+
+| Offers | First measure | With the current rules |
+| --- | --- | --- |
+| 3 fictional offers | 9.2 skills out of 10 | 10 out of 10, no difference between the scores |
+| 5 real offers, used to correct the rules | 9.3 out of 10, up to 10 points of difference | 9.8 out of 10, no difference |
+| 3 real offers never read before | | 9.7 out of 10, up to 2 points of difference |
+
 ## Known limits
 
 - Three readings show a frequent problem, not a rare one. Two reports can differ by a few points with the same rules.
 - Rules corrected again and again on the same offers end up fitting these offers only. Add a new offer from time to time.
 - The expected answers cover the skills and their level. For the other facts, the report shows what changes, not what is wrong.
+- A name in `tolerated` never counts here, but it counts in the score. A long list of tools in an offer lowers the score even when it is well read.
 - It measures neither the CV nor the cover letter.
