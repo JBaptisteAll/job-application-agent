@@ -30,6 +30,22 @@ To delete every personal file and keep the `README.md` files, run from the repos
 git clean -fdX user_data/
 ```
 
+### What is sent to Anthropic
+
+The skills run in Claude Code. What Claude reads leaves your computer and is sent to Anthropic, which makes Claude.
+
+| Claude reads | Claude does not receive |
+| --- | --- |
+| Your name, your public links (LinkedIn, GitHub, portfolio), your experiences, education, skills, projects and the rest of your profile | Your phone and your email: Python takes them out of the work files, then adds them to the CV and the letter |
+| Your answers to the questions of `/init-profil` | Your LinkedIn export itself, with its messages and contacts |
+| The text of your recent posts and former cover letters, only if you choose them as a model for your style | The final Word and PDF files |
+| The job offers, and the texts of your applications | |
+
+- **`profil.md` still holds your phone and your email**, because this is where you correct them. The skills never ask Claude to read these lines, but nothing technical prevents it: do not give this file to Claude yourself.
+- **A link is opened only after you accept it.** Claude Code shows it to you first. Refuse it when it is not exactly the link of the offer.
+- **Your Claude account decides how long this data is kept**, and whether it can be used to train the models. See [how Claude Code uses data](https://code.claude.com/docs/en/data-usage) and your [privacy settings](https://claude.ai/settings/data-privacy-controls).
+- **Claude Code also keeps your conversations on your computer**, in `~/.claude/projects/`. The command above does not delete them.
+
 ## Development setup
 
 This repository uses [pre-commit](https://pre-commit.com) to run checks before every commit: formatting, linting, secret detection, and blocking of large or personal data files.
