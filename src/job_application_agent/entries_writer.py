@@ -62,6 +62,7 @@ LABELS_FR = {
     "url": "Lien",
     "stack": "Stack",
     "show": "Afficher",
+    "do_not_cite": "À ne pas citer",
     "full_text": "Texte complet",
     "bullets": "Banque de points",
     "summary_fr": "Résumé (FR)",
@@ -82,6 +83,8 @@ ABOUT_EXPERIENCES_FR = """\
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.
 > - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : tant qu'il en reste un, le point n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher une expérience ? Passe `Afficher : oui` à `Afficher : non`. Ne la supprime pas.
+> - Le **Texte complet** reste une source : l'agent peut y prendre un détail pour ta lettre, même s'il n'est dans aucun point.
+> - Un détail ne doit apparaître dans aucun CV ni aucune lettre ? Ajoute une ligne `- À ne pas citer : CTO` sous `Afficher`. Sépare plusieurs détails par un point-virgule.
 > - Ne modifie jamais les identifiants (`exemple-sa-2024-03`, `b1`…) : l'agent s'en sert pour retrouver chaque point.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
 >
@@ -96,6 +99,8 @@ ABOUT_PROJECTS_FR = """\
 > - Relis chaque résumé en français **et** en anglais. Tu peux le modifier ou le compléter.
 > - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule la phrase sans chiffre : tant qu'il en reste un, la phrase n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher un projet ? Passe `Afficher : oui` à `Afficher : non`. Ne le supprime pas.
+> - Le **Texte complet** reste une source : l'agent peut y prendre un détail pour ton CV ou ta lettre, même s'il n'est pas dans le résumé.
+> - Un détail ne doit apparaître dans aucun CV ni aucune lettre ? Ajoute une ligne `- À ne pas citer : CTO` sous `Afficher`. Sépare plusieurs détails par un point-virgule.
 > - Ne modifie jamais les identifiants (`suivi-ventes`…) : l'agent s'en sert pour retrouver chaque projet.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
 >

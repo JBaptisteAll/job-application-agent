@@ -24,6 +24,7 @@ The command never changes the three files. It is run again at the start of each 
 | `[CHIFFRE ?]` in a bullet point, in French or in English | The point is left out in both languages |
 | `[CHIFFRE ?]` or `[À COMPLÉTER]` in a long text (project summary, strengths, description…) | Only its sentence is left out |
 | `Afficher : non` | The experience or project is left out |
+| `À ne pas citer : CTO ; budget` | Kept apart in `do_not_cite`, so that no document holds these details |
 | `[NE PAS AFFICHER]` as the name of a skill, certification, language, miscellaneous item, school, organization, company or project | The whole row or entry is left out |
 
 Placeholders are recognised without their accents or capital letters, and without their brackets when they are the whole value. An answer to `Afficher` that is neither `oui` nor `non` hides the entry, with a warning: nothing the user meant to hide is ever shown.
@@ -70,8 +71,8 @@ Every key is always there: a missing value is `null`, a missing list is `[]`. Da
 | `references_on_request` | `true`, `false` or `null` |
 | `style` | `style_sources`, `style_portrait` |
 | `misc` | List of `misc_type`, `text_fr`, `text_en` |
-| `experiences` | List of `id`, `company`, `job_title_fr`, `job_title_en`, `location_fr`, `location_en`, `start`, `end`, `full_text`, `bullets` (list of `id`, `fr`, `en`) |
-| `projects` | List of `id`, `name_fr`, `name_en`, `start`, `end`, `url`, `stack` (list), `full_text`, `summary_fr`, `summary_en` |
+| `experiences` | List of `id`, `company`, `job_title_fr`, `job_title_en`, `location_fr`, `location_en`, `start`, `end`, `do_not_cite` (list), `full_text`, `bullets` (list of `id`, `fr`, `en`) |
+| `projects` | List of `id`, `name_fr`, `name_en`, `start`, `end`, `url`, `stack` (list), `do_not_cite` (list), `full_text`, `summary_fr`, `summary_en` |
 
 `full_text` and `positioning.summary` are the original LinkedIn texts. They serve to check the facts of what the AI writes, and are never copied as they are into a document.
 
@@ -89,6 +90,7 @@ Fictional extract:
       "location_en": "Lyon, France",
       "start": "2024-03",
       "end": "présent",
+      "do_not_cite": ["CTO"],
       "full_text": "Analyse des ventes pour trois équipes commerciales...",
       "bullets": [
         {

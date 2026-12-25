@@ -17,6 +17,13 @@ checks the body:
   company. Only the experiences and projects **shown on the CV** count;
 - a skill asked by the offer that the user does not have is **never named**:
   it goes in the generation summary only;
+- a sentence that names an experience or a project is compared with this entry:
+  a number of another entry is a problem, a skill of another entry is shown to
+  the user (#106);
+- a detail that the user marked `À ne pas citer` is a problem (#106);
+- a number that only the offer gives is shown to the user: "vos 25 agences" is
+  right, "j'ai géré 25 agences" is not, and code cannot tell them apart;
+- a name that the profile does not hold is shown to the user (#106);
 - no trap word, no forbidden sign, at most 3 paragraphs;
 - the rules of the user (`letter_rules.py`) give alerts, not problems.
 """
@@ -26,16 +33,25 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from job_application_agent.cover_letter import FIXED_TEXTS, MAX_BODY_PARAGRAPHS
-from job_application_agent.cv_content import profile_source
+from job_application_agent.cv_content import item_facts, profile_source
 from job_application_agent.document_checks import (
     all_texts,
     check_written,
+    details_not_to_cite,
     durations_to_check,
+    names_to_check,
     skill_names,
     trap_words_in,
     unknown_skills,
+    without_durations,
 )
-from job_application_agent.letter_rules import LetterRules, check_rules, without_names
+from job_application_agent.fact_checks import extract_numbers, invented_numbers
+from job_application_agent.letter_rules import (
+    LetterRules,
+    check_rules,
+    sentences,
+    without_names,
+)
 from job_application_agent.profile_reader import normalized
 
 # A CV can show a country, but a letter is not written "in France".
@@ -142,6 +158,59 @@ def names_absent_from_cv(text: str, profile: dict, shown: dict) -> list[str]:
     ]
 
 
+def _entry_names(entry: dict[str, Any]) -> list[str]:
+    """How a letter names an experience (its company) or a project."""
+    keys = ("company", "name_fr", "name_en")
+    return [entry[key] for key in keys if entry.get(key)]
+
+
+def check_links(
+    text: str,
+    shown: dict[str, Any],
+    given: str,
+    skills: dict[str, list[str]],
+) -> tuple[list[str], list[str]]:
+    """The facts of `text` linked to the wrong experience or project.
+
+    Only a sentence that names an entry can be checked. `given` holds what does
+    not belong to an entry: the offer and the rules of the user. Returns the
+    problems (a number of another entry) and the notes (a skill of another
+    entry, which may be right: "Après dix ans chez Exemple, je code en Python").
+    """
+    entries = [*shown["experiences"], *shown["projects"]]
+    sections = ("education", "certifications", "languages", "volunteering", "misc")
+    general = [item_facts(item) for section in sections for item in shown[section]]
+    problems: list[str] = []
+    notes: list[str] = []
+    for sentence in sentences(text):
+        named: list[dict[str, Any]] = []
+        labels: list[str] = []
+        for entry in entries:
+            found = [name for name in _entry_names(entry) if _names(name, sentence)]
+            if found:
+                named.append(entry)
+                labels += found[:1]
+        if not named:
+            continue
+        label = " et ".join(f"« {name} »" for name in dict.fromkeys(labels))
+        source = all_texts([item_facts(entry) for entry in named])
+        others = all_texts([item_facts(entry) for entry in entries])
+        numbers = invented_numbers(
+            without_durations(sentence), all_texts([source, general, given])
+        )
+        problems += [
+            f"le nombre {number} n'est pas dans tes textes sur {label}"
+            for number in numbers
+            if number in extract_numbers(others)
+        ]
+        notes += [
+            f"« {name} », dans la lettre, est dans une phrase sur {label}, mais tes "
+            "textes sur ce sujet ne le citent pas : est-ce vrai ?"
+            for name in unknown_skills(sentence, source, skills)
+        ]
+    return problems, notes
+
+
 def _given_by_offer(
     choices: dict[str, Any], key: str, offer: str, problems: list[str]
 ) -> str | None:
@@ -207,7 +276,11 @@ def build_letter(
     # wrote in their own rules. A skill may not: "Ne parle pas d'Airflow" does
     # not give Airflow to the user.
     source = all_texts([career, offer, rules.own_rules])
+    own_facts = all_texts([career, rules.own_rules])
     known_skills = skill_names(profile, facts)
+    # The whole profile: what the CV does not show is checked on its own.
+    given = [names, recruiter, city, cv["localisation"]]
+    known = all_texts([profile_source(profile), given])
     for number, text in enumerate(body, start=1):
         where = f"body[{number}]"
         compared = without_names(text, names)
@@ -222,14 +295,29 @@ def build_letter(
             for word in trap_words_in(text, analysis)
         ]
         messages += [
+            f"« {detail} » est marqué « À ne pas citer » : retire-le"
+            for detail in details_not_to_cite(text, profile)
+        ]
+        messages += [
             f"« {name} » n'est pas sur le CV"
             for name in names_absent_from_cv(compared, profile, shown)
         ]
+        link_problems, link_notes = check_links(
+            compared, shown, all_texts([offer, rules.own_rules]), known_skills
+        )
+        messages += link_problems
         problems += [f"{where} : {message}" for message in messages]
         result.notes += [
             f"Durée à vérifier dans la lettre : « {duration} »."
-            for duration in durations_to_check(text, source)
+            for duration in durations_to_check(text, own_facts)
         ]
+        result.notes += [
+            f"« {number} », dans la lettre, vient de l'offre et non de ton profil : "
+            "la phrase parle-t-elle bien de l'entreprise ?"
+            for number in invented_numbers(without_durations(compared), own_facts)
+        ]
+        result.notes += link_notes
+        result.notes += names_to_check("la lettre", text, known)
     if body:
         conclusion = FIXED_TEXTS[language]["conclusion"]
         result.alerts = check_rules(body, conclusion, language, rules, names)

@@ -10,14 +10,19 @@ hold:
 - a **skill** that the source does not name: another skill of the profile, or
   a skill asked by the offer that the user does not have. This is how a skill
   the user lacks never reaches a document;
+- a **detail** that the user marked `À ne pas citer` (#106), wherever it is;
 - a **sign** that no written text may hold: em dash, double space, bold or
   italic marks, placeholder.
 
 Unlike the number alerts of `check-texts` (#25), these are problems to fix:
 nobody reviewed these texts yet, and the AI can always remove a fact.
 
-Known limit: a tool that is neither in the profile nor in the offer is not
-recognised. The second reading (#28) and the user's review cover this case.
+A tool that is neither in the profile nor in the offer cannot be recognised as
+a tool without a list that would never be complete. `unknown_names` lists the
+words with a capital letter that the profile does not hold instead (#106).
+They are **shown to the user**, never refused: a name can be right and absent
+from the profile. Known limit: "pandas", or "Kafka" as the first word of a
+sentence, is not listed. The second reading (#28) covers this case.
 """
 
 import re
@@ -37,6 +42,32 @@ FORBIDDEN_SIGNS = [
 # "6 ans d'expérience" is often the sum of several positions: no source holds
 # this number, so the user checks it instead of the AI removing it.
 _DURATION = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ans|années|years)\b", re.IGNORECASE)
+# A word starts with a letter and may hold the signs of a tool: `C#`, `Node.js`.
+_WORD = re.compile(r"(?<!\w)[^\W\d_](?:[\w+#]|\.(?=\w))*")
+_SENTENCE_START = re.compile(r"(?<=[.!?:])\s+")
+# English writes these words with a capital letter: they are not names.
+_NOT_NAMES = {
+    "i",
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+}
 
 
 def all_texts(data: Any) -> str:
@@ -103,6 +134,73 @@ def unknown_skills(text: str, source: str, names: dict[str, list[str]]) -> list[
     ]
 
 
+def _looks_like_a_name(word: str, first: bool) -> bool:
+    """`Kafka`, `PySpark` or `n8n`. The first word of a sentence always has a
+    capital letter, so it needs another one, or a digit."""
+    if not first and word[0].isupper():
+        return True
+    return any(char.isupper() or char.isdigit() for char in word[1:])
+
+
+def unknown_names(text: str, source: str) -> list[str]:
+    """The words of `text` with a capital letter that `source` does not hold.
+
+    Words that follow each other are one name: "Monte Carlo". A final `s` does
+    not count, so "Engineers" is found in "Analytics Engineer".
+    """
+
+    def key(word: str) -> str:
+        return normalized(word).removesuffix("s")
+
+    known = {key(word) for word in _WORD.findall(source)}
+    found: list[str] = []
+    for sentence in _SENTENCE_START.split(text):
+        end = None
+        for number, match in enumerate(_WORD.finditer(sentence)):
+            word = match[0]
+            if (
+                not _looks_like_a_name(word, first=number == 0)
+                or normalized(word) in _NOT_NAMES
+                or key(word) in known
+            ):
+                continue
+            if end is not None and sentence[end : match.start()] == " ":
+                found[-1] += f" {word}"
+            else:
+                found.append(word)
+            end = match.end()
+    return list(dict.fromkeys(found))
+
+
+def names_to_check(where: str, text: str, source: str) -> list[str]:
+    """The notes shown to the user, one per name absent from their profile."""
+    return [
+        f"« {name} », dans {where}, n'est pas dans ton profil : est-ce vrai ?"
+        for name in unknown_names(text, source)
+    ]
+
+
+def details_not_to_cite(text: str, profile: dict[str, Any]) -> list[str]:
+    """The details marked `À ne pas citer` that `text` holds.
+
+    They count in the whole document: a detail of one experience must not come
+    back in the profile paragraph. Accents and case are ignored.
+    """
+    compared = normalized(text)
+    marked = [
+        detail
+        for section in ("experiences", "projects")
+        for entry in profile[section]
+        # Missing from a `profile.json` written before #106.
+        for detail in entry.get("do_not_cite", [])
+    ]
+    return [
+        detail
+        for detail in dict.fromkeys(marked)
+        if mentions(normalized(detail), compared)
+    ]
+
+
 def check_signs(text: str) -> list[str]:
     """The forbidden signs of a written text."""
     return [
@@ -110,6 +208,11 @@ def check_signs(text: str) -> list[str]:
         for pattern, label in FORBIDDEN_SIGNS
         if pattern.search(text)
     ]
+
+
+def without_durations(text: str) -> str:
+    """`"6 ans et 40 tests"` gives `"  et 40 tests"`."""
+    return _DURATION.sub(" ", text)
 
 
 def durations_to_check(text: str, source: str) -> list[str]:
@@ -151,7 +254,7 @@ def check_written(
     it through `durations_to_check`.
     """
     problems = check_signs(text)
-    checked = _DURATION.sub(" ", text) if allow_durations else text
+    checked = without_durations(text) if allow_durations else text
     problems += [
         f"le nombre {number} n'est pas dans la source"
         for number in invented_numbers(checked, source)

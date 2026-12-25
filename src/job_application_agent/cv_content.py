@@ -29,7 +29,8 @@ Python does the rest, under the rules of `docs/editable-areas.md`:
   Experiences are always in reverse chronological order. A practice or a
   certification is shown only when the offer asks for it;
 - **written** areas are compared with their source (`document_checks.py`), and
-  never hold a trap word of the offer.
+  never hold a trap word of the offer. A name that the profile does not hold is
+  shown to the user (#106).
 
 `build_cv` returns the content `render_cv` expects, the problems the AI must
 fix, and the notes for the user. With a problem, there is no content.
@@ -44,7 +45,9 @@ from job_application_agent.document_checks import (
     all_texts,
     check_signs,
     check_written,
+    details_not_to_cite,
     durations_to_check,
+    names_to_check,
     skill_names,
     trap_words_in,
 )
@@ -256,26 +259,36 @@ def shown_stack(name: str, stack: list[str], asked: set[str]) -> list[str]:
     return [tool for tool in stack if tool in kept]
 
 
+def item_facts(item: dict[str, Any]) -> str:
+    """Every fact of one item of the profile, such as an experience.
+
+    The identifiers, months and links are left out: the `3` of `2024-03` must
+    not prove "3 tableaux de bord". The years are kept. What the user does not
+    want to cite is not a fact to use.
+    """
+    parts: list[Any] = []
+    for key, value in item.items():
+        if key in ("start", "end", "certification_date"):
+            parts.append((value or "")[:4])
+        elif key == "bullets":
+            parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
+        elif key not in ("id", "url", "do_not_cite"):
+            parts.append(value)
+    return all_texts(parts)
+
+
 def profile_source(profile: dict[str, Any]) -> str:
     """Every fact a text about the whole career may use.
 
     The search criteria are wishes, not facts: an ambition is not a skill. The
-    identifiers, months, links and phone are left out as well: the `3` of
-    `2024-03` must not prove "3 tableaux de bord". The years are kept.
+    phone is left out as well.
     """
     facts = ["positioning", "education", "skills", "certifications", "languages"]
     facts += ["volunteering", "misc", "experiences", "projects"]
     parts = [profile["identity"]["title_fr"], profile["identity"]["title_en"]]
     for section in facts:
         content = profile[section]
-        for item in content if isinstance(content, list) else [content]:
-            for key, value in item.items():
-                if key in ("start", "end", "certification_date"):
-                    parts.append((value or "")[:4])
-                elif key == "bullets":
-                    parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
-                elif key not in ("id", "url"):
-                    parts.append(value)
+        parts += map(item_facts, content if isinstance(content, list) else [content])
     return all_texts(parts)
 
 
@@ -301,6 +314,10 @@ class _Builder:
             for name in [*skill["names"], skill["profile_skill"]]
             if name
         }
+        # What a written text may name without a question to the user.
+        offered = [analysis.get("company"), analysis["title"]]
+        location = displayed_location(profile, self.facts)
+        self.known = all_texts([profile_source(profile), offered, location])
         self.problems: list[str] = []
         self.notes: list[str] = []
         if not isinstance(choices, dict):
@@ -369,6 +386,7 @@ class _Builder:
             f"Durée à vérifier dans le profil du CV : « {duration} »."
             for duration in durations_to_check(text, source)
         ]
+        self.notes += names_to_check("le profil du CV", text, self.known)
         return text
 
     def skills(self) -> list[dict[str, str]]:
@@ -527,6 +545,9 @@ class _Builder:
             text = self.text(place, adjusted, max(len(original) + 20, LINE_LENGTH))
             if text:
                 self.written(place, text, original)
+                self.notes += names_to_check(
+                    f"le point {identifier} de « {entry['id']} »", text, self.known
+                )
                 texts.append(text)
         return texts
 
@@ -589,6 +610,9 @@ class _Builder:
             names = [entry["name_fr"], entry["name_en"], entry["stack"]]
             if text:
                 self.written(where, text, all_texts([source_of(entry), names]))
+                self.notes += names_to_check(
+                    f"le projet « {entry['id']} »", text, self.known
+                )
             name = in_language(entry, "name", self.language) or ""
             result.append(
                 {
@@ -632,6 +656,40 @@ class _Builder:
             {"libelle": label, "texte": ", ".join(texts)}
             for label, texts in lines.items()
         ]
+
+    def details_not_to_cite(self, content: dict[str, Any]) -> None:
+        """Refuse what the user marked `À ne pas citer`, in the whole CV.
+
+        The title comes from the offer, and the contact details are not facts
+        about an entry.
+        """
+        jobs, projects = content["experiences"], content["projets"]
+        chosen = [
+            ("profile", content["profil"]),
+            ("skills", content["competences"]),
+            ("certifications", content["certifications"]),
+            ("misc", content["divers"]),
+            *((f"experiences, {job['id']}", job["points"]) for job in jobs),
+            *((f"projects, {item['id']}", item["synthese"]) for item in projects),
+        ]
+        for where, texts in chosen:
+            for detail in details_not_to_cite(all_texts(texts), self.profile):
+                self.problem(
+                    where, f"« {detail} » est marqué « À ne pas citer » : retire-le"
+                )
+        copied = [
+            content["formation"],
+            content["langues"],
+            [[job["intitule"], job["entreprise"], job["lieu"]] for job in jobs],
+            [[item["nom"], item["stack"]] for item in projects],
+        ]
+        for detail in details_not_to_cite(all_texts(copied), self.profile):
+            self.problem(
+                "profil",
+                f"« {detail} » est marqué « À ne pas citer », mais Python le copie "
+                "d'un titre, d'un nom ou d'une stack de ton profil : à toi de "
+                "changer l'un des deux dans tes fichiers",
+            )
 
     def volunteering_text(self, item: dict[str, Any]) -> str:
         text = ", ".join(part for part in (item["role"], item["organization"]) if part)
@@ -700,6 +758,7 @@ def build_cv(
         "divers": builder.misc_lines(),
         "references": profile["references_on_request"] is True,
     }
+    builder.details_not_to_cite(content)
     builder.judgment_notes(title)
     problems = builder.problems
     if not problems:
