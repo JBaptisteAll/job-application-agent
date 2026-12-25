@@ -86,7 +86,7 @@ Read `user_data/work/profile.json`. Then write `user_data/work/offer_facts.json`
     - Without such a section, the tasks are the only place where the offer says what it needs: `required` by default, as above.
   - `profile_skill`: the same skill in `skills` of the profile, copied exactly, even when it is spelled differently or in the other language (« dbt » and « Data Build Tool »). Otherwise `null`. A similar tool is **not** the same skill: Tableau is not Power BI. A **practice** or a category, which is not a tool, is covered by a skill of the profile that puts it into practice: « CI/CD » by GitHub Actions, « conteneurisation » by Docker, « software development lifecycle » by Git and CI/CD tools. A whole **discipline** (DataOps, DevOps, MLOps, data architecture, data governance) is wider than any tool: it is covered only when the profile names it. Name that skill, and list these links to the user in step 5.
 - `experience`:
-  - `years`: the number asked, or `null`. For a range, the lower bound: « 3 à 5 ans » gives 3. « Une première expérience » gives 1.
+  - `years`: the number asked, or `null`. For a range, the lower bound: « 3 à 5 ans » gives 3. Only a number written in the offer counts: « une première expérience », « une expérience préalable » or « expérience significative » give `null`.
   - `junior_accepted`: `true` only when the offer says it is open to juniors, beginners or first jobs.
   - `field`: the field asked, in one or two French words (« data »), or `null` when any experience counts.
   - `matching`: the `id` of the experiences of the profile whose main activity is in this field. `[]` when `field` is `null`.

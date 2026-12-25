@@ -101,11 +101,12 @@ def years_problem(years: float | None, quote: str | None) -> str | None:
         return None
     asked = asked_years(quote)
     if not asked:
-        # "Une première expérience" gives 1. "3 belles années" is not
-        # understood, but its number is there.
-        if years <= 1 or f"{years:g}" in re.findall(r"\d+", quote):
+        # "3 belles années" is not understood, but its number is there.
+        if f"{years:g}" in re.findall(r"\d+", quote):
             return None
-        return f"la citation ne donne pas {years:g} ans : « {quote} »"
+        # "Une expérience préalable" was read as 1 year, then as nothing: the
+        # same offer got two scores (#117). Without a number, nothing is counted.
+        return f"la citation ne donne aucun nombre d'années, écris null : « {quote} »"
     if years in asked:
         return None
     shown = " ou ".join(map(str, asked))

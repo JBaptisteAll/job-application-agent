@@ -132,7 +132,7 @@ The answer is written with the cover letter (#28): the agent asks the user wheth
 | --- | --- |
 | Skill | Its name is in the offer, as a whole word |
 | Place, remote policy, experience, business asset, contract, degree, language, openness to career changers, stop, unwanted element, contradiction | The quote is in the offer, and holds at least one word of three letters. Case, accents and line breaks are ignored |
-| Years of experience | The quote gives the same number, the lower bound for a range: "3 à 5 ans" is never read as 1 year |
+| Years of experience | The quote gives the same number, the lower bound for a range: "3 à 5 ans" is never read as 1 year. Without a number ("une expérience préalable"), no year is counted, so that the same offer always gives the same score on this point |
 | Degree | The quote gives the same "Bac+N" |
 | Skill, language, zone, experience or project of the profile | It exists in `profile.json` |
 | Message to an AI | It is in the offer, or in the hidden text of its page, and its trap words are in the message |
