@@ -16,7 +16,7 @@ To contribute code, open an issue first to discuss the change. If it fits the pr
 
 ## Branch naming
 
-Create your branch from an up-to-date `main`, using the format `type/issue-number-short-summary`:
+Never commit on `main`: a pre-commit hook refuses it. Create your branch from an up-to-date `main`, using the format `type/issue-number-short-summary`:
 
 ```
 feat/14-parse-linkedin-archive
