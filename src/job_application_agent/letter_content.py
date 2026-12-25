@@ -20,6 +20,7 @@ checks the body:
 - a sentence that names an experience or a project is compared with this entry:
   a number of another entry is a problem, a skill of another entry is shown to
   the user (#106);
+- a detail that the user marked `À ne pas citer` is a problem (#106);
 - a number that only the offer gives is shown to the user: "vos 25 agences" is
   right, "j'ai géré 25 agences" is not, and code cannot tell them apart;
 - a name that the profile does not hold is shown to the user (#106);
@@ -36,6 +37,7 @@ from job_application_agent.cv_content import item_facts, profile_source
 from job_application_agent.document_checks import (
     all_texts,
     check_written,
+    details_not_to_cite,
     durations_to_check,
     names_to_check,
     skill_names,
@@ -291,6 +293,10 @@ def build_letter(
         messages += [
             f"mot piège « {word} » : ne l'écris jamais"
             for word in trap_words_in(text, analysis)
+        ]
+        messages += [
+            f"« {detail} » est marqué « À ne pas citer » : retire-le"
+            for detail in details_not_to_cite(text, profile)
         ]
         messages += [
             f"« {name} » n'est pas sur le CV"

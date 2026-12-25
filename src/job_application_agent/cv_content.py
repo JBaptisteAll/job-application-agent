@@ -45,6 +45,7 @@ from job_application_agent.document_checks import (
     all_texts,
     check_signs,
     check_written,
+    details_not_to_cite,
     durations_to_check,
     names_to_check,
     skill_names,
@@ -262,7 +263,8 @@ def item_facts(item: dict[str, Any]) -> str:
     """Every fact of one item of the profile, such as an experience.
 
     The identifiers, months and links are left out: the `3` of `2024-03` must
-    not prove "3 tableaux de bord". The years are kept.
+    not prove "3 tableaux de bord". The years are kept. What the user does not
+    want to cite is not a fact to use.
     """
     parts: list[Any] = []
     for key, value in item.items():
@@ -270,7 +272,7 @@ def item_facts(item: dict[str, Any]) -> str:
             parts.append((value or "")[:4])
         elif key == "bullets":
             parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
-        elif key not in ("id", "url"):
+        elif key not in ("id", "url", "do_not_cite"):
             parts.append(value)
     return all_texts(parts)
 
@@ -655,6 +657,40 @@ class _Builder:
             for label, texts in lines.items()
         ]
 
+    def details_not_to_cite(self, content: dict[str, Any]) -> None:
+        """Refuse what the user marked `À ne pas citer`, in the whole CV.
+
+        The title comes from the offer, and the contact details are not facts
+        about an entry.
+        """
+        jobs, projects = content["experiences"], content["projets"]
+        chosen = [
+            ("profile", content["profil"]),
+            ("skills", content["competences"]),
+            ("certifications", content["certifications"]),
+            ("misc", content["divers"]),
+            *((f"experiences, {job['id']}", job["points"]) for job in jobs),
+            *((f"projects, {item['id']}", item["synthese"]) for item in projects),
+        ]
+        for where, texts in chosen:
+            for detail in details_not_to_cite(all_texts(texts), self.profile):
+                self.problem(
+                    where, f"« {detail} » est marqué « À ne pas citer » : retire-le"
+                )
+        copied = [
+            content["formation"],
+            content["langues"],
+            [[job["intitule"], job["entreprise"], job["lieu"]] for job in jobs],
+            [[item["nom"], item["stack"]] for item in projects],
+        ]
+        for detail in details_not_to_cite(all_texts(copied), self.profile):
+            self.problem(
+                "profil",
+                f"« {detail} » est marqué « À ne pas citer », mais Python le copie "
+                "d'un titre, d'un nom ou d'une stack de ton profil : à toi de "
+                "changer l'un des deux dans tes fichiers",
+            )
+
     def volunteering_text(self, item: dict[str, Any]) -> str:
         text = ", ".join(part for part in (item["role"], item["organization"]) if part)
         if item["end"] == PRESENT and item["start"]:
@@ -722,6 +758,7 @@ def build_cv(
         "divers": builder.misc_lines(),
         "references": profile["references_on_request"] is True,
     }
+    builder.details_not_to_cite(content)
     builder.judgment_notes(title)
     problems = builder.problems
     if not problems:

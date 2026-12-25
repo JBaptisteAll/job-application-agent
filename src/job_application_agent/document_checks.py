@@ -10,6 +10,7 @@ hold:
 - a **skill** that the source does not name: another skill of the profile, or
   a skill asked by the offer that the user does not have. This is how a skill
   the user lacks never reaches a document;
+- a **detail** that the user marked `À ne pas citer` (#106), wherever it is;
 - a **sign** that no written text may hold: em dash, double space, bold or
   italic marks, placeholder.
 
@@ -176,6 +177,27 @@ def names_to_check(where: str, text: str, source: str) -> list[str]:
     return [
         f"« {name} », dans {where}, n'est pas dans ton profil : est-ce vrai ?"
         for name in unknown_names(text, source)
+    ]
+
+
+def details_not_to_cite(text: str, profile: dict[str, Any]) -> list[str]:
+    """The details marked `À ne pas citer` that `text` holds.
+
+    They count in the whole document: a detail of one experience must not come
+    back in the profile paragraph. Accents and case are ignored.
+    """
+    compared = normalized(text)
+    marked = [
+        detail
+        for section in ("experiences", "projects")
+        for entry in profile[section]
+        # Missing from a `profile.json` written before #106.
+        for detail in entry.get("do_not_cite", [])
+    ]
+    return [
+        detail
+        for detail in dict.fromkeys(marked)
+        if mentions(normalized(detail), compared)
     ]
 
 

@@ -263,6 +263,7 @@ Every rule of this document can be tested automatically, except the statements a
 | Every identifier exists in `experiences.md` or `projets.md` | Bullet points and projects |
 | Every skill exists in `profil.md`, section 6 | Skills |
 | No item with `Afficher: non` appears | Experiences and projects |
+| No detail marked `À ne pas citer` appears (see [`experience-project-files.md`](experience-project-files.md#what-must-not-be-cited)) | The whole CV, except its title, and the body of the letter |
 | Every figure, and every skill of the profile or of the offer, exists in the source of the text | Written areas |
 | Every other word with a capital letter that the profile does not hold is shown to the user (see [Names](#names)) | Written areas |
 | No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |

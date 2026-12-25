@@ -57,6 +57,7 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
 
 - **Never invent.** Each figure, tool, result and responsibility comes from the entry you are writing about, in `user_data/work/profile.json`. Never move a fact from one entry to another. Never turn a participation into a leading role, never deduce a result from an action.
 - **Never name a skill that the user does not have**: every `gap` of type `skill` in the analysis. Not in the CV, not in the letter, not to say honestly that it is missing, not to say that the user is learning it. The summary lists them for the user, and that is enough.
+- **Never write a detail of `do_not_cite`**, in any text, nor the same fact in other words: the user does not want it in a document. It may be in the points and in `full_text`: choose another point, or adjust it without this detail.
 - Never write a word of `trap_words`.
 - Plain text: no em dash, no bold, no italic, no placeholder, no line break. In the letter, no parentheses, no ellipsis and no list.
 - **A project is personal unless its text proves otherwise.** Never write « pour un client », « mission » or "for a client" about it, in the CV or in the letter. The only exception: its text names a real organization the user worked for, and does not speak of an exercise, a case study, a course or a fictional scenario. An unnamed client (« un client veut analyser ses ventes ») is the scenario of an exercise: keep the subject, drop the client (« Pipeline qui analyse 30 jours de ventes »).
@@ -97,7 +98,7 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
 
 Run `uv run generate-documents "<folder>" --check`.
 
-- `À corriger`: correct **only** the texts listed, then run the command again. Remove a fact that is refused, never reword it to pass. After three attempts, show the message as it is, and stop.
+- `À corriger`: correct **only** the texts listed, then run the command again. Remove a fact that is refused, never reword it to pass. After three attempts, show the message as it is, and stop. When a line says « à toi de changer l'un des deux dans tes fichiers », only the user can correct it: show it at once, and stop.
 - `CV trop long, textes à raccourcir`: shorten each text listed to the length given, **once**, without any new fact, then run the command again. For a point, use `text`.
 - `Points à raccourcir`: Python removed content while these points take a second line, often for a few words. Shorten each one to the length given, **once**, with `text`: drop the words that say nothing (« afin de », "in order to", a repetition), keep the figure, the tool and the result, and add no fact. A point that would lose its meaning stays as it is. Then run the command again: Python keeps more content.
 - `Règles de la lettre à corriger`: correct the letter **once**, then run the command again. What remains will be shown to the user.

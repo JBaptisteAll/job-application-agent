@@ -11,6 +11,8 @@ This module is the reverse of `entries_writer`. The rules shared with
   or in English, is left out in both languages;
 - in a project summary, only the sentence that holds `[CHIFFRE ?]` is left
   out;
+- `À ne pas citer` lists the words that no document may hold (#106). The line
+  is optional and may be anywhere in the entry;
 - the full text is kept to check the facts of the texts written by the AI.
   It is never copied into a document.
 
@@ -69,6 +71,8 @@ BULLET = re.compile(
 LIST_ITEM = re.compile(r"\s*[-*+]\s+(?P<text>.*)")
 RULE = re.compile(r"\s*([-*_])(\s*\1){2,}\s*")
 STACK_LIMIT = re.compile(r"[·•,|]")
+# Not the comma: "en lien avec le CTO, puis le CEO" is one detail.
+DETAIL_LIMIT = re.compile(r"[;|]")
 
 
 @dataclass
@@ -79,6 +83,18 @@ class Entry:
     id: str
     name: str
     lines: list[Line] = field(default_factory=list)
+
+
+@dataclass
+class Content:
+    """The lines of an entry, sorted by what they hold."""
+
+    fields: list[Line] = field(default_factory=list)
+    blocks: dict[str, list[Line]] = field(default_factory=dict)
+    # The `Afficher` line, if any.
+    show: Line | None = None
+    # What no document may hold.
+    do_not_cite: list[str] = field(default_factory=list)
 
 
 # --- The file, cut into entries -----------------------------------------------
@@ -139,33 +155,32 @@ def split_entries(
     return entries
 
 
-def split_content(
-    entry: Entry, blocks: list[str]
-) -> tuple[list[Line], dict[str, list[Line]], Line | None]:
-    """The field lines of an entry, its blocks of text, and its `Afficher` line.
+def split_content(entry: Entry, blocks: list[str]) -> Content:
+    """The field lines of an entry, its blocks of text, and its two user lines.
 
-    `Afficher` is looked for in the whole entry, so it works even when the
-    user moved it below a text. A horizontal rule between two entries is
-    ignored.
+    `Afficher` and `À ne pas citer` are looked for in the whole entry, so they
+    work even when the user moved them below a text. `À ne pas citer` may be
+    written several times. A horizontal rule between two entries is ignored.
     """
-    fields: list[Line] = []
-    found: dict[str, list[Line]] = {}
-    show = None
-    current = fields
+    content = Content()
+    current = content.fields
     for line in entry.lines:
         if RULE.fullmatch(line.text):
             continue
         match = FIELD.fullmatch(line.text)
-        if show is None and match and key_of(match["label"], ["show"]):
-            show = line
+        if content.show is None and match and key_of(match["label"], ["show"]):
+            content.show = line
+            continue
+        if match and key_of(match["label"], ["do_not_cite"]):
+            content.do_not_cite += read_details(match["value"])
             continue
         title = BLOCK_TITLE.fullmatch(line.text)
         key = key_of(title["label"], blocks) if title else None
-        if title and key and key not in found:
-            current = found[key] = [Line(line.number, title["text"])]
+        if title and key and key not in content.blocks:
+            current = content.blocks[key] = [Line(line.number, title["text"])]
         else:
             current.append(line)
-    return fields, found, show
+    return content
 
 
 def is_shown(show: Line | None, warnings: Warnings) -> bool:
@@ -252,30 +267,37 @@ def read_stack(text: str) -> list[str]:
     return [tool for tool in tools if tool]
 
 
+def read_details(text: str) -> list[str]:
+    """`"CTO ; budget de l'équipe"` gives `["CTO", "budget de l'équipe"]`."""
+    details = [read_value(detail) for detail in DETAIL_LIMIT.split(text)]
+    return [detail for detail in details if detail]
+
+
 def read_experience(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     """One experience, or None when it is not shown."""
-    lines, blocks, show = split_content(entry, EXPERIENCE_BLOCKS)
-    if not is_shown(show, warnings):
+    content = split_content(entry, EXPERIENCE_BLOCKS)
+    if not is_shown(content.show, warnings):
         return None
     if is_hidden(entry.name):
         hidden_name(entry, warnings)
         return None
-    fields = raw_fields(lines, EXPERIENCE_FIELDS, warnings)
+    fields = raw_fields(content.fields, EXPERIENCE_FIELDS, warnings)
     return {
         "id": entry.id,
         "company": read_value(entry.name),
         **{key: read_value(text_of(fields, key)) for key in EXPERIENCE_FIELDS},
-        "full_text": read_block(blocks.get("full_text", [])),
-        "bullets": read_bullets(blocks.get("bullets", []), warnings),
+        "do_not_cite": content.do_not_cite,
+        "full_text": read_block(content.blocks.get("full_text", [])),
+        "bullets": read_bullets(content.blocks.get("bullets", []), warnings),
     }
 
 
 def read_project(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     """One project, or None when it is not shown."""
-    lines, blocks, show = split_content(entry, PROJECT_BLOCKS)
-    if not is_shown(show, warnings):
+    content = split_content(entry, PROJECT_BLOCKS)
+    if not is_shown(content.show, warnings):
         return None
-    fields = raw_fields(lines, PROJECT_FIELDS, warnings)
+    fields = raw_fields(content.fields, PROJECT_FIELDS, warnings)
     names = [entry.name, text_of(fields, "name_fr"), text_of(fields, "name_en")]
     if any(is_hidden(name) for name in names):
         hidden_name(entry, warnings)
@@ -284,8 +306,9 @@ def read_project(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     for key in PROJECT_FIELDS:
         text = text_of(fields, key)
         project[key] = read_stack(text) if key == "stack" else read_value(text)
+    project["do_not_cite"] = content.do_not_cite
     for key in PROJECT_BLOCKS:
-        project[key] = read_block(blocks.get(key, []))
+        project[key] = read_block(content.blocks.get(key, []))
     return project
 
 
@@ -307,7 +330,7 @@ def read_file(
     front_matter, body = read_front_matter(read_lines(path, name), warnings)
     entries: list[dict[str, Any]] = []
     known: set[str] = set()
-    for entry in split_entries(body, [*keys, "show"], example, warnings):
+    for entry in split_entries(body, [*keys, "show", "do_not_cite"], example, warnings):
         if entry.id in known:
             warnings.add(
                 f"identifiant en double, entrée ignorée : « {entry.id} »", entry.title

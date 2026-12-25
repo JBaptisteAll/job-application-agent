@@ -30,6 +30,8 @@ This text follows the front matter of `experiences.md` (French version). `projet
 > - Relis chaque point en français **et** en anglais. Tu peux en modifier, en supprimer ou en ajouter.
 > - Remplace chaque `[CHIFFRE ?]` par le vrai chiffre, ou reformule le point sans chiffre : tant qu'il en reste un, le point n'apparaît sur aucun CV.
 > - Tu ne veux pas afficher une expérience ? Passe `Afficher : oui` à `Afficher : non`. Ne la supprime pas.
+> - Le **Texte complet** reste une source : l'agent peut y prendre un détail pour ta lettre, même s'il n'est dans aucun point.
+> - Un détail ne doit apparaître dans aucun CV ni aucune lettre ? Ajoute une ligne `- À ne pas citer : CTO` sous `Afficher`. Sépare plusieurs détails par un point-virgule.
 > - Ne modifie jamais les identifiants (`exemple-sa-2024-03`, `b1`…) : l'agent s'en sert pour retrouver chaque point.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
 >
@@ -65,6 +67,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 | Lieu (FR) / Lieu (EN) | `Positions.csv`, then ai | For example `Miami, États-Unis` / `Miami, USA` |
 | Début, Fin | `Positions.csv` | `YYYY-MM` or `présent` |
 | Afficher | user | `oui` by default. `non` hides the position from every document without deleting it. An answer not understood hides it too, with a warning (see [`profile-reading.md`](profile-reading.md), #27). |
+| À ne pas citer | user | Optional, not written by the agent. The details that no document may hold, separated by `;`, for example `CTO ; budget de l'équipe`. See [What must not be cited](#what-must-not-be-cited). |
 | Texte complet | `Positions.csv` (Description) | Original language. Source material for bullet points and cover letters, never copied as is into a document. |
 | Banque de points | ai, reviewed by the user | 3 to 8 bullet points, see below |
 
@@ -88,6 +91,7 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 | Lien | `Projects.csv` (Url) | Often empty in the archive, written `aucun`. Filled from GitHub when #58 is implemented. |
 | Stack | ai suggestion | Main tools, for example `Python · dbt · GitHub Actions` |
 | Afficher | user | `oui` by default, same as for experiences |
+| À ne pas citer | user | Optional, same as for experiences |
 | Texte complet | `Projects.csv` (Description) | Original language, source material |
 | Résumé (FR) / Résumé (EN) | ai, reviewed by the user | Full summary, see below |
 
@@ -99,6 +103,15 @@ One entry per project from `Projects.csv`. Each entry starts with a level-3 head
 - The summary is not shown on a CV as is. For each offer, the agent writes a 2 to 4 line synthesis from it, depending on the space left on the page, under the rules of [`editable-areas.md`](editable-areas.md).
 - **Stack safety rule:** the stack only lists skills present in section 6 of `profil.md`, in French or English, including the skills found in the texts (issue #75). The code removes any other tool. A tool named in the full text but absent from `Skills.csv` is first added to section 6 as a found skill, once the code has checked that the text names it.
 - A project with no text in the archive gets no summary and no stack: both stay `[À COMPLÉTER]`, for the user to fill in.
+
+## What must not be cited
+
+The full text is a source: a detail that the user removed from the bullet points can come back in a letter. The optional line `- À ne pas citer : CTO` prevents it.
+
+- The detail is refused in the **whole** CV and the **whole** letter, not only in the texts about this entry.
+- Python looks for the exact words, without the accents and the capital letters. A short expression works best: "CTO" also stops "with the CTO" and "avec notre CTO", while "en lien avec le CTO" stops only this expression. For applications in both languages, write both versions: `équipe commerciale ; sales team`.
+- A detail in a title, a company name or a stack is copied by Python, so the AI cannot remove it: the user is asked to change one of the two lines.
+- The line of an entry with `Afficher : non` is not read.
 
 ## How the files are written
 

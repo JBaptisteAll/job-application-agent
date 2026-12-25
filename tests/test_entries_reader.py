@@ -96,6 +96,7 @@ def test_experiences_are_read_with_no_warning(read_exp, experiences):
             "location_en": "Lyon",
             "start": "2024-03",
             "end": "présent",
+            "do_not_cite": [],
             "full_text": "Tableaux de bord",
             # b3 holds `[CHIFFRE ?]`: it is left out in both languages.
             "bullets": [
@@ -132,6 +133,7 @@ def test_projects_are_read_with_no_warning(read_proj, projects):
         "end": None,
         "url": None,
         "stack": [],
+        "do_not_cite": [],
         "full_text": None,
         "summary_fr": None,
         "summary_en": None,
@@ -337,3 +339,43 @@ def test_missing_file(tmp_path):
 def test_broken_front_matter(read_exp, experiences):
     with pytest.raises(ReadError, match="ligne 1"):
         read_exp(experiences.removeprefix("---\n"))
+
+
+# --- What the user does not want to cite ----------------------------------------------
+
+
+def test_the_details_not_to_cite_are_read(read_exp, experiences):
+    text = edit(
+        experiences,
+        "- Afficher : oui",
+        "- a ne pas citer : CTO ; budget de l'équipe, en euros ;\n- Afficher : oui",
+    )
+    entries, warnings = read_exp(text)
+    assert warnings == []
+    assert entries[0]["do_not_cite"] == ["CTO", "budget de l'équipe, en euros"]
+
+
+def test_a_detail_below_a_text_never_becomes_a_source(read_proj, projects):
+    text = projects.rstrip() + "\n\n- À ne pas citer : CTO\n- À ne pas citer : budget\n"
+    entries, warnings = read_proj(text)
+    assert warnings == []
+    assert entries[-1]["do_not_cite"] == ["CTO", "budget"]
+    assert "CTO" not in (entries[-1]["summary_en"] or "")
+
+
+@pytest.mark.parametrize("value", ["", "aucun", "[À COMPLÉTER]"])
+def test_an_empty_line_marks_nothing(read_exp, experiences, value):
+    text = edit(
+        experiences,
+        "- Afficher : oui",
+        f"- À ne pas citer : {value}\n- Afficher : oui",
+    )
+    assert read_exp(text)[0][0]["do_not_cite"] == []
+
+
+@pytest.mark.parametrize(
+    "about", [entries_writer.ABOUT_EXPERIENCES_FR, entries_writer.ABOUT_PROJECTS_FR]
+)
+def test_the_files_explain_the_full_text_and_the_line(about):
+    assert "**Texte complet** reste une source" in about
+    assert f"`- {entries_writer.LABELS_FR['do_not_cite']} : CTO`" in about
