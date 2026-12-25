@@ -7,7 +7,9 @@ from job_application_agent.document_checks import (
     check_written,
     durations_to_check,
     names_skill,
+    names_to_check,
     skill_names,
+    unknown_names,
     unknown_skills,
 )
 
@@ -100,6 +102,39 @@ def test_a_duration_is_left_to_the_user_only_when_allowed():
     assert durations_to_check(text, "6 years in sales") == []
     assert check_written(text, source, NAMES) == [
         "le nombre 6 n'est pas dans la source"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Un flux Kafka vers PostgreSQL", ["Kafka"]),
+        ("Un flux d'événements avec Kafka, puis Kafka encore", ["Kafka"]),
+        ("Des tests avec Monte Carlo et Node.js.", ["Monte Carlo", "Node.js"]),
+        ("Des tests avec Soda, Kafka", ["Soda", "Kafka"]),
+        # The first word has a capital letter anyway, unless it has another one.
+        ("Chaque jour, un flux. Grâce à lui, tout va bien.", []),
+        ("PySpark lit les ventes. MLflow suit les modèles.", ["PySpark", "MLflow"]),
+        ("Des tâches lancées par n8n", ["n8n"]),
+        # Accents, case and plural do not make another name.
+        ("Pour les Analytics Engineers, en postgresql", []),
+        # These words are not names in English.
+        ("In short, I joined in March and work on Monday", []),
+        ("Plus de 825k lignes et 3D", []),
+    ],
+)
+def test_a_name_absent_from_the_profile_is_found(text, expected):
+    assert unknown_names(text, "Analytics Engineer, PostgreSQL") == expected
+
+
+def test_the_known_limits_of_the_names():
+    # Documented: only the offer makes these tools known (`unknown_skills`).
+    assert unknown_names("Kafka lit les ventes avec pandas", "") == []
+
+
+def test_a_name_to_check_says_where_it_is():
+    assert names_to_check("la lettre", "Un flux Kafka", "SQL") == [
+        "« Kafka », dans la lettre, n'est pas dans ton profil : est-ce vrai ?"
     ]
 
 

@@ -196,6 +196,28 @@ def test_the_rules_of_the_user_never_block():
     assert "« passion* »" in result.alerts[0]
 
 
+def test_a_name_absent_from_the_profile_is_shown_and_never_blocks():
+    result = build({"body": ["Vos ventes passent par Kafka, comme les miennes."]})
+    assert result.content
+    assert result.notes == [
+        "« Kafka », dans la lettre, n'est pas dans ton profil : est-ce vrai ?"
+    ]
+
+
+def test_the_names_of_the_application_are_not_questions():
+    text = "À Villeurbanne, Alex Durand et Exemple Voyages cherchent un Data Analyst."
+    result = build({"body": [text], "recruiter": "Alex Durand"})
+    assert result.notes == []
+
+
+def test_an_own_rule_does_not_make_a_tool_known():
+    rules = parse_rules(
+        DEFAULT_RULES_PATH.read_text(encoding="utf-8") + "\n- Ne parle pas de Kafka.\n"
+    )
+    result = build({"body": ["Mes ventes passent par Kafka."]}, rules=rules)
+    assert "« Kafka »" in result.notes[0]
+
+
 def test_what_only_the_user_can_check_is_listed():
     result = build({"body": ["Après 5 ans de vente, place aux données."]}, company=None)
     assert result.notes == [

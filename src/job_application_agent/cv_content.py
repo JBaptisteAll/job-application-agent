@@ -29,7 +29,8 @@ Python does the rest, under the rules of `docs/editable-areas.md`:
   Experiences are always in reverse chronological order. A practice or a
   certification is shown only when the offer asks for it;
 - **written** areas are compared with their source (`document_checks.py`), and
-  never hold a trap word of the offer.
+  never hold a trap word of the offer. A name that the profile does not hold is
+  shown to the user (#106).
 
 `build_cv` returns the content `render_cv` expects, the problems the AI must
 fix, and the notes for the user. With a problem, there is no content.
@@ -45,6 +46,7 @@ from job_application_agent.document_checks import (
     check_signs,
     check_written,
     durations_to_check,
+    names_to_check,
     skill_names,
     trap_words_in,
 )
@@ -301,6 +303,10 @@ class _Builder:
             for name in [*skill["names"], skill["profile_skill"]]
             if name
         }
+        # What a written text may name without a question to the user.
+        offered = [analysis.get("company"), analysis["title"]]
+        location = displayed_location(profile, self.facts)
+        self.known = all_texts([profile_source(profile), offered, location])
         self.problems: list[str] = []
         self.notes: list[str] = []
         if not isinstance(choices, dict):
@@ -369,6 +375,7 @@ class _Builder:
             f"Durée à vérifier dans le profil du CV : « {duration} »."
             for duration in durations_to_check(text, source)
         ]
+        self.notes += names_to_check("le profil du CV", text, self.known)
         return text
 
     def skills(self) -> list[dict[str, str]]:
@@ -527,6 +534,9 @@ class _Builder:
             text = self.text(place, adjusted, max(len(original) + 20, LINE_LENGTH))
             if text:
                 self.written(place, text, original)
+                self.notes += names_to_check(
+                    f"le point {identifier} de « {entry['id']} »", text, self.known
+                )
                 texts.append(text)
         return texts
 
@@ -589,6 +599,9 @@ class _Builder:
             names = [entry["name_fr"], entry["name_en"], entry["stack"]]
             if text:
                 self.written(where, text, all_texts([source_of(entry), names]))
+                self.notes += names_to_check(
+                    f"le projet « {entry['id']} »", text, self.known
+                )
             name = in_language(entry, "name", self.language) or ""
             result.append(
                 {

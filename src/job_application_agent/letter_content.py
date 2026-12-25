@@ -17,6 +17,7 @@ checks the body:
   company. Only the experiences and projects **shown on the CV** count;
 - a skill asked by the offer that the user does not have is **never named**:
   it goes in the generation summary only;
+- a name that the profile does not hold is shown to the user (#106);
 - no trap word, no forbidden sign, at most 3 paragraphs;
 - the rules of the user (`letter_rules.py`) give alerts, not problems.
 """
@@ -31,6 +32,7 @@ from job_application_agent.document_checks import (
     all_texts,
     check_written,
     durations_to_check,
+    names_to_check,
     skill_names,
     trap_words_in,
     unknown_skills,
@@ -208,6 +210,9 @@ def build_letter(
     # not give Airflow to the user.
     source = all_texts([career, offer, rules.own_rules])
     known_skills = skill_names(profile, facts)
+    # The whole profile: what the CV does not show is checked on its own.
+    given = [names, recruiter, city, cv["localisation"]]
+    known = all_texts([profile_source(profile), given])
     for number, text in enumerate(body, start=1):
         where = f"body[{number}]"
         compared = without_names(text, names)
@@ -230,6 +235,7 @@ def build_letter(
             f"Durée à vérifier dans la lettre : « {duration} »."
             for duration in durations_to_check(text, source)
         ]
+        result.notes += names_to_check("la lettre", text, known)
     if body:
         conclusion = FIXED_TEXTS[language]["conclusion"]
         result.alerts = check_rules(body, conclusion, language, rules, names)

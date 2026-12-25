@@ -88,7 +88,7 @@ The agent may adjust a selected bullet point to match the offer, within these li
 - Make a verb stronger. For example, "participated in" never becomes "led".
 - Merge two points into a new claim.
 
-**Check:** every tool and every figure in an adjusted point is present in the original point.
+**Check:** every figure, and every skill of the profile or of the offer, in an adjusted point is present in the original point. Any other name is shown to the user (see [Names](#names)).
 
 ### Page fit
 
@@ -208,6 +208,12 @@ These rules apply to every written area of the CV and the cover letter:
 
 The length in words, the forbidden expressions, the style and the structure of the letter are user preferences, not universal rules. They live in a file that each user can edit, as defined in [`letter-rules.md`](letter-rules.md).
 
+## Names
+
+The profile is the reference, so there is no list of tools to maintain. In a text written by the AI, Python lists each word with a capital letter that the profile does not hold ("Kafka", "Monte Carlo", "n8n"), and the generation summary asks the user whether it is true. It is a question, never a refusal: a right name can be absent from the profile.
+
+**Limits:** a name written in lowercase ("pandas"), or with a single capital letter at the start of a sentence, is not listed. A skill that the offer asks for has no such limit: it is refused wherever it is written, unless the source of the text names it. The user still reads both documents before sending them.
+
 ## Generation order
 
 The agent works in this order for each offer. The CV comes first because it is the main document: it is built from a full review of all experiences and projects, and the cover letter then draws only from its content.
@@ -230,6 +236,7 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - An experience is shown without a point, because the profile has none in the language of the offer.
 - Every requirement of the offer that the profile does not cover. The documents never name a missing skill, and never claim it.
 - A number of years in the profile paragraph that no source gives, such as the sum of several positions.
+- A word with a capital letter that the profile does not hold, in a text written by the AI: a tool the user never used, or a right name to keep. The company, the title of the offer, the recruiter and the city are left out.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
 A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
@@ -244,9 +251,10 @@ Every rule of this document can be tested automatically, except the statements a
 | Every identifier exists in `experiences.md` or `projets.md` | Bullet points and projects |
 | Every skill exists in `profil.md`, section 6 | Skills |
 | No item with `Afficher: non` appears | Experiences and projects |
-| Every tool and every figure exists in the source files | Written areas |
+| Every figure, and every skill of the profile or of the offer, exists in the source of the text | Written areas |
+| Every other word with a capital letter that the profile does not hold is shown to the user (see [Names](#names)) | Written areas |
 | No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |
-| Every tool and every figure of an adjusted point exists in the original point | Small adjustments |
+| Every figure, and every skill of the profile or of the offer, of an adjusted point exists in the original point | Small adjustments |
 | Only experiences that ended more than 10 years ago are removed, from the oldest one | Experiences |
 | Every experience shown has at least one point, when the profile has one | Experiences |
 | Every practice, and the tool of every certification, is asked by the offer | Skills and certifications |

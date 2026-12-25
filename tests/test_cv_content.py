@@ -615,6 +615,30 @@ def test_a_total_of_years_is_checked_by_the_user():
     assert build().notes == ["Durée à vérifier dans le profil du CV : « 5 ans »."]
 
 
+def test_a_name_absent_from_the_profile_is_shown_and_never_blocks():
+    choices = CHOICES | {
+        "profile": "Data Analyst basé à Paris, à l'aise avec Kafka.",
+        "experiences": experience({"id": "b3", "text": "Suivi des ventes sous Oracle"}),
+        "projects": [
+            {"id": "meteo", "synthesis": "Suivi de la météo avec Grafana."},
+            {"id": "ventes", "synthesis": "Suivi des ventes."},
+        ],
+    }
+    result = build(choices)
+    assert result.problems == []
+    assert result.notes == [
+        "« Kafka », dans le profil du CV, n'est pas dans ton profil : est-ce vrai ?",
+        (
+            "« Oracle », dans le point b3 de « exemple-2025-03 », n'est pas dans ton "
+            "profil : est-ce vrai ?"
+        ),
+        (
+            "« Grafana », dans le projet « meteo », n'est pas dans ton profil : "
+            "est-ce vrai ?"
+        ),
+    ]
+
+
 def test_the_judgment_calls_are_listed_and_never_block():
     analysis = copy.deepcopy(ANALYSIS) | {"title": "Lead Data Analyst"}
     analysis["facts"] |= {"zone": None, "context": {"target_role": False}}
