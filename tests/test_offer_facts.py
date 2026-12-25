@@ -39,7 +39,7 @@ PROFILE = {
             "company": "Exemple SA",
             "start": "2024-03",
             "end": "présent",
-            "full_text": "Tableaux de bord pour 3 équipes",
+            "full_text": "Tableaux de bord SQL et Snowflake pour 3 équipes",
         }
     ],
     "projects": [{"id": "suivi-des-ventes", "full_text": "Suivi de 12 magasins"}],
@@ -121,7 +121,7 @@ def test_right_facts_have_no_problem_and_get_a_score():
     assert check_offer_facts(FACTS, PROFILE, OFFER) == []
     score = score_offer(FACTS, PROFILE, load_grid(), date(2026, 12, 15))
     # 6 out of 7 for the skills, 2 years and 10 months out of 3 years.
-    assert [item.points for item in score.components] == [34, 18, 0, 5, 5, 10, 10]
+    assert [item.points for item in score.components] == [34, 18, 0, 5, 10]
 
 
 def test_an_offer_that_says_almost_nothing():
@@ -233,6 +233,21 @@ def test_a_business_asset_needs_an_experience_and_a_reason():
         "business.experience : « None » n'existe pas dans experiences.md",
         "business.reason : texte attendu",
     ]
+
+
+def test_a_missing_sector_has_a_quote_and_no_experience():
+    business = {
+        "level": "missing",
+        "experience": None,
+        "reason": "expérience en banque",
+        "quote": "3 à 5 ans d'expérience en data",
+    }
+    assert problems("business", business) == []
+    cited = business | {"experience": "exemple-sa-2024-03"}
+    assert problems("business", cited) == [
+        "business.experience : null attendu avec « missing »"
+    ]
+    assert "business.quote" in problems("business", business | {"quote": None})[0]
 
 
 # --- Facts that are not well formed -------------------------------------------

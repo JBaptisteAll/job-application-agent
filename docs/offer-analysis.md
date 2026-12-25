@@ -43,19 +43,37 @@ The text is kept in the folder of the application, because offers are often take
 
 ## The score
 
-The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_grid.toml). This file holds no personal value, and changing a number there needs no change in the code. The points of the 7 components must add up to 100.
+**It says how well the profile answers what the offer asks for, and nothing else** (#117). It is shown as "Correspondance avec l'offre", and it is not a chance of being hired: nobody knows the other applicants.
+
+The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_grid.toml). This file holds no personal value, and changing a number there needs no change in the code.
 
 | Component | Points | Rule |
 | --- | --- | --- |
-| Skills | 40 | Share of the skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool, and a whole discipline (DataOps, data architecture) only when the profile names it. |
-| Experience | 20 | From the years missing, see below. Full points when no number of years is asked or when juniors are accepted. |
-| Business asset | 10 | 10 when the offer names the sector or the function of an experience outside the technical field, 5 when it asks for a general business sense that the experience shows. The AI must quote the offer and cite the experience, otherwise 0. A personal quality never counts. |
-| Language | 5 | When every language asked is mastered at the level asked. An offer written in another language than the one of the user asks for this language, even when it does not say so. |
-| Context | 5 | 3 for one signal, 5 for two or more: a target role, a step towards the long-term ambition, an offer open to career changers |
-| Contract | 10 | When the contract is one the user looks for. 5 when the offer does not say, with a reminder to check. |
-| Degree | 10 | When no degree is mandatory, when the user has the level, or when an equivalence is accepted. Otherwise 0, and 5 points off the total. |
+| Skills | 40 | The skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus), each one by its best proof (see below). When the offer gives a choice, one skill is enough. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is never covered by a similar tool, and a whole discipline (DataOps, data architecture) only when the profile names it. |
+| Experience | 20 | From the years missing, see below. Not counted when no number of years is asked or when juniors are accepted. |
+| Business asset | 10 | 10 when the offer names the sector or the function of an experience outside the technical field, 5 when it asks for a general business sense that the experience shows, 0 when it asks for a sector or a function that the profile does not have. Not counted when it asks for nothing of the kind. The AI must quote the offer and cite the experience. A personal quality never counts. |
+| Language | 5 | When every language asked is mastered at the level asked, otherwise 0. An offer written in another language than the one of the user asks for this language, even when it does not say so. Not counted when no other language is asked. |
+| Degree | 10 | When the user has the level, or when an equivalence is accepted. Otherwise 0, and 5 points off. Not counted when no degree is mandatory. |
 
-A criterion absent from the offer gives 0, except experience and degree, where asking nothing is an advantage, and the contract, which gives half of its points. The total is never below 0.
+**Only what the offer asks for is counted.** The total is the points obtained out of the points of the components asked, brought back to 100. For example, 29 points for the skills and 5 for the language, in an offer that asks for nothing else, give 34 out of 45, so 76. It is never below 0. An offer that cites no skill gets no score.
+
+**The contract and the wishes of the user are shown beside the score**, never counted: the type of contract, a target role, a step towards the long-term ambition, an offer open to career changers. They help to decide, but they do not say how well the profile answers the offer.
+
+### The proof of a skill
+
+A word in a list of skills is not worth a tool used in a position. Python looks for each skill in the texts of the profile, under its French and English names, and under the name given by the offer. When the offer gives a choice, only a name found in the one of the profile counts: "Azure" for "Microsoft Azure", never "AWS":
+
+| Best proof | Weight |
+| --- | --- |
+| The title, the full text or a point of an experience names it | 100% |
+| The name, the stack, the full text or the summary of a project names it | 75% |
+| It is only in the list of skills | 40% |
+
+The skills of the last row are listed under "Compétences à prouver", so that the user can write where they used them. Known limit: Python looks for the exact name, so a skill described in other words is seen as not proven.
+
+### Versions of the grid
+
+`grid_version` is saved with each score. Two scores can only be compared when they come from the same version. Version 1, without a number in the file, gave full points to what the offer did not ask for.
 
 ### Skills read in the offer
 
@@ -132,9 +150,9 @@ Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree wr
 | --- | --- |
 | `analysed_on`, `title`, `company`, `url` | Date of the analysis and identity of the offer |
 | `stop` | `internal_only`, `ai_forbidden` or `null` |
-| `score` | `total`, and `components` with `key`, `points`, `maximum`, `reason` and `malus`. `null` when the analysis stopped |
+| `score` | `grid_version`; `total`, or `null` when the offer cites no skill; `components` with `key`, `points`, `maximum` (0 when the offer does not ask for it), `reason` and `malus`; `unproven`, the skills that nothing proves; `outside`, the contract and the wishes. `null` when the analysis stopped |
 | `strengths` | `text`, and the identifier of the `entry` that proves it |
-| `gaps` | `type` (`skill`, `language`, `experience` or `degree`), `gap`, `level`, and `profile`: what the profile has instead, or `null` |
+| `gaps` | `type` (`skill`, `language`, `experience`, `business` or `degree`), `gap`, `level`, and `profile`: what the profile has instead, or `null` |
 | `alerts` | The texts shown to the user |
 | `message_to_ai` | `text`, the sentence written for an AI, and `trap_words`, the words never to write, or `null` |
 | `decision` | `choice` (`apply` or `discard`), `date` and `reason`, or `null` before the decision |

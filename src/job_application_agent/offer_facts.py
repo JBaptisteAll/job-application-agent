@@ -67,7 +67,7 @@ REMOTE_POLICIES = [choice for choice in REMOTE_CHOICES if choice != ANY_REMOTE]
 OTHER_CONTRACT = "autre"
 OFFER_CONTRACTS = [*CONTRACT_TYPES, OTHER_CONTRACT]
 OFFER_LANGUAGES = ["fr", "en"]
-BUSINESS_LEVELS = ["none", "partial", "strong"]
+BUSINESS_LEVELS = ["none", "missing", "partial", "strong"]
 MAX_YEARS = 40
 URL_STARTS = ("https://", "http://")
 
@@ -257,7 +257,12 @@ def check_judgments(
             # Without a sentence of the offer that asks for it, the same offer
             # got 0 then 5 points from one run to the next.
             check.quote(business["quote"], "business.quote")
-            check_ids([business["experience"]], "business.experience", profile, check)
+            if business["level"] == "missing":
+                if business["experience"] is not None:
+                    check.add("business.experience", "null attendu avec « missing »")
+            else:
+                cited = [business["experience"]]
+                check_ids(cited, "business.experience", profile, check)
             check.text(business["reason"], "business.reason")
     if check.keys(facts["context"], "context", list(SIGNALS)):
         for key in SIGNALS:

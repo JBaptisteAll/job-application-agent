@@ -38,7 +38,10 @@ PROFILE = {
         experience("data-2025-04", "2025-04", "présent"),
         experience("hotel-2018-01", "2018-01", "2022-12"),
     ],
+    "projects": [],
 }
+# SQL is used in a position: it counts in full.
+PROFILE["experiences"][0]["full_text"] = "Requêtes SQL"
 
 # An offer that fits the profile on every criterion.
 FACTS = {
@@ -60,6 +63,21 @@ FACTS = {
     ],
     "context": {"target_role": True, "ambition": True, "career_change": False},
     "contracts": ["CDI"],
+    "degree": {"required": "Bac+3", "equivalence": False, "reached": True},
+}
+# What an offer that asks for nothing gives.
+NOTHING = {
+    "skills": [],
+    "experience": {
+        "years": None,
+        "junior_accepted": False,
+        "field": None,
+        "matching": [],
+    },
+    "business": {"level": "none", "experience": None, "reason": None},
+    "languages": [],
+    "context": {"target_role": False, "ambition": False, "career_change": False},
+    "contracts": [],
     "degree": {"required": None, "equivalence": False, "reached": False},
 }
 
@@ -98,33 +116,41 @@ def with_experiences(*experiences: dict) -> dict:
 def test_an_offer_that_fits_on_everything_gets_100():
     result = score()
     assert result.total == 100
-    assert [item.points for item in result.components] == [40, 20, 10, 5, 5, 10, 10]
+    assert [item.points for item in result.components] == [40, 20, 10, 5, 10]
+    assert result.unproven == []
     assert all(item.points == item.maximum for item in result.components)
     assert all(item.label and item.reason for item in result.components)
 
 
-def test_an_empty_offer_only_gets_experience_and_degree():
-    result = score(
-        skills=[],
-        experience=asked(None, field=None, matching=[]),
-        business={"level": "none", "experience": None},
-        languages=[],
-        context={"target_role": False, "ambition": False, "career_change": False},
-        contracts=[],
-    )
-    # Experience 20, contract 5 and degree 10.
-    assert result.total == 35
+def test_an_offer_that_asks_for_nothing_gets_no_score():
+    result = score(**NOTHING)
+    assert result.total is None
+    assert all(item.maximum == 0 for item in result.components)
+
+
+def test_what_the_offer_does_not_ask_gives_no_points():
+    # Half of the skills: 50, whatever the offer leaves out (issue #117).
+    skills = [skill("SQL", "required", "SQL"), skill("Spark", "required")]
+    assert score(**NOTHING | {"skills": skills}).total == 50
+
+
+def test_the_contract_and_the_wishes_do_not_change_the_score():
+    result = score(contracts=["stage"], context=NOTHING["context"])
+    assert result.total == 100
+    assert result.outside == {
+        "contract": "stage, alors que tu cherches CDI ou CDD",
+        "context": "ne correspond à aucun de tes postes visés",
+    }
 
 
 def test_the_total_is_never_below_zero():
     result = score(
-        skills=[skill("Scala", "required")],
-        experience=asked(12),
-        business={"level": "none", "experience": None},
-        languages=[],
-        context={"target_role": False, "ambition": False, "career_change": False},
-        contracts=["freelance"],
-        degree={"required": "Bac+5", "equivalence": False, "reached": False},
+        **NOTHING
+        | {
+            "skills": [skill("Scala", "required")],
+            "experience": asked(12),
+            "degree": {"required": "Bac+5", "equivalence": False, "reached": False},
+        }
     )
     assert sum(item.malus for item in result.components) == 10
     assert result.total == 0
@@ -135,6 +161,62 @@ def test_the_same_facts_give_the_same_score():
 
 
 # --- Skills -------------------------------------------------------------------
+
+
+def proven_in(section: str, **texts) -> dict:
+    """The profile, with a skill named in one entry only."""
+    experiences = [experience("data-2025-04", "2025-04", "présent")]
+    entries = {"experiences": experiences, "projects": []}
+    entries[section] = [*entries[section], experience("x", None, None) | texts]
+    return PROFILE | entries
+
+
+@pytest.mark.parametrize(
+    ("profile", "points"),
+    [
+        (proven_in("experiences", full_text="Un entrepôt SNOWFLAKE"), 40),
+        (proven_in("experiences", bullets=[{"fr": "Snowflake", "en": None}]), 40),
+        (proven_in("projects", stack=["Python", "Snowflake"]), 30),
+        (proven_in("projects", summary_en="Built on Snowflake"), 30),
+        # The name of a company or a link proves nothing.
+        (proven_in("projects", url="https://example.com/snowflake"), 16),
+        (proven_in("experiences", company="Snowflake"), 16),
+        (proven_in("projects", stack=["Snow"]), 16),
+    ],
+)
+def test_a_skill_counts_by_its_best_proof(profile, points):
+    skills = [skill("Snowflake/BigQuery", "required", "Snowflake")]
+    assert part("skills", profile, skills=skills).points == points
+    unproven = score(profile, skills=skills).unproven
+    assert unproven == (["Snowflake"] if points == 16 else [])
+
+
+def test_a_skill_is_proven_under_any_of_its_names():
+    english = proven_in("experiences", full_text="Data modeling for sales")
+    skills = [skill("data model", "required", "Modélisation des données")]
+    assert part("skills", english, skills=skills).points == 40
+    # The offer writes it in its own way, and gives no choice.
+    as_offer = proven_in("experiences", full_text="A clean data model")
+    assert part("skills", as_offer, skills=skills).points == 40
+    # With a choice, a part of the name of the profile is the same tool.
+    azure = proven_in("experiences", full_text="Un data lake sur Azure") | {
+        "skills": [{"skill_fr": "Microsoft Azure", "skill_en": "Microsoft Azure"}]
+    }
+    skills = [skill("AWS/Azure", "required", "Microsoft Azure")]
+    assert part("skills", azure, skills=skills).points == 40
+    # The other name is another tool.
+    other = proven_in("experiences", full_text="Tables BigQuery")
+    skills = [skill("Snowflake/BigQuery", "required", "Snowflake")]
+    assert part("skills", other, skills=skills).points == 16
+
+
+def test_a_skill_that_answers_two_needs_keeps_its_best_proof():
+    profile = proven_in("experiences", full_text="Mise en place de la CI/CD")
+    skills = [
+        skill("DataOps", "required", "SQL") | {"names": ["CI/CD"]},
+        skill("tests", "required", "SQL"),
+    ]
+    assert part("skills", profile, skills=skills).points == 40
 
 
 def test_skills_are_weighted_by_level():
@@ -149,13 +231,14 @@ def test_skills_are_weighted_by_level():
 
 
 def test_one_skill_is_enough_when_the_offer_gives_a_choice():
-    skills = [skill("Snowflake/BigQuery", "required", "snowflake")]
+    skills = [skill("SQL/BigQuery", "required", "sql")]
     assert part("skills", skills=skills).points == 40
 
 
 def test_the_english_name_of_a_skill_is_accepted():
     skills = [skill("data modeling", "plus", "Data Modeling")]
-    assert part("skills", skills=skills).points == 40
+    component = part("skills", skills=skills)
+    assert component.reason == "1 sur 1 dans ton profil"
 
 
 def test_a_skill_absent_from_the_profile_never_counts():
@@ -183,7 +266,6 @@ def test_a_skill_written_twice_counts_once_at_its_highest_level():
 @pytest.mark.parametrize(
     ("years", "points", "malus"),
     [
-        (None, 20, 0),
         (1, 20, 0),
         (2, 18, 0),
         (3, 13, 0),
@@ -208,9 +290,10 @@ def test_the_exact_number_of_years_is_enough():
     assert component.reason == "l'offre demande 3 ans en data, tu as 3 ans"
 
 
-def test_junior_profiles_accepted():
-    component = part("experience", experience=asked(5, junior_accepted=True))
-    assert component.points == 20
+@pytest.mark.parametrize("changes", [{"junior_accepted": True}, {"years": None}])
+def test_years_not_really_asked_are_not_counted(changes):
+    component = part("experience", experience=asked(5) | changes)
+    assert (component.points, component.maximum, component.malus) == (0, 0, 0)
 
 
 def test_every_experience_counts_when_the_offer_names_no_field():
@@ -254,19 +337,23 @@ def test_duration(months, expected):
 
 
 @pytest.mark.parametrize(
-    ("level", "cited", "points"),
+    ("level", "cited", "points", "maximum"),
     [
-        ("strong", "hotel-2018-01", 10),
-        ("partial", "hotel-2018-01", 5),
-        ("none", "hotel-2018-01", 0),
+        ("strong", "hotel-2018-01", 10, 10),
+        ("partial", "hotel-2018-01", 5, 10),
+        # Asked, and absent from the profile.
+        ("missing", None, 0, 10),
+        # Not asked: it leaves the calculation.
+        ("none", None, 0, 0),
         # No experience cited, or one that does not exist.
-        ("strong", None, 0),
-        ("strong", "banque-2010-01", 0),
+        ("strong", None, 0, 10),
+        ("strong", "banque-2010-01", 0, 10),
     ],
 )
-def test_business_must_cite_an_experience_of_the_profile(level, cited, points):
+def test_business_must_cite_an_experience_of_the_profile(level, cited, points, maximum):
     business = {"level": level, "experience": cited, "reason": "relation client"}
-    assert part("business", business=business).points == points
+    component = part("business", business=business)
+    assert (component.points, component.maximum) == (points, maximum)
 
 
 @pytest.mark.parametrize(
@@ -302,7 +389,7 @@ def test_the_language_of_the_offer_is_asked_when_it_is_not_the_one_of_the_user()
     no_english = PROFILE | {"languages": [{"language": "Français"}]}
     assert part("language", no_english, **in_english()).points == 0
     in_french = {"language": "fr", "languages": []}
-    assert part("language", **in_french).points == 0
+    assert part("language", **in_french).maximum == 0
 
 
 def test_the_language_of_the_offer_is_not_counted_twice():
@@ -314,58 +401,52 @@ def test_the_language_of_the_offer_is_not_counted_twice():
 def test_an_english_user_is_not_asked_for_english():
     front_matter = {"profil": {"interface_language": "en"}}
     profile = PROFILE | {"front_matter": front_matter}
-    assert part("language", profile, **in_english()).points == 0
+    assert part("language", profile, **in_english()).maximum == 0
+
+
+def test_the_signals_are_shown_beside_the_score():
+    context = {"target_role": True, "ambition": True, "career_change": True}
+    assert score(context=context).outside["context"] == (
+        "correspond à un poste visé, mène vers l'ambition à long terme, ouvert aux "
+        "reconversions"
+    )
+    # A profile without ambition cannot get this signal.
+    profile = PROFILE | {"search": PROFILE["search"] | {"long_term_ambition": None}}
+    assert score(profile).outside["context"] == "correspond à un poste visé"
 
 
 @pytest.mark.parametrize(
-    ("role", "ambition", "change", "points"),
+    ("contracts", "expected"),
     [
-        (False, False, False, 0),
-        (False, False, True, 3),
-        (True, False, True, 5),
-        (True, True, True, 5),
+        (["cdi"], "cdi, recherché"),
+        (["freelance", "CDD"], "freelance ou CDD, recherché"),
+        (["stage"], "stage, alors que tu cherches CDI ou CDD"),
+        ([], "non précisé dans l'offre, à vérifier"),
     ],
 )
-def test_context_counts_the_signals(role, ambition, change, points):
-    context = {"target_role": role, "ambition": ambition, "career_change": change}
-    assert part("context", context=context).points == points
-
-
-def test_a_profile_without_ambition_cannot_get_this_signal():
-    profile = PROFILE | {"search": PROFILE["search"] | {"long_term_ambition": None}}
-    component = part("context", profile)
-    assert component.points == 3
-    assert component.reason == "correspond à un poste visé"
-
-
-@pytest.mark.parametrize(
-    ("contracts", "points"),
-    [(["cdi"], 10), (["freelance", "CDD"], 10), (["stage"], 0), ([], 5)],
-)
-def test_contract(contracts, points):
-    assert part("contract", contracts=contracts).points == points
+def test_the_contract_is_shown_beside_the_score(contracts, expected):
+    assert score(contracts=contracts).outside["contract"] == expected
 
 
 def test_contract_not_filled_in_the_profile():
     profile = PROFILE | {"search": PROFILE["search"] | {"contract_types": []}}
-    component = part("contract", profile)
-    assert component.points == 0
-    assert "profil.md" in component.reason
+    assert "profil.md" in score(profile).outside["contract"]
 
 
 @pytest.mark.parametrize(
-    ("required", "equivalence", "reached", "points", "malus"),
+    ("required", "equivalence", "reached", "points", "maximum", "malus"),
     [
-        (None, False, False, 10, 0),
-        ("Bac+5", True, False, 10, 0),
-        ("Bac+3", False, True, 10, 0),
-        ("Bac+5", False, False, 0, 5),
+        (None, False, False, 0, 0, 0),
+        ("Bac+5", True, False, 10, 10, 0),
+        ("Bac+3", False, True, 10, 10, 0),
+        ("Bac+5", False, False, 0, 10, 5),
     ],
 )
-def test_degree(required, equivalence, reached, points, malus):
+def test_degree(required, equivalence, reached, points, maximum, malus):
     degree = {"required": required, "equivalence": equivalence, "reached": reached}
     component = part("degree", degree=degree)
-    assert (component.points, component.malus) == (points, malus)
+    found = (component.points, component.maximum, component.malus)
+    assert found == (points, maximum, malus)
 
 
 # --- The grid -----------------------------------------------------------------
@@ -374,7 +455,9 @@ def test_degree(required, equivalence, reached, points, malus):
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("points = 40", "points = 50", "font 110, au lieu de 100"),
+        ("points = 40", "points = 0", "[skills] doivent dépasser 0"),
+        ("version = 2", "", "il manque « version »"),
+        ("project = 75", "", "il manque « project » dans [skills.proof]"),
         ("points = 40", "points = -40", "nombre entier positif, lu « -40 »"),
         ("points = 40", 'points = "40"', "nombre entier positif"),
         ("points = 40", "points 40", "fichier mal écrit"),
