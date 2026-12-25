@@ -69,10 +69,10 @@ None of them makes an AI call.
 
 | Kind | Example | What happens |
 | --- | --- | --- |
-| Problem | A missing skill, an invented number, an unknown identifier, a trap word | Nothing is created. The AI corrects. |
+| Problem | A missing skill, an invented number, a number of another experience, an unknown identifier, a trap word | Nothing is created. The AI corrects. |
 | Alert | A forbidden expression of the user, a letter too long, a CV that Python cannot bring to one page without cutting a sentence | The AI corrects once. What remains is shown to the user. |
 | Points to shorten | A point of two lines, while Python removed content to fit on one page | The AI shortens it once, then Python fits the page again. |
-| Note | A number of years to check, a name that the profile does not hold, a title with a seniority level | Shown to the user |
+| Note | A number of years to check, a number that only the offer gives, a name that the profile does not hold, a title with a seniority level | Shown to the user |
 
 ## The files
 

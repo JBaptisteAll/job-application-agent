@@ -258,26 +258,35 @@ def shown_stack(name: str, stack: list[str], asked: set[str]) -> list[str]:
     return [tool for tool in stack if tool in kept]
 
 
+def item_facts(item: dict[str, Any]) -> str:
+    """Every fact of one item of the profile, such as an experience.
+
+    The identifiers, months and links are left out: the `3` of `2024-03` must
+    not prove "3 tableaux de bord". The years are kept.
+    """
+    parts: list[Any] = []
+    for key, value in item.items():
+        if key in ("start", "end", "certification_date"):
+            parts.append((value or "")[:4])
+        elif key == "bullets":
+            parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
+        elif key not in ("id", "url"):
+            parts.append(value)
+    return all_texts(parts)
+
+
 def profile_source(profile: dict[str, Any]) -> str:
     """Every fact a text about the whole career may use.
 
     The search criteria are wishes, not facts: an ambition is not a skill. The
-    identifiers, months, links and phone are left out as well: the `3` of
-    `2024-03` must not prove "3 tableaux de bord". The years are kept.
+    phone is left out as well.
     """
     facts = ["positioning", "education", "skills", "certifications", "languages"]
     facts += ["volunteering", "misc", "experiences", "projects"]
     parts = [profile["identity"]["title_fr"], profile["identity"]["title_en"]]
     for section in facts:
         content = profile[section]
-        for item in content if isinstance(content, list) else [content]:
-            for key, value in item.items():
-                if key in ("start", "end", "certification_date"):
-                    parts.append((value or "")[:4])
-                elif key == "bullets":
-                    parts += [bullet[lang] for bullet in value for lang in ("fr", "en")]
-                elif key not in ("id", "url"):
-                    parts.append(value)
+        parts += map(item_facts, content if isinstance(content, list) else [content])
     return all_texts(parts)
 
 

@@ -188,6 +188,11 @@ def check_signs(text: str) -> list[str]:
     ]
 
 
+def without_durations(text: str) -> str:
+    """`"6 ans et 40 tests"` gives `"  et 40 tests"`."""
+    return _DURATION.sub(" ", text)
+
+
 def durations_to_check(text: str, source: str) -> list[str]:
     """The durations in years that the source does not give, such as `"6 ans"`.
 
@@ -227,7 +232,7 @@ def check_written(
     it through `durations_to_check`.
     """
     problems = check_signs(text)
-    checked = _DURATION.sub(" ", text) if allow_durations else text
+    checked = without_durations(text) if allow_durations else text
     problems += [
         f"le nombre {number} n'est pas dans la source"
         for number in invented_numbers(checked, source)

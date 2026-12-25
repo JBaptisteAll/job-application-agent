@@ -214,6 +214,17 @@ The profile is the reference, so there is no list of tools to maintain. In a tex
 
 **Limits:** a name written in lowercase ("pandas"), or with a single capital letter at the start of a sentence, is not listed. A skill that the offer asks for has no such limit: it is refused wherever it is written, unless the source of the text names it. The user still reads both documents before sending them.
 
+## Facts linked to the right entry
+
+A sentence of the letter that names an experience (by its company) or a project is compared with this entry, not only with the whole profile:
+
+- a **figure** that belongs to another entry is refused: "Chez Exemple Data, 80 clients" while the 80 clients come from another position;
+- a **skill** that belongs to another entry is shown to the user, because it may be right: "Après dix ans à l'Hôtel Fictif, je code en Python".
+
+A figure that only the offer gives is shown to the user too: "vos 25 agences" is right, "j'ai géré 25 agences" is not, and code cannot tell them apart.
+
+**Limits:** the sentence must hold the name exactly as written in `experiences.md` or `projets.md`. A sentence that only says "Là-bas, j'ai suivi 80 clients" is compared with the whole profile.
+
 ## Generation order
 
 The agent works in this order for each offer. The CV comes first because it is the main document: it is built from a full review of all experiences and projects, and the cover letter then draws only from its content.
@@ -235,7 +246,8 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - An experience that ended more than 10 years ago was removed.
 - An experience is shown without a point, because the profile has none in the language of the offer.
 - Every requirement of the offer that the profile does not cover. The documents never name a missing skill, and never claim it.
-- A number of years in the profile paragraph that no source gives, such as the sum of several positions.
+- A number of years, in the profile paragraph or in the letter, that the profile does not give: the sum of several positions, or the years asked by the offer.
+- In the letter, a figure that only the offer gives, and a skill linked to another experience or project (see [Facts linked to the right entry](#facts-linked-to-the-right-entry)).
 - A word with a capital letter that the profile does not hold, in a text written by the AI: a tool the user never used, or a right name to keep. The company, the title of the offer, the recruiter and the city are left out.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
@@ -262,6 +274,7 @@ Every rule of this document can be tested automatically, except the statements a
 | At most two miscellaneous lines are shown | Langues & divers |
 | The CV fits on one page after PDF export | CV |
 | Every experience and every project cited in the letter is shown on the CV | Cover letter and CV |
+| A figure belongs to the experience or project named in its sentence | Cover letter |
 | The CV title and the letter subject use the same title | CV and cover letter |
 | The CV and the letter show the same location | CV and cover letter |
 | At most 3 body paragraphs | Cover letter |

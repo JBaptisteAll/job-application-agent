@@ -86,6 +86,7 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
 - Write it **after** the choices of the CV, and cite only experiences and projects that the CV shows. Use what the CV has no room for: the details of `full_text` and of the summaries.
 - Follow the guide of step 8: structure, length, style, portrait, the user's own rules. The portrait gives a style, never a content. At most one or two of its recurring expressions.
 - At most 3 paragraphs in `body`. Do not write the salutation, the conclusion or the closing formula: Python adds them, and the conclusion already speaks about availability.
+- **A fact stays with its entry.** A sentence that names an experience or a project holds only its own figures: Python refuses those of another one.
 - **Look forward.** Each paragraph links a fact of the profile to a need or a task of the offer. A letter that tells the CV again is useless.
 - About the company, write only what the offer says, or what the user told you. Never what you know about it.
 - **Interview test**: the user must be able to explain each sentence without stepping back. Otherwise soften it or remove it.
