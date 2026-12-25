@@ -180,6 +180,12 @@ def test_quotes_ignore_case_accents_line_breaks_and_quotation_marks():
         ),
         ("quotes.degree", "Bac+5 exigé", "quotes.degree : citation absente de l'offre"),
         ("quotes.location", None, "quotes.location : texte attendu"),
+        # The quotes exist, but they prove something else, or nothing.
+        ("experience.years", 1, "la citation demande 3 an(s), pas 1"),
+        ("experience.years", 5, "pour une fourchette, garde le plus petit nombre"),
+        ("degree.required", "Bac+3", "la citation demande Bac+5, pas Bac+3"),
+        ("quotes.location", "…", "quotes.location : citation trop courte"),
+        ("languages.0.quote", "de", "languages[1].quote : citation trop courte"),
         ("stop", "ai_forbidden", "quotes.stop : texte attendu"),
     ],
 )
@@ -283,7 +289,7 @@ def test_every_problem_is_listed_at_once():
 
 
 def test_alerts_of_an_offer_outside_the_zones():
-    assert alerts(FACTS, PROFILE) == [
+    assert alerts(FACTS, PROFILE, OFFER) == [
         "hors de tes zones de recherche : Lille (tu cherches : Île-de-France)",
         "tu ne veux pas : déplacements (« Déplacements fréquents à prévoir »)",
     ]
@@ -293,17 +299,35 @@ def test_a_contradiction_is_an_alert_with_its_quote():
     quote = "Déplacements fréquents"
     facts = changed("contradictions", [{"reason": "basé à Lisbonne", "quote": quote}])
     assert check_offer_facts(facts, PROFILE, OFFER) == []
-    assert alerts(facts, PROFILE)[-1] == (
+    assert alerts(facts, PROFILE, OFFER)[-1] == (
         f"l'annonce se contredit : basé à Lisbonne (« {quote} »)"
     )
     facts["contradictions"][0]["quote"] = "Lisbonne"
     assert "contradictions[1].quote" in check_offer_facts(facts, PROFILE, OFFER)[0]
 
 
+def test_what_the_analysis_did_not_keep_is_an_alert():
+    facts = copy.deepcopy(FACTS) | {"zone": "Île-de-France", "not_wanted": []}
+    facts["experience"]["years"] = None
+    facts["degree"]["required"] = None
+    facts["quotes"] |= {"experience": None, "degree": None}
+    assert check_offer_facts(facts, PROFILE, OFFER) == []
+    assert alerts(facts, PROFILE, OFFER) == [
+        (
+            "l'offre dit « 3 à 5 ans d'expérience », mais l'analyse ne compte aucune "
+            "année demandée : à vérifier"
+        ),
+        (
+            "l'offre dit « Bac+5 », mais l'analyse le compte comme non obligatoire : "
+            "à vérifier"
+        ),
+    ]
+
+
 def test_no_location_alert_inside_a_zone_or_for_a_full_remote_offer():
     facts = changed("not_wanted", [])
-    assert alerts(facts | {"zone": "Île-de-France"}, PROFILE) == []
-    found = alerts(facts | {"remote": "full remote"}, PROFILE)
+    assert alerts(facts | {"zone": "Île-de-France"}, PROFILE, OFFER) == []
+    found = alerts(facts | {"remote": "full remote"}, PROFILE, OFFER)
     assert found == [
         "télétravail : l'offre propose « full remote », tu veux « hybride »"
     ]
@@ -313,9 +337,9 @@ def test_no_location_alert_inside_a_zone_or_for_a_full_remote_offer():
 def test_no_remote_alert(wanted):
     search = PROFILE["search"] | {"remote": wanted, "search_zones": []}
     facts = changed("not_wanted", [])
-    assert alerts(facts, PROFILE | {"search": search}) == []
+    assert alerts(facts, PROFILE | {"search": search}, OFFER) == []
 
 
 def test_nothing_unwanted_when_the_user_gave_no_answer():
     search = PROFILE["search"] | {"not_wanted": None, "search_zones": []}
-    assert alerts(FACTS, PROFILE | {"search": search}) == []
+    assert alerts(FACTS, PROFILE | {"search": search}, OFFER) == []
