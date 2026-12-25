@@ -1,11 +1,16 @@
-# The scoring grid of `/candidature` (issue #29).
+# The scoring grid of `/candidature` (issues #29 and #117).
 #
 # Python reads this file to score a job offer against the profile. It holds no
 # personal value: what is compared (skills, contracts, languages...) comes from
 # the profile files. Change a number here to change the weight of a criterion.
 #
-# The `points` of the 7 components must add up to 100. A `malus` is written as
-# a positive number and is taken off the total, which never goes below 0.
+# The `points` say how much a criterion counts next to the others. Only those
+# that the offer asks for are counted, and the total is brought back to 100. A
+# `malus` is written as a positive number and is taken off the points.
+
+# Saved in each analysis. Change it with any number below: two scores can only
+# be compared when they come from the same version.
+version = 2
 
 [skills]
 points = 40
@@ -16,9 +21,18 @@ required = 3
 recommended = 2
 plus = 1
 
+# What a skill is worth, in percent, by its best proof in the profile.
+[skills.proof]
+# An experience names it.
+experience = 100
+# A project names it.
+project = 75
+# It is only in the list of skills.
+listed = 40
+
 [experience]
-# Given when no year is missing, when the offer gives no number of years, or
-# when it accepts junior profiles.
+# Given when no year is missing. Not counted when the offer gives no number of
+# years, or when it accepts junior profiles.
 points = 20
 
 # Years missing between the offer and the profile. The first row whose `under`
@@ -48,7 +62,8 @@ malus = 2
 points = 0
 malus = 5
 
-# An experience outside the technical field that serves the position.
+# An experience outside the technical field that the offer asks for: a sector, a
+# function. `partial` is for a general business sense.
 [business]
 points = 10
 partial = 5
@@ -58,17 +73,7 @@ partial = 5
 [language]
 points = 5
 
-# Signals: a target role, a step towards the long-term ambition, an offer open
-# to career changers. `points` is given from two signals.
-[context]
-points = 5
-one_signal = 3
-
-# `unknown` is given when the offer does not say which contract it is.
-[contract]
-points = 10
-unknown = 5
-
+# Not counted when no degree is mandatory.
 [degree]
 points = 10
 # A degree required with no equivalence, above the level of the profile.

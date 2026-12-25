@@ -41,6 +41,7 @@ PROFILE = {
             "company": "Exemple",
             "start": "2025-01",
             "end": "2026-12",
+            "full_text": "Requêtes SQL",
         }
     ],
     "projects": [{"id": "suivi-des-ventes", "full_text": "Suivi de 12 magasins"}],
@@ -142,8 +143,10 @@ def test_the_folder_holds_the_offer_and_its_analysis(work, capsys):
     assert analysis["url"] == "https://example.com/offre"
     assert analysis["decision"] is None
     assert analysis["facts"] == FACTS
-    # Skills 24 (3 out of 5), experience 13, context 3, contract 10, degree -5.
-    assert analysis["score"]["total"] == 45
+    # Skills 24 (3 out of 5) and experience 13, minus 5 for the degree, out of 75:
+    # the offer asks for no sector.
+    assert analysis["score"]["total"] == 43
+    assert analysis["score"]["grid_version"] == 2
     assert analysis["alerts"] == [
         "hors de tes zones de recherche : Lille (tu cherches : Île-de-France)"
     ]
@@ -161,18 +164,24 @@ def test_the_analysis_is_shown(work, capsys):
     assert capsys.readouterr().out == (
         "## Data Analyst · Exemple SA\n"
         "\n"
-        "**Note : 45/100**\n"
+        "**Correspondance avec l'offre : 43/100**\n"
+        "\n"
+        "Elle compare ton profil avec ce que l'offre demande. Ce n'est pas ta chance "
+        "d'être pris : personne ne connaît les autres candidats.\n"
         "\n"
         "| Critère | Points | Pourquoi |\n"
         "| --- | --- | --- |\n"
         "| Compétences | 24/40 | 1 sur 2 dans ton profil ; il manque dbt "
         "(fortement recommandée) |\n"
         "| Expérience | 13/20 | l'offre demande 3 ans en data, tu as 2 ans |\n"
-        "| Atout métier | 0/10 | aucune expérience métier utile ici |\n"
+        "| Atout métier | non demandé | aucun secteur ni métier demandé |\n"
         "| Langue | 0/5 | niveau non atteint : allemand |\n"
-        "| Contexte | 3/5 | correspond à un poste visé |\n"
-        "| Contrat | 10/10 | CDI, recherché |\n"
         "| Diplôme | 0/10 (malus : -5) | Bac+5 exigé, sans équivalence |\n"
+        "\n"
+        "**Hors de la note**\n"
+        "\n"
+        "- Contrat : CDI, recherché\n"
+        "- Contexte : correspond à un poste visé\n"
         "\n"
         "**Points forts**\n"
         "\n"
@@ -194,6 +203,40 @@ def test_the_analysis_is_shown(work, capsys):
         "\n"
         "Dossier : user_data/applications/exemple-sa_2026-12-15\n"
     )
+
+
+def test_a_skill_that_nothing_proves_is_shown(work, capsys):
+    profile = copy.deepcopy(PROFILE)
+    profile["experiences"][0]["full_text"] = None
+    write(PROFILE_PATH, profile)
+    assert main([]) == 0
+    assert "**Compétences à prouver**\n\n- SQL\n\n" in capsys.readouterr().out
+    assert analysis_of()["score"]["unproven"] == ["SQL"]
+
+
+def test_an_offer_without_any_skill_gets_no_score(work, capsys):
+    write(OFFER_FACTS_PATH, FACTS | {"skills": []})
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "**Correspondance avec l'offre : non calculée**" in out
+    assert "/100" not in out
+    assert analysis_of()["score"]["total"] is None
+
+
+def test_a_sector_asked_and_missing_is_a_gap(work, capsys):
+    business = {
+        "level": "missing",
+        "experience": None,
+        "reason": "expérience en banque",
+        "quote": "3 ans d'expérience en data",
+    }
+    write(OFFER_FACTS_PATH, FACTS | {"business": business})
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert (
+        "| Atout métier | 0/10 | expérience en banque (absent de ton profil) |" in out
+    )
+    assert "- atout métier : expérience en banque (absent de ton profil)" in out
 
 
 def test_facts_with_a_problem_write_nothing(work, capsys):
@@ -235,7 +278,7 @@ def test_an_offer_that_stops_has_a_folder_and_no_score(work, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "**Analyse arrêtée** : l'offre est réservée" in out
-    assert "Note" not in out
+    assert "Correspondance" not in out
     assert analysis_of()["score"] is None
     assert main_decide([str(FOLDER), "apply"]) == 1
     assert "Impossible de postuler" in capsys.readouterr().err
@@ -253,7 +296,7 @@ def test_a_message_to_an_ai_is_shown_and_changes_no_score(work, capsys):
         f"> {text}\n\nÀ ne jamais écrire dans ta candidature : « banane ».\n\n"
         "Il n'a pas été suivi. Si tu postules"
     ) in out
-    assert "**Note : 45/100**" in out
+    assert "**Correspondance avec l'offre : 43/100**" in out
     assert analysis_of()["message_to_ai"] == message
 
 

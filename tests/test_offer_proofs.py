@@ -45,7 +45,6 @@ def test_the_years_asked_are_read(text, expected):
         (3, "3 à 5 ans d'expérience"),
         (2.0, "deux ans d'expérience"),
         (2, "5 ans en data, dont 2 ans en management"),
-        (1, "Une première expérience en data"),
         (None, "3 à 5 ans d'expérience"),
         # Not understood, but the number is there.
         (3, "3 belles années"),
@@ -63,7 +62,9 @@ def test_years_that_the_quote_proves_or_may_prove(years, quote):
     [
         (1, "3 à 5 ans d'expérience", "demande 3 an(s), pas 1"),
         (5, "3 à 5 ans d'expérience", "demande 3 an(s), pas 5"),
-        (3, "Une expérience significative", "ne donne pas 3 ans"),
+        (3, "Une expérience significative", "aucun nombre d'années, écris null"),
+        # Read as 1 year, then as nothing: the same offer got two scores.
+        (1, "Une expérience préalable en data", "aucun nombre d'années, écris null"),
     ],
 )
 def test_years_that_the_quote_contradicts(years, quote, message):

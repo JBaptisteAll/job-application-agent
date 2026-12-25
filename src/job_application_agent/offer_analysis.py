@@ -50,6 +50,7 @@ from job_application_agent.profile_reader import normalized
 from job_application_agent.scoring import (
     COMPONENTS,
     LEVELS,
+    OUTSIDE_SCORE,
     GridError,
     Score,
     load_grid,
@@ -58,7 +59,12 @@ from job_application_agent.scoring import (
 )
 from job_application_agent.write_profile import WriteError, read_json
 
-SCHEMA_VERSION = 1
+# 2: the score holds the version of its grid, `unproven` and `outside` (#117).
+SCHEMA_VERSION = 2
+SCORE_MEANING = (
+    "Elle compare ton profil avec ce que l'offre demande. Ce n'est pas ta chance "
+    "d'être pris : personne ne connaît les autres candidats."
+)
 # Two copies of one offer share almost every word; two offers of one company
 # share its presentation, but not their missions and requirements.
 SAME_OFFER_LIKENESS = 0.8
@@ -111,7 +117,9 @@ def find_gaps(
     ]
     for component in score.components:
         lost = component.points < component.maximum
-        if component.key in ("experience", "degree") and lost:
+        # A general business sense is not a gap: only a missing one is.
+        missing = component.key == "business" and not component.points
+        if lost and (component.key in ("experience", "degree") or missing):
             gaps.append(
                 {
                     "type": component.key,
@@ -144,8 +152,11 @@ def build_analysis(
         "score": None
         if score is None
         else {
+            "grid_version": grid["version"],
             "total": score.total,
             "components": [asdict(component) for component in score.components],
+            "unproven": score.unproven,
+            "outside": score.outside,
         },
         "strengths": facts["strengths"],
         "gaps": [] if score is None else find_gaps(facts, profile, grid, score),
@@ -186,15 +197,38 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
         lines += ["Ni CV ni lettre ne seront générés pour cette offre.", ""]
     else:
         score = analysis["score"]
-        lines += [f"**Note : {score['total']}/100**", ""]
+        if score["total"] is None:
+            lines += [
+                "**Correspondance avec l'offre : non calculée**",
+                "",
+                "L'offre ne cite aucune compétence à comparer avec ton profil.",
+                "",
+            ]
+        else:
+            lines += [
+                f"**Correspondance avec l'offre : {score['total']}/100**",
+                "",
+                SCORE_MEANING,
+                "",
+            ]
         lines += ["| Critère | Points | Pourquoi |", "| --- | --- | --- |"]
         for item in score["components"]:
-            malus = f" (malus : -{item['malus']})" if item["malus"] else ""
+            points = "non demandé"
+            if item["maximum"]:
+                points = f"{item['points']}/{item['maximum']}"
+            if item["malus"]:
+                points += f" (malus : -{item['malus']})"
             lines.append(
-                f"| {COMPONENTS[item['key']]} | {item['points']}/{item['maximum']}"
-                f"{malus} | {cell(item['reason'])} |"
+                f"| {COMPONENTS[item['key']]} | {points} | {cell(item['reason'])} |"
             )
         lines.append("")
+        lines += bullets(
+            "Hors de la note",
+            [
+                f"{label} : {score['outside'][key]}"
+                for key, label in OUTSIDE_SCORE.items()
+            ],
+        )
     lines += bullets(
         "Points forts",
         [f"{item['text']} (`{item['entry']}`)" for item in analysis["strengths"]],
@@ -205,6 +239,18 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
             (
                 "Tu as déjà l'une de ces compétences ? Ajoute-la dans la section 6 de "
                 "`user_data/profil.md`, puis relance l'analyse : elle comptera."
+            ),
+            "",
+        ]
+    unproven = analysis["score"]["unproven"] if analysis["score"] else []
+    if unproven:
+        lines += bullets("Compétences à prouver", unproven)
+        lines += [
+            (
+                "Aucune expérience ni aucun projet n'en parle, donc elles comptent "
+                "moins. Si tu les as vraiment utilisées, écris où dans "
+                "`user_data/experiences.md` ou `user_data/projets.md`, puis relance "
+                "l'analyse."
             ),
             "",
         ]
