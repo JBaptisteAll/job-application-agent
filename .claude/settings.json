@@ -1,5 +1,8 @@
 {
   "permissions": {
+    "ask": [
+      "Edit(user_data/work/offer_url.txt)"
+    ],
     "allow": [
       "Bash(uv run init-profil *)",
       "Bash(uv run check-answers *)",

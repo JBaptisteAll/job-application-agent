@@ -18,6 +18,7 @@ from job_application_agent.letter_content import build_letter
 from job_application_agent.letter_rules import DEFAULT_RULES_PATH, parse_rules
 from job_application_agent.offer_analysis import DISCARD_REASONS
 from job_application_agent.offer_facts import OFFER_CONTRACTS, check_offer_facts
+from job_application_agent.paths import OFFER_URL_PATH
 
 ROOT = Path(__file__).parents[1]
 SKILL = (ROOT / ".claude/skills/candidature/SKILL.md").read_text(encoding="utf-8")
@@ -66,6 +67,14 @@ def test_the_commands_are_allowed_and_exist():
         for shell in ("Bash", "PowerShell"):
             assert f"{shell}(uv run {command} *)" in allowed
             assert f"{shell}(uv run {command} *)" in SKILL
+
+
+def test_the_user_accepts_each_link_before_it_is_opened():
+    # An `ask` rule comes before `Edit(user_data/work/**)` of `allow` (#103).
+    settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+    ask = json.loads(settings)["permissions"]["ask"]
+    assert f"Edit({OFFER_URL_PATH.as_posix()})" in ask
+    assert f"`{OFFER_URL_PATH.as_posix()}`" in SKILL
 
 
 def test_every_command_of_the_second_part_is_allowed():

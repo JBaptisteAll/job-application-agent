@@ -5,8 +5,13 @@ downloads the page, so the text is the real one: an AI that reads a web page
 may reword it, and the quotes of the analysis could not be checked.
 
 The link is read in `user_data/work/offer_url.txt`, never on the command
-line, where a sign of the link could be run by the shell. The text goes to
-`user_data/work/offer.txt`:
+line, where a sign of the link could be run by the shell. Claude Code shows
+this file to the user, who accepts the link before it is opened: a trapped
+offer could ask the AI to hide personal data in a link (issue #103). The
+tracking codes of the link are removed, and a link too long for an offer is
+refused.
+
+The text goes to `user_data/work/offer.txt`:
 
 - many job sites describe the offer in a hidden block made for search
   engines (`JobPosting`, schema.org). It holds this offer only, so it is
@@ -43,6 +48,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.offer_links import clean_url
 from job_application_agent.paths import (
     OFFER_HIDDEN_PATH,
     OFFER_PATH,
@@ -55,6 +61,9 @@ PROGRAM = "job-application-agent"
 USER_AGENT = f"{PROGRAM} (one page read at the request of its user)"
 TIMEOUT_SECONDS = 20
 MAX_BYTES = 5_000_000
+# The link of an offer has about 50 to 150 characters. A much longer one may
+# carry something else than the address of a page.
+MAX_URL_LENGTH = 500
 # Below, the page only holds menus or an error message.
 MIN_CHARACTERS = 600
 
@@ -306,6 +315,25 @@ def check_url(url: str) -> str:
     return quote(url, safe="%/:=&?~#+!$,;'@()*[]")
 
 
+def offer_url(text: str) -> str:
+    """The link given for an offer, short and ready to be opened.
+
+    Only this link is measured, not the redirections: these are written by the
+    site, which knows nothing about the user.
+    """
+    try:
+        url = clean_url(text)
+        ready = check_url(url)
+    except ValueError:
+        raise PageError(f"Ce n'est pas un lien valide : {text.strip()}") from None
+    if len(url) > MAX_URL_LENGTH:
+        raise PageError(
+            f"Ce lien est trop long pour une offre ({len(url)} caractères, "
+            f"{MAX_URL_LENGTH} au plus) : il n'a pas été ouvert. {ADVICE}"
+        )
+    return ready
+
+
 def check_robots(url: str) -> None:
     """Stop when the site forbids this page to programs.
 
@@ -393,8 +421,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not OFFER_URL_PATH.is_file():
             raise PageError(f"Fichier introuvable : {OFFER_URL_PATH.as_posix()}")
-        url = OFFER_URL_PATH.read_text(encoding="utf-8-sig").strip()
-        page = download(check_url(url))
+        url = OFFER_URL_PATH.read_text(encoding="utf-8-sig")
+        page = download(offer_url(url))
         text, alone = offer_text(page)
     except PageError as error:
         print(error, file=sys.stderr)
