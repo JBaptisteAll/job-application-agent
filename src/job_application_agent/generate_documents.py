@@ -58,10 +58,13 @@ from job_application_agent.paths import (
     APPLICATIONS_FOLDER,
     CONTACT_PATH,
     COVER_LETTERS_FOLDER,
+    EXPERIENCES_PATH,
     LETTER_RULES_PATH,
     OFFER_NAME,
     PREVIEW_PATH,
+    PROFIL_PATH,
     PROFILE_PATH,
+    PROJECTS_PATH,
     TEXTS_NAME,
 )
 from job_application_agent.pdf_export import PdfError, convert_to_pdf, find_soffice
@@ -348,6 +351,28 @@ def write_documents(
     return files, message
 
 
+def review_note(profile: dict[str, Any]) -> list[str]:
+    """The reminder that the profile files are not reviewed yet (#107)."""
+    files = {
+        "profil": PROFIL_PATH,
+        "experiences": EXPERIENCES_PATH,
+        "projects": PROJECTS_PATH,
+    }
+    unreviewed = [
+        files[key].name
+        for key, front_matter in profile.get("front_matter", {}).items()
+        if not front_matter["reviewed"]
+    ]
+    if not unreviewed:
+        return []
+    return [
+        (
+            f"Ces documents viennent d'un profil pas encore relu ({', '.join(unreviewed)}) "
+            ": vérifie chaque fait avant l'envoi."
+        )
+    ]
+
+
 def generate(folder: Path, check: bool, day: date) -> str:
     """Run the command and return the text to show."""
     for path in (PROFILE_PATH, CONTACT_PATH):
@@ -368,6 +393,7 @@ def generate(folder: Path, check: bool, day: date) -> str:
             f"{LETTER_RULES_PATH.as_posix()} vient d'être créé : il contient les "
             "règles d'écriture de tes lettres, que tu peux modifier."
         )
+    documents.notes += review_note(profile)
     if check:
         PREVIEW_PATH.write_text(render_preview(documents), encoding="utf-8")
         lines = [f"Textes vérifiés. Aperçu : {PREVIEW_PATH.as_posix()}", ""]

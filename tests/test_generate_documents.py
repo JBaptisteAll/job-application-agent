@@ -179,6 +179,29 @@ def test_the_contact_details_are_in_the_documents_only(folder, capsys):
             assert detail not in seen_by_the_ai
 
 
+@pytest.mark.parametrize(
+    ("reviewed", "expected"),
+    [
+        ((True, True, True), None),
+        ((False, True, True), "(profil.md)"),
+        ((False, False, False), "(profil.md, experiences.md, projets.md)"),
+    ],
+)
+def test_a_profile_not_reviewed_is_recalled_in_the_summary(
+    folder, capsys, reviewed, expected
+):
+    keys = ("profil", "experiences", "projects")
+    front = {
+        key: {"reviewed": value} for key, value in zip(keys, reviewed, strict=True)
+    }
+    write_profile(PROFILE | {"front_matter": front})
+    assert main([str(folder)]) == 0
+    out = capsys.readouterr().out
+    assert ("profil pas encore relu" in out) is (expected is not None)
+    if expected:
+        assert f"relu {expected} : vérifie chaque fait avant l'envoi." in out
+
+
 def test_the_rules_file_is_created_and_announced(folder, capsys):
     main([str(folder)])
     assert LETTER_RULES_PATH.is_file()

@@ -29,7 +29,7 @@
 | `generated_on` | `2026-11-20` | Date the agent generated the file |
 | `reviewed` | `false` | Set to `true` by the user after the first review |
 
-On the first run, the agent generates `profil.md` and stops, so that the user reviews it. Later, a file with `reviewed: false` never blocks generation: the agent lists it, with an advice, among the gaps of the profile (`uv run check-ready`, #25).
+On the first run, the agent generates `profil.md` and stops, so that the user reviews it. Later, a file with `reviewed: false` never blocks generation: the agent lists it, with an advice, among the gaps of the profile (`uv run check-ready`, #25). `/candidature` recalls it in one line at its first step, and in its final summary (#107).
 
 ## "About this file" text
 

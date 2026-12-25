@@ -704,7 +704,8 @@ def apply_update() -> tuple[list[Change], Applied]:
 
     changes = compare_profiles(snapshot, new_data)
     files = {
-        path: path.read_text(encoding="utf-8")
+        # Some editors on Windows add an invisible mark (BOM) at the start.
+        path: path.read_text(encoding="utf-8-sig")
         for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH)
     }
     applied = apply_changes(files, changes, new_data, ai)

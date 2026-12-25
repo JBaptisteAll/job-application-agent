@@ -56,6 +56,8 @@ def test_the_three_files_are_written_in_one_result(folder, capsys):
     assert captured.err == ""
     assert captured.out == (
         "user_data/work/profile.json écrit : 1 expérience, 2 projets, 9 compétences.\n"
+        "\nProfil pas encore relu : profil.md, projets.md. Il reste aussi 5 valeurs à "
+        "compléter. Tu peux continuer. Détail : `uv run check-ready`.\n"
     )
     profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
     assert list(profile) == [

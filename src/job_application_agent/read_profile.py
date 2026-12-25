@@ -13,6 +13,9 @@ A line that is not understood is skipped and listed, and the command goes
 on. Only a file that cannot be read at all stops it. The result of a former
 run is then deleted, so that the next steps never use an outdated profile.
 
+A profile that is not reviewed, or that has values to complete, gives one line
+that never blocks (issue #107). `check-ready` gives the details.
+
 Messages are in French for now. English texts are tracked in #55.
 """
 
@@ -33,6 +36,7 @@ from job_application_agent.paths import (
     PROJECTS_PATH,
 )
 from job_application_agent.profile_reader import ReadError, ReadWarning, read_profil
+from job_application_agent.readiness import find_gaps, short_message
 
 
 def read_profile(root: Path = Path(".")) -> tuple[dict[str, Any], list[ReadWarning]]:
@@ -109,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     if warnings:
         print("\nÀ vérifier dans tes fichiers :")
         print("\n".join(f"- {warning}" for warning in warnings))
+    message = short_message(find_gaps())
+    if message:
+        print(f"\n{message}")
     return 0
 
 

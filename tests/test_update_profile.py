@@ -338,6 +338,15 @@ def test_apply_updates_the_front_matter(written):
     assert "archive_date: 2027-04-01" in projects and "reviewed: true" in projects
 
 
+def test_apply_reads_a_file_saved_with_an_invisible_mark(written):
+    # Some editors on Windows add it (BOM): the front matter was not updated.
+    PROFIL_PATH.write_text(PROFIL_PATH.read_text("utf-8"), "utf-8-sig")
+    assert main(["--apply"]) == 0
+    text = PROFIL_PATH.read_text("utf-8")
+    assert text.startswith("---\n")
+    assert "archive_date: 2027-04-01" in text and "reviewed: false" in text
+
+
 def test_apply_replaces_the_snapshot(written):
     assert main(["--apply"]) == 0
     snapshot = json.loads(SNAPSHOT_PATH.read_text("utf-8"))
