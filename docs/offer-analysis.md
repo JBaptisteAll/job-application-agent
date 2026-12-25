@@ -57,6 +57,18 @@ The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_gr
 
 A criterion absent from the offer gives 0, except experience and degree, where asking nothing is an advantage, and the contract, which gives half of its points. The total is never below 0.
 
+### Skills read in the offer
+
+These rules are in the skill, for the AI. They come from the first real offers (#99), where a wrong reading gave false gaps:
+
+| The offer says | What is read |
+| --- | --- |
+| "Snowflake ou BigQuery", "un outil de BI (Power BI, Tableau…)" | One skill, with a choice: one name is enough |
+| "integrating them via APIs, middleware and data pipelines" | One skill as well: these are the means of a single need |
+| "Solides connaissances de Snowflake, dbt et Airflow" | Three skills: each one is asked |
+| "Python (backend, traitement de données, APIs)" | Two skills, Python and APIs. "Backend" and "traitement de données" are general fields, not skills |
+| "Provide enablement materials in Notion", in the tasks of the role only | A plus, when the offer has a section for its requirements. Without this section, it is required |
+
 ### Years of experience
 
 Python adds up the months of `experiences.md`, both ends included. A month worked in two positions counts once, `présent` means the current month, and a part-time position counts as a full one. When the offer names a field, only the experiences of this field count. An experience without a start or end date is not counted, and the reason says so. For a range, the lower bound is used.
