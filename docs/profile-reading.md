@@ -42,6 +42,16 @@ Spaces, blank lines, letter case, the order of the fields and of the table colum
 
 When it stops, the command names every file concerned, with the line, and deletes the `profile.json` of a former run, so that an outdated profile is never used.
 
+## The phone and the email
+
+The skills read `profile.json`, so what it holds is sent to the AI. The phone and the email are never useful to it: `read-profile` writes them in `user_data/work/contact.json` instead (#103). `generate-documents` adds them to the CV and the letter, once the texts of the AI are ready.
+
+- The `deny` rules of `.claude/settings.json` forbid Claude to read this file.
+- A line of `profil.md` that is not understood is listed with its phone and email hidden, because the AI reads the messages of the commands too.
+- The user still corrects both values in `profil.md`, the only source. The skills do not read these lines, but no rule prevents it: `/update-profil` needs another line of this file.
+
+`init-profil` and `update-profil` do the same with the data of the archive: `archive_contact.json` holds what is taken out of `profile_data.json`.
+
 ## Format of `profile.json`
 
 Every key is always there: a missing value is `null`, a missing list is `[]`. Dates are kept as written (`YYYY-MM`, or `présent`).
@@ -49,7 +59,7 @@ Every key is always there: a missing value is `null`, a missing list is `[]`. Da
 | Key | Content |
 | --- | --- |
 | `front_matter` | One object per file (`profil`, `experiences`, `projects`): `schema_version`, `interface_language`, `archive_date`, `generated_on`, `reviewed` |
-| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `email`, `phone`, `linkedin_url`, `portfolio`, `github_url` |
+| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url` |
 | `search` | `target_roles` and `contract_types` (lists), `remote`, `availability`, `long_term_ambition`, `not_wanted`, `search_zones` (list of `zone`, `cv_location`) |
 | `positioning` | `summary`, `strengths_fr`, `strengths_en` |
 | `education` | List of `school`, `degree`, `field`, `start`, `end`, `details` |

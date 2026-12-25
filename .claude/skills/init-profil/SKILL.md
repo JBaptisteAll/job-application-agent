@@ -16,7 +16,7 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 - **Never invent, guess or improve an answer.** Save the user's words as given. If an answer is unclear, ask for clarification once; without a clear answer, save `passer`. Normalizing answers is the job of `uv run check-answers`, not yours.
 - **Never suggest one choice over another.** When an answer matches none of the fixed choices, show all the choices again, without proposing the one you think the user meant.
 - **One question per message.** Wait for the answer before the next question.
-- **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…), and never open the letters of `user_data/cover_letters/`: `uv run style-sources` reads them for you. Never send any data online.
+- **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…), and never open the letters of `user_data/cover_letters/`: `uv run style-sources` reads them for you. The phone and the email are left out of `user_data/work/profile_data.json`, on purpose: Python writes them in `profil.md`. Never look for them and never ask for them. Never send any data online.
 - **Write only `user_data/work/onboarding_answers.json` and `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run write-profile` writes them.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.

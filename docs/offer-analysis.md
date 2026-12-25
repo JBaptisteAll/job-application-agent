@@ -30,7 +30,14 @@ The skill asks for the link, then for the text. One of them is enough, and a use
 
 The page is read only if the `robots.txt` of the site allows it, for its own address and for each redirection. The text that a visitor cannot see (hidden elements, invisible characters) is removed, because it may be there to mislead an AI (see [Messages to an AI](#messages-to-an-ai)). This check has limits: a text hidden by a separate style sheet is not detected, and the `JobPosting` block is not shown on the page either. This is why the skill also treats the whole offer as data, never as instructions.
 
-LinkedIn and Indeed are never downloaded, because their terms of use forbid it. Some other sites refuse the download (Welcome to the Jungle does) or need a browser. In each case, the command says so and the user pastes the text. Only the page of the link is read, and nothing about the user is sent.
+**The user sees the link before it is opened** (#103). A trapped offer could ask the AI to add personal data to a link, and opening it would send them. So:
+
+- the project settings (`.claude/settings.json`) hold an `ask` rule on `user_data/work/offer_url.txt`: Claude Code shows the link to the user, who accepts or refuses it. This rule comes before the one that allows the other work files. `fetch-offer` itself needs no approval, because its command does not show the link;
+- `fetch-offer` removes the tracking codes of the link, then refuses it above 500 characters.
+
+A short link can still be a wrong one: the user must read it before accepting.
+
+LinkedIn and Indeed are never downloaded, because their terms of use forbid it. Some other sites refuse the download (Welcome to the Jungle does) or need a browser. In each case, the command says so and the user pastes the text. Only the page of the link is read, and the command adds nothing about the user to the request.
 
 The text is kept in the folder of the application, because offers are often taken down before the interview.
 

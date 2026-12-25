@@ -12,10 +12,12 @@ from test_cv_content import ANALYSIS, CHOICES, PROFILE
 from test_letter_content import BODY, OFFER
 
 from job_application_agent import generate_documents
+from job_application_agent.contact import split_contact
 from job_application_agent.generate_documents import main
 from job_application_agent.paths import (
     APPLICATION_TEXTS_PATH,
     APPLICATIONS_FOLDER,
+    CONTACT_PATH,
     LETTER_RULES_PATH,
     PREVIEW_PATH,
     PROFILE_PATH,
@@ -57,13 +59,20 @@ def write(path, content) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def write_profile(profile) -> None:
+    """The two files of `read-profile`: the contact details are apart (#103)."""
+    without_contact, contact = split_contact(profile)
+    write(PROFILE_PATH, without_contact)
+    write(CONTACT_PATH, contact)
+
+
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     """An application ready to be generated, on a computer without LibreOffice."""
     monkeypatch.chdir(tmp_path)
     WORK.mkdir(parents=True)
     FOLDER.mkdir(parents=True)
-    write(PROFILE_PATH, PROFILE)
+    write_profile(PROFILE)
     write(FOLDER / "analysis.json", make_analysis())
     write(FOLDER / "offer.txt", OFFER)
     write(APPLICATION_TEXTS_PATH, TEXTS)
@@ -155,6 +164,21 @@ def test_check_writes_a_preview_and_no_document(folder, capsys):
     assert "None" not in preview
 
 
+def test_the_contact_details_are_in_the_documents_only(folder, capsys):
+    """The AI reads the preview and the messages, never the Word files (#103)."""
+    details = ("camille.martin@example.com", "06 00 00 00 00")
+    assert main([str(folder), "--check"]) == 0
+    assert main([str(folder)]) == 0
+    captured = capsys.readouterr()
+    seen_by_the_ai = PREVIEW_PATH.read_text(encoding="utf-8") + captured.out
+    for kind in ("CV", "LM"):
+        document = Document(folder / f"{kind}_{NAME}.docx")
+        text = "".join(document.element.body.itertext())
+        for detail in details:
+            assert detail in text
+            assert detail not in seen_by_the_ai
+
+
 def test_the_rules_file_is_created_and_announced(folder, capsys):
     main([str(folder)])
     assert LETTER_RULES_PATH.is_file()
@@ -180,7 +204,7 @@ def test_an_old_experience_leaves_the_cv_unless_the_letter_cites_it(
 ):
     profile = copy.deepcopy(PROFILE)
     profile["experiences"][0] |= {"start": "2010-01", "end": "2014-06"}
-    write(PROFILE_PATH, profile)
+    write_profile(profile)
     # The third paragraph of BODY names the Hôtel Fictif.
     texts = copy.deepcopy(TEXTS)
     texts["letter"]["body"] = BODY if cited else BODY[:2]
@@ -197,7 +221,7 @@ def test_a_letter_that_cites_a_removed_project_is_refused(folder, capsys, monkey
     profile["projects"][2] |= {"name_fr": "Projet Phare", "full_text": "Un outil"}
     texts["cv"]["projects"].append({"id": "vide", "synthesis": "Un outil."})
     texts["letter"]["body"] = [*BODY[:2], "Projet Phare répond à ce besoin."]
-    write(PROFILE_PATH, profile)
+    write_profile(profile)
     write(APPLICATION_TEXTS_PATH, texts)
     set_pages(monkeypatch, lambda cv: 2 if len(cv["projets"]) > 2 else 1)
     assert main([str(folder)]) == 1
@@ -228,7 +252,7 @@ def test_the_check_names_the_points_of_two_lines_once_content_is_removed(
     profile = copy.deepcopy(PROFILE)
     long_point = "Suivi des prix " + "de chaque chambre " * 6
     profile["experiences"][0]["bullets"][0]["fr"] = long_point.strip()
-    write(PROFILE_PATH, profile)
+    write_profile(profile)
     heading = "Points à raccourcir une fois"
     set_pages(monkeypatch, lambda cv: 1)
     assert main([str(folder), "--check"]) == 0
@@ -287,7 +311,9 @@ def test_the_texts_of_another_offer_are_refused(folder, capsys):
     assert "ne concerne pas cette offre" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("missing", [PROFILE_PATH, APPLICATION_TEXTS_PATH])
+@pytest.mark.parametrize(
+    "missing", [PROFILE_PATH, CONTACT_PATH, APPLICATION_TEXTS_PATH]
+)
 def test_a_missing_file_gives_a_plain_message(folder, capsys, missing):
     missing.unlink()
     assert main([str(folder)]) == 1
@@ -319,7 +345,7 @@ def test_a_real_generation_gives_two_pdf_of_one_page(folder, capsys, monkeypatch
     texts["cv"]["projects"] = [
         {"id": f"p{n}", "synthesis": sentence} for n in range(1, 11)
     ]
-    write(PROFILE_PATH, profile)
+    write_profile(profile)
     write(APPLICATION_TEXTS_PATH, texts)
     assert main([str(folder)]) == 0
     assert "projet « Projet 10 »" in capsys.readouterr().out

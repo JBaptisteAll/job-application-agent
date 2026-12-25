@@ -19,8 +19,10 @@ from typing import Any
 
 from job_application_agent.archive import ALLOWED_FILES, find_member, read_archive
 from job_application_agent.console import use_utf8_output
+from job_application_agent.contact import split_contact
 from job_application_agent.onboarding_questions import build_questions
 from job_application_agent.paths import (
+    ARCHIVE_CONTACT_PATH,
     ARCHIVE_FOLDER,
     PROFILE_DATA_PATH,
     QUESTIONS_PATH,
@@ -81,10 +83,17 @@ def write_json(data: dict[str, Any], path: Path) -> None:
     )
 
 
+def save_profile_data(data: dict[str, Any], output_path: Path) -> None:
+    """Save the profile structure, with the phone and the email apart (#103)."""
+    without_contact, contact = split_contact(data)
+    write_json(contact, ARCHIVE_CONTACT_PATH)
+    write_json(without_contact, output_path)
+
+
 def write_profile_data(zip_path: Path, output_path: Path) -> dict[str, Any]:
     """Read the archive and save the profile structure as JSON."""
     data = build_profile_data(read_archive(zip_path), archive_date_from_name(zip_path))
-    write_json(data, output_path)
+    save_profile_data(data, output_path)
     return data
 
 

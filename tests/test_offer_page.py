@@ -3,16 +3,19 @@
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 import pytest
 
 from job_application_agent.offer_page import (
+    MAX_URL_LENGTH,
     PageError,
     check_url,
     html_to_text,
     main,
     messages_to_ai,
     offer_text,
+    offer_url,
 )
 from job_application_agent.paths import (
     OFFER_HIDDEN_PATH,
@@ -211,13 +214,40 @@ def test_accents_and_spaces_of_a_link_are_encoded():
     assert check_url("https://notlinkedin.com/1") == "https://notlinkedin.com/1"
 
 
+def test_the_tracking_codes_of_the_link_are_removed():
+    assert offer_url("https://a.com/offre?id=7&utm_source=mail\n") == (
+        "https://a.com/offre?id=7"
+    )
+
+
+def test_a_link_too_long_for_an_offer_is_refused():
+    start = "https://a.com/offre?id="
+    longest = start + "7" * (MAX_URL_LENGTH - len(start))
+    assert offer_url(longest) == longest
+    with pytest.raises(PageError, match=r"trop long .*501 caractères, 500 au plus"):
+        offer_url(longest + "7")
+
+
+def test_a_long_link_is_measured_without_its_tracking_codes():
+    link = "https://a.com/offre?id=7&trackingId=" + "x" * MAX_URL_LENGTH
+    assert offer_url(link) == "https://a.com/offre?id=7"
+
+
+def test_a_broken_link_is_not_a_crash():
+    with pytest.raises(PageError, match="pas un lien valide"):
+        offer_url("https://[a.com/offre")
+
+
 # --- The command, with a local site -------------------------------------------
 
 
 class Site(BaseHTTPRequestHandler):
     """A few pages, and a `robots.txt` that forbids `/prive`."""
 
+    requested: ClassVar[list[str]] = []
+
     def do_GET(self):
+        self.requested.append(self.path)
         if self.path == "/robots.txt":
             self.send_response(200)
             self.end_headers()
@@ -256,6 +286,7 @@ def run(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     WORK.mkdir(parents=True)
+    Site.requested.clear()
     OFFER_PATH.write_text("Une autre offre", encoding="utf-8")
     server = HTTPServer(("127.0.0.1", 0), Site)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -316,6 +347,15 @@ def test_a_failure_asks_for_the_text_and_keeps_no_former_offer(run, path, messag
     assert code == 1
     assert message in shown
     assert "Colle le texte" in shown
+    assert not OFFER_PATH.exists()
+
+
+def test_a_link_too_long_is_refused_before_any_request(run):
+    code, message = run("/offre?" + "x" * MAX_URL_LENGTH)
+    assert code == 1
+    assert "trop long" in message
+    assert "Colle le texte" in message
+    assert Site.requested == []
     assert not OFFER_PATH.exists()
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.init_profile import save_profile_data
 from job_application_agent.paths import SNAPSHOT_PATH, WORK
 from job_application_agent.write_profile import (
     AI_TEXTS_PATH,
@@ -24,13 +25,14 @@ def in_tmp(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / WORK).mkdir(parents=True)
     for path, name in [
-        (PROFILE_DATA_PATH, "profile_data_fictif.json"),
         (ANSWERS_PATH, "onboarding_answers_fictif.json"),
         (AI_TEXTS_PATH, "ai_texts_fictif.json"),
     ]:
         (tmp_path / path).write_text(
             (FIXTURES / name).read_text(encoding="utf-8"), encoding="utf-8"
         )
+    data = json.loads((FIXTURES / "profile_data_fictif.json").read_text("utf-8"))
+    save_profile_data(data, PROFILE_DATA_PATH)
     return tmp_path
 
 
@@ -88,8 +90,9 @@ def test_main_stops_on_invalid_json(in_tmp, capsys):
 def test_main_saves_the_profile_data_as_snapshot(in_tmp):
     assert main([]) == 0
     snapshot = json.loads((in_tmp / SNAPSHOT_PATH).read_text(encoding="utf-8"))
-    profile = json.loads((in_tmp / PROFILE_DATA_PATH).read_text(encoding="utf-8"))
-    assert snapshot == profile
+    assert snapshot == json.loads(
+        (FIXTURES / "profile_data_fictif.json").read_text(encoding="utf-8")
+    )
 
 
 def test_main_saves_the_snapshot_with_force(in_tmp):

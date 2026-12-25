@@ -42,7 +42,7 @@ Extra spaces and line breaks are ignored. A company or a project renamed on Link
 
 ## Steps
 
-1. `uv run update-profil`: compares the archives and writes `user_data/work/update_changes.json` (what the AI writes) and `user_data/work/update_report.md`. No profile file changes.
+1. `uv run update-profil`: compares the archives and writes `user_data/work/update_changes.json` (what the AI writes) and `user_data/work/update_report.md`. No profile file changes. The AI reads this report, so a new phone or email is announced without its value, which is in `user_data/work/archive_contact.json` (#103).
 2. The skill writes `user_data/work/ai_texts.json` from scratch: texts of the new entries and suggestions, following `.claude/skills/shared/writing-rules.md`.
 3. `uv run check-texts --update`: checks only these texts.
 4. `uv run update-profil --apply`: inserts the new entries, updates the front matters, replaces the copy of the archive and completes the report.

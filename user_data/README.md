@@ -1,6 +1,6 @@
 # user_data
 
-**FR** · Ce dossier contient **toutes tes données personnelles** : ton export LinkedIn, ton profil, tes candidatures. Rien de ce que tu y mets n'est envoyé sur GitHub : seuls les fichiers `README.md` font partie du dépôt.
+**FR** · Ce dossier contient **toutes tes données personnelles** : ton export LinkedIn, ton profil, tes candidatures. Rien de ce que tu y mets n'est envoyé sur GitHub : seuls les fichiers `README.md` font partie du dépôt. En revanche, ce que Claude lit pour t'aider est envoyé à Anthropic, sans ton téléphone ni ton email : voir [Ce qui est envoyé à Anthropic](../README.fr.md#ce-qui-est-envoyé-à-anthropic).
 
 | Dossier ou fichier | Contenu | Qui le remplit |
 | --- | --- | --- |
@@ -20,4 +20,4 @@ git clean -fdX user_data/
 
 ---
 
-**EN** · This folder holds **all your personal data**: your LinkedIn export, your profile, your applications. Nothing you put here is sent to GitHub: only the `README.md` files belong to the repository. To **delete everything** and keep the `README.md` files, run `git clean -fdX user_data/` from the repository root (this cannot be undone).
+**EN** · This folder holds **all your personal data**: your LinkedIn export, your profile, your applications. Nothing you put here is sent to GitHub: only the `README.md` files belong to the repository. However, what Claude reads to help you is sent to Anthropic, without your phone and your email: see [What is sent to Anthropic](../README.md#what-is-sent-to-anthropic). To **delete everything** and keep the `README.md` files, run `git clean -fdX user_data/` from the repository root (this cannot be undone).

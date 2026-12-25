@@ -27,6 +27,22 @@ Pour supprimer tous les fichiers personnels en gardant les `README.md`, lancez d
 git clean -fdX user_data/
 ```
 
+### Ce qui est envoyé à Anthropic
+
+Les skills s'exécutent dans Claude Code. Ce que Claude lit quitte votre ordinateur et est envoyé à Anthropic, l'entreprise qui crée Claude.
+
+| Claude lit | Claude ne reçoit pas |
+| --- | --- |
+| Votre nom, vos liens publics (LinkedIn, GitHub, portfolio), vos expériences, formations, compétences, projets et le reste de votre profil | Votre téléphone et votre email : Python les retire des fichiers de travail, puis les ajoute au CV et à la lettre |
+| Vos réponses aux questions de `/init-profil` | Votre export LinkedIn lui-même, avec ses messages et ses contacts |
+| Le texte de vos posts récents et de vos anciennes lettres, seulement si vous les choisissez comme modèle de style | Les fichiers Word et PDF finaux |
+| Les offres d'emploi, et les textes de vos candidatures | |
+
+- **`profil.md` contient toujours votre téléphone et votre email**, car c'est là que vous les corrigez. Les skills ne demandent jamais à Claude de lire ces lignes, mais rien ne l'en empêche techniquement : ne donnez pas ce fichier à Claude vous-même.
+- **Un lien n'est ouvert qu'avec votre accord.** Claude Code vous le montre d'abord. Refusez-le si ce n'est pas exactement celui de l'offre.
+- **Votre compte Claude détermine la durée de conservation de ces données**, et si elles peuvent servir à entraîner les modèles. Voir [comment Claude Code utilise les données](https://code.claude.com/docs/en/data-usage) (en anglais) et vos [réglages de confidentialité](https://claude.ai/settings/data-privacy-controls).
+- **Claude Code garde aussi vos conversations sur votre ordinateur**, dans `~/.claude/projects/`. La commande ci-dessus ne les supprime pas.
+
 ## Installation pour le développement
 
 Ce dépôt utilise [pre-commit](https://pre-commit.com) pour lancer des vérifications avant chaque commit : mise en forme, analyse du code, détection de secrets, et blocage des fichiers volumineux ou contenant des données personnelles.

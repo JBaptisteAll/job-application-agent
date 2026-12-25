@@ -6,6 +6,9 @@ The first step of every application (issue #27). It reads `profil.md`,
 analysis #29, CV and cover letter #28). The format is described in
 `docs/profile-reading.md`. No AI is called here.
 
+The skills read this file, so the phone and the email are left out of it: they
+go to `user_data/work/contact.json`, for the documents only (issue #103).
+
 A line that is not understood is skipped and listed, and the command goes
 on. Only a file that cannot be read at all stops it. The result of a former
 run is then deleted, so that the next steps never use an outdated profile.
@@ -20,8 +23,10 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.contact import split_contact
 from job_application_agent.entries_reader import read_experiences, read_projects
 from job_application_agent.paths import (
+    CONTACT_PATH,
     EXPERIENCES_PATH,
     PROFIL_PATH,
     PROFILE_PATH,
@@ -85,13 +90,16 @@ def main(argv: list[str] | None = None) -> int:
         profile, warnings = read_profile()
     except ReadError as error:
         PROFILE_PATH.unlink(missing_ok=True)
+        CONTACT_PATH.unlink(missing_ok=True)
         print(error, file=sys.stderr)
         return 1
 
+    without_contact, contact = split_contact(profile)
     PROFILE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    PROFILE_PATH.write_text(
-        json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    for path, data in ((CONTACT_PATH, contact), (PROFILE_PATH, without_contact)):
+        path.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     print(
         f"{PROFILE_PATH.as_posix()} écrit : "
         f"{counted(len(profile['experiences']), 'expérience')}, "
