@@ -47,6 +47,8 @@ EXTRA_IMPORTS = {
     # `pdf_export.py` starts LibreOffice on the computer of the user (#28).
     "pdf_export.py": {"os", "pypdf", "shutil", "subprocess", "tempfile"},
     "generate_documents.py": {"shutil", "tempfile"},
+    # It reads the PDF files that the agent created (#33).
+    "personal_data.py": {"pypdf"},
 }
 
 
@@ -100,6 +102,7 @@ def imported_modules(path: Path) -> set[str]:
         "pdf_export.py",
         "generate_documents.py",
         "fictional_archive.py",
+        "personal_data.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):

@@ -13,14 +13,11 @@ The PDF files are checked when LibreOffice is installed, as in the CI.
 import contextlib
 import io
 import json
-import re
 import shutil
-import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from docx import Document
 from pypdf import PdfReader
 
 from job_application_agent import (
@@ -42,22 +39,26 @@ from job_application_agent.paths import (
     APPLICATION_TEXTS_PATH,
     APPLICATIONS_FOLDER,
     ARCHIVE_CONTACT_PATH,
-    ARCHIVE_FOLDER,
     CONTACT_PATH,
     EXPERIENCES_PATH,
     OFFER_FACTS_PATH,
     OFFER_PATH,
     PROFIL_PATH,
     PROFILE_PATH,
-    USER_DATA,
     WORK,
 )
 from job_application_agent.pdf_export import find_soffice
+from job_application_agent.personal_data import (
+    WITNESS,
+    Value,
+    created_files,
+    file_text,
+    search,
+)
 
 ROOT = Path(__file__).parents[1]
 TEXTS = ROOT / "tests" / "fixtures" / "camille"
 OFFER = ROOT / "evaluation" / "offers" / "data-analyst" / "offer.txt"
-WITNESS = "kumquat"
 PHONE = "+33 6 39 98 00 01"
 EMAIL = "camille.exemple@example.com"
 PLACEHOLDERS = ["[À COMPLÉTER]", "[CHIFFRE ?]", "[NE PAS AFFICHER]", "{{", "{%"]
@@ -65,37 +66,6 @@ PLACEHOLDERS = ["[À COMPLÉTER]", "[CHIFFRE ?]", "[NE PAS AFFICHER]", "{{", "{%
 needs_soffice = pytest.mark.skipif(
     find_soffice() is None, reason="needs LibreOffice, installed in the CI"
 )
-
-
-def word_text(path: Path) -> str:
-    """The text of every part of a Word file, with its links and its properties.
-
-    Word can cut a word in several pieces: without the tags, it is whole again.
-    """
-    with zipfile.ZipFile(path) as archive:
-        parts = {
-            name: archive.read(name).decode("utf-8")
-            for name in archive.namelist()
-            if name.endswith((".xml", ".rels"))
-        }
-    return "\n".join(
-        text if name.endswith(".rels") else re.sub(r"<[^>]+>", "", text)
-        for name, text in parts.items()
-    )
-
-
-def pdf_text(path: Path) -> str:
-    return "\n".join(page.extract_text() for page in PdfReader(path).pages)
-
-
-def file_text(path: Path) -> str:
-    """The text of a created file. A new kind of file must be added here."""
-    if path.suffix == ".docx":
-        return word_text(path)
-    if path.suffix == ".pdf":
-        return pdf_text(path)
-    assert path.suffix in {".json", ".md", ".txt"}, f"unknown kind of file: {path}"
-    return path.read_text(encoding="utf-8")
 
 
 @dataclass
@@ -108,10 +78,8 @@ class Flow:
     shown: dict[str, str]
 
     def created(self) -> list[Path]:
-        """Every file of `user_data/`, out of the export itself."""
-        export = self.root / ARCHIVE_FOLDER
-        files = (self.root / USER_DATA).rglob("*")
-        return [path for path in files if path.is_file() and export not in path.parents]
+        """Every file that the commands wrote in `user_data/`."""
+        return created_files(self.root)
 
     def text(self, pattern: str) -> str:
         (path,) = self.folder.glob(pattern)
@@ -182,8 +150,8 @@ def test_the_flow_creates_the_word_files(flow):
 def test_each_pdf_is_one_page_with_the_contact_details(flow, document):
     (path,) = flow.folder.glob(f"{document}_*.pdf")
     assert len(PdfReader(path).pages) == 1
-    assert PHONE in pdf_text(path)
-    assert EMAIL in pdf_text(path)
+    assert PHONE in file_text(path)
+    assert EMAIL in file_text(path)
 
 
 @pytest.mark.parametrize("document", ["CV_*.docx", "LM_*.docx"])
@@ -196,24 +164,15 @@ def test_no_placeholder_in_a_document(flow, document):
 
 
 def test_the_witness_word_is_in_no_created_file(flow):
-    created = flow.created()
-    assert {".docx", ".json", ".md", ".txt"} <= {path.suffix for path in created}
-    leaks = [path.name for path in created if WITNESS in file_text(path).lower()]
-    assert leaks == []
+    assert {".docx", ".json", ".md", ".txt"} <= {path.suffix for path in flow.created()}
+    result = search([Value("mot témoin", WITNESS)], flow.root)
+    assert result.found == {}
+    assert result.unread == {}
 
 
 def test_the_witness_word_is_in_no_message(flow):
-    leaks = [name for name, text in flow.shown.items() if WITNESS in text.lower()]
+    leaks = [name for name, text in flow.shown.items() if WITNESS in text.upper()]
     assert leaks == []
-
-
-def test_a_word_cut_in_a_word_file_is_still_found(tmp_path):
-    """The search above is only useful if it can find something."""
-    document = Document()
-    paragraph = document.add_paragraph("KUM")
-    paragraph.add_run("QUAT-MESSAGES").bold = True
-    document.save(tmp_path / "leak.docx")
-    assert WITNESS in file_text(tmp_path / "leak.docx").lower()
 
 
 def test_the_phone_and_the_email_stay_out_of_what_the_ai_reads(flow):
