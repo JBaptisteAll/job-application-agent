@@ -1,0 +1,14 @@
+{
+  "target_roles": ["Data Analyst", "Analytics Engineer"],
+  "contract_types": ["CDI"],
+  "search_zones": [{"zone": "Lyon et alentours", "cv_location": "Lyon"}],
+  "remote": "hybride",
+  "availability": "immédiate",
+  "long_term_ambition": "Analytics Engineer",
+  "not_wanted": "aucun",
+  "linkedin_url": "ne pas afficher",
+  "github_url": "ne pas afficher",
+  "education_fields": [{"school": "École Exemple", "field": "Statistiques"}],
+  "style_sources": "posts",
+  "misc": [{"type": "centre d'intérêt", "text_fr": "Course à pied"}]
+}

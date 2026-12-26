@@ -1,0 +1,80 @@
+{
+  "title_fr": "Data Analyst | SQL · Python · Power BI",
+  "title_en": "Data Analyst | SQL · Python · Power BI",
+  "strengths_fr": "Donne aux équipes de magasin des chiffres de vente à jour et contrôlés. Un passé de réceptionniste dans l'hôtellerie apporte l'écoute et la clarté attendues par des utilisateurs pressés.",
+  "strengths_en": "Gives store teams sales figures that are up to date and checked. A past as a hotel receptionist brings the listening skills and clarity that busy users expect.",
+  "skills": [
+    {"name": "SQL", "name_fr": "SQL", "name_en": "SQL", "featured": true},
+    {"name": "Python", "name_fr": "Python", "name_en": "Python", "featured": true, "merged": ["Python (langage de programmation)"]},
+    {"name": "Power BI", "name_fr": "Power BI", "name_en": "Power BI", "featured": true},
+    {"name": "Excel", "name_fr": "Excel", "name_en": "Excel", "featured": false},
+    {"name": "dbt", "name_fr": "dbt", "name_en": "dbt", "featured": true},
+    {"name": "Qualité des données", "name_fr": "Qualité des données", "name_en": "Data Quality", "featured": false},
+    {"name": "GitHub Actions", "name_fr": "GitHub Actions", "name_en": "GitHub Actions", "featured": false},
+    {"name": "Docker", "name_fr": "Docker", "name_en": "Docker", "featured": false},
+    {"name": "Snowflake", "name_fr": "Snowflake", "name_en": "Snowflake", "featured": false},
+    {"name": "API", "name_fr": "API", "name_en": "API", "featured": false}
+  ],
+  "found_skills": [
+    {"name": "Looker Studio", "name_fr": "Looker Studio", "name_en": "Looker Studio", "found_in": ["qualite-de-l-air-a-lyon"]}
+  ],
+  "misc_en": ["Running"],
+  "experiences": {
+    "exemple-distribution-2024-01": {
+      "title_en": "Data Analyst",
+      "location_fr": "Lyon, France",
+      "location_en": "Lyon, France",
+      "bullets": [
+        {"fr": "Suivi les ventes, les stocks et les marges de 12 magasins dans des tableaux de bord Power BI", "en": "Tracked the sales, stock and margins of 12 stores in Power BI dashboards"},
+        {"fr": "Remplacé 4 fichiers Excel hebdomadaires par un seul tableau de bord mis à jour tous les jours", "en": "Replaced 4 weekly Excel files with a single dashboard updated every day"},
+        {"fr": "Contrôlé la qualité des données en Python, avec une alerte quand un fichier de caisse est incomplet", "en": "Checked data quality in Python, with an alert when a checkout file is incomplete"},
+        {"fr": "Écrit les requêtes SQL sur Snowflake qui alimentent les tableaux de bord", "en": "Wrote the SQL queries on Snowflake that feed the dashboards"},
+        {"fr": "Formé 12 responsables de magasin à la lecture des tableaux de bord", "en": "Trained 12 store managers to read the dashboards"}
+      ]
+    },
+    "hotel-exemple-2019-05": {
+      "title_en": "Receptionist",
+      "location_fr": "Lyon, France",
+      "location_en": "Lyon, France",
+      "bullets": [
+        {"fr": "Présenté chaque semaine à la direction le taux d'occupation d'un hôtel de 60 chambres, suivi dans Excel", "en": "Presented the occupancy rate of a 60-room hotel to management every week, tracked in Excel"},
+        {"fr": "Répondu aux réclamations de clients français et étrangers", "en": "Answered the complaints of French and foreign guests"},
+        {"fr": "Suivi les réservations et les annulations", "en": "Tracked bookings and cancellations"}
+      ]
+    },
+    "boulangerie-exemple-2014-06": {
+      "title_en": "Sales Assistant",
+      "location_fr": "Villeurbanne, France",
+      "location_en": "Villeurbanne, France",
+      "bullets": [
+        {"fr": "Servi les clients en boutique le week-end", "en": "Served customers in the shop on weekends"},
+        {"fr": "Tenu la caisse", "en": "Ran the checkout"},
+        {"fr": "Préparé les commandes", "en": "Prepared orders"}
+      ]
+    }
+  },
+  "projects": {
+    "suivi-des-ventes": {
+      "name_fr": "Suivi des ventes",
+      "name_en": "Sales Tracker",
+      "stack": ["dbt", "Docker", "GitHub Actions"],
+      "summary_fr": "Comment suivre les ventes d'un magasin sans recopier des fichiers à la main ? Ce projet personnel part de tickets de caisse publics. Un pipeline dbt les nettoie, puis crée une table des ventes par jour et par produit. 15 tests dbt repèrent les doublons et les montants négatifs. Le pipeline tourne dans Docker, et GitHub Actions relance les tests à chaque modification du code. Le résultat est une table prête à brancher sur un outil de tableaux de bord.",
+      "summary_en": "How can a store track its sales without copying files by hand? This personal project starts from public checkout receipts. A dbt pipeline cleans them, then creates a table of sales by day and by product. 15 dbt tests catch duplicates and negative amounts. The pipeline runs in Docker, and GitHub Actions runs the tests again at each code change. The result is a table ready to plug into a dashboard tool."
+    },
+    "qualite-de-l-air-a-lyon": {
+      "name_fr": "Qualité de l'air à Lyon",
+      "name_en": "Air Quality in Lyon",
+      "stack": ["Python", "SQL", "API", "Looker Studio"],
+      "summary_fr": "L'air de Lyon est-il meilleur le week-end ? Pour y répondre, un script Python appelle chaque jour une API publique et enregistre les mesures de 5 stations. Une requête SQL compare ensuite les jours de semaine et le week-end. Un tableau de bord Looker Studio montre les résultats par station, avec une carte et un filtre par polluant.",
+      "summary_en": "Is the air in Lyon better on weekends? To answer, a Python script calls a public API every day and saves the measurements of 5 stations. A SQL query then compares weekdays and weekends. A Looker Studio dashboard shows the results by station, with a map and a filter by pollutant."
+    },
+    "departs-des-abonnes-d-une-salle-de-sport": {
+      "name_fr": "Départs des abonnés d'une salle de sport",
+      "name_en": "Gym Member Churn",
+      "stack": ["Python", "Power BI"],
+      "summary_fr": "Étude de cas de formation : pourquoi les abonnés d'une salle de sport partent-ils ? L'analyse en Python porte sur 3 000 abonnements fictifs, avec leur durée, l'âge de l'abonné et son nombre de visites. Elle montre que les abonnés venus moins de 2 fois par mois partent le plus. Un rapport Power BI de 4 pages présente les résultats.",
+      "summary_en": "Training case study: why do the members of a gym leave? The Python analysis covers 3,000 fictional memberships, with their length, the age of the member and the number of visits. It shows that members who came less than 2 times a month leave the most. A 4-page Power BI report presents the results."
+    }
+  },
+  "style_portrait": "- **Ton et registre** : ton direct et calme, registre courant mais soigné. Le propos reste concret et modeste, sans se mettre en avant. Les textes sont en français.\n- **Phrases et rythme** : phrases courtes, souvent une seule idée par phrase. Une observation simple ouvre le texte, puis une phrase brève la retourne ou la nuance. Les deux-points servent à annoncer l'idée principale. Les liens entre les idées restent implicites, sans connecteur lourd.\n- **Vocabulaire** : mots de tous les jours, verbes simples, peu de termes techniques. Quelques tournures reviennent : « une seule », « le plus dur », « depuis ». Les outils ne sont presque jamais nommés.\n- **Structure d'une lettre** : aucun modèle de lettre dans les sources. Par analogie, ouvrir sur un besoin concret du poste, le relier à une situation vécue, puis finir sur ce que l'expérience apporte à l'équipe.\n- **À éviter** : superlatifs, promesses, formules toutes faites, jargon et longues énumérations. Pas de question adressée au lecteur dans une lettre, ni de chute humoristique. Ne pas empiler les outils ni les résultats dans une même phrase."
+}
