@@ -99,6 +99,7 @@ def imported_modules(path: Path) -> set[str]:
         "page_fit.py",
         "pdf_export.py",
         "generate_documents.py",
+        "fictional_archive.py",
     ],
 )
 def test_module_imports_only_the_standard_library(module):

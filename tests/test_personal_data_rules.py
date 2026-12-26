@@ -20,6 +20,7 @@ KEPT = [
     "user_data/cover_letters/README.md",
     "src/job_application_agent/paths.py",
     "docs/onboarding.md",
+    "evaluation/linkedin_export.toml",
 ]
 PERSONAL = [
     "user_data/profil.md",
@@ -35,6 +36,7 @@ PERSONAL = [
     "user_data/applications/README.md",
     "Complete_LinkedInDataExport_12-02-2026.zip",
     "export/Connections.csv",
+    "evaluation/Complete_LinkedInDataExport_12-01-2026.zip",
 ]
 
 
