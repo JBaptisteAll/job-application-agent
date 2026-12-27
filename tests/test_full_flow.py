@@ -145,6 +145,11 @@ def test_the_flow_creates_the_word_files(flow):
     }
 
 
+def test_the_cv_uses_the_usual_language_levels(flow):
+    text = flow.text("CV_*.docx")
+    assert "Français (Langue maternelle), Anglais (Courant)" in text
+
+
 @needs_soffice
 @pytest.mark.parametrize("document", ["CV", "LM"])
 def test_each_pdf_is_one_page_with_the_contact_details(flow, document):

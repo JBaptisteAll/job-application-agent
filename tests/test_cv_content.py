@@ -67,8 +67,8 @@ PROFILE = {
     "languages": [
         {
             "language": "Français",
-            "proficiency_fr": "Bilingue ou langue natale",
-            "proficiency_en": "Native or bilingual proficiency",
+            "proficiency_fr": "Langue maternelle",
+            "proficiency_en": "Native",
         },
         {"language": "Klingon", "proficiency_fr": None, "proficiency_en": None},
     ],
@@ -250,7 +250,7 @@ def test_the_copied_areas_come_from_the_profile():
             "dates": "2024 – 2025",
         }
     ]
-    assert content["langues"] == "Français (Bilingue ou langue natale), Klingon"
+    assert content["langues"] == "Français (Langue maternelle), Klingon"
     assert content["references"] is True
 
 
@@ -405,7 +405,7 @@ def test_an_english_offer_gives_an_english_cv():
     assert data["lieu"] == "Lyon, France"
     assert data["points"] == ["Built a dbt model"]
     assert content["projets"][1]["nom"] == "Sales Tracker"
-    assert content["langues"].startswith("French (Native or bilingual")
+    assert content["langues"].startswith("French (Native)")
     assert content["divers"] == [
         {"libelle": "Interests", "texte": "Climbing"},
         {
