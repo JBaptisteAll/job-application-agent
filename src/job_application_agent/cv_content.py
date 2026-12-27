@@ -47,6 +47,7 @@ from job_application_agent.document_checks import (
     check_written,
     details_not_to_cite,
     durations_to_check,
+    linked_names,
     names_to_check,
     skill_names,
     trap_words_in,
@@ -315,7 +316,11 @@ class _Builder:
             if name
         }
         # What a written text may name without a question to the user.
-        offered = [analysis.get("company"), analysis["title"]]
+        offered = [
+            analysis.get("company"),
+            analysis["title"],
+            linked_names(self.facts),
+        ]
         location = displayed_location(profile, self.facts)
         self.known = all_texts([profile_source(profile), offered, location])
         self.problems: list[str] = []
@@ -714,7 +719,10 @@ class _Builder:
             )
         identity = self.profile["identity"]
         links = (("LinkedIn", "linkedin_url"), ("GitHub", "github_url"))
-        missing = [label for label, key in links if not identity[key]]
+        hidden = identity.get("hidden_links", [])
+        missing = [
+            label for label, key in links if not identity[key] and key not in hidden
+        ]
         if missing:
             self.notes.append(
                 f"Lien absent du CV : {', '.join(missing)}. Pour l'afficher, "

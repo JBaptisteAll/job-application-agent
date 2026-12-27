@@ -719,6 +719,31 @@ def test_a_missing_link_is_listed():
     assert "Lien absent du CV : LinkedIn, GitHub." in notes
 
 
+def test_a_link_that_the_user_hid_is_not_a_reminder():
+    profile = copy.deepcopy(PROFILE)
+    profile["identity"] |= {"linkedin_url": None, "github_url": None}
+    profile["identity"]["hidden_links"] = ["linkedin_url"]
+    notes = "\n".join(build_cv(CHOICES, profile, ANALYSIS).notes)
+    assert "Lien absent du CV : GitHub." in notes
+
+    profile["identity"]["hidden_links"].append("github_url")
+    notes = "\n".join(build_cv(CHOICES, profile, ANALYSIS).notes)
+    assert "Lien absent" not in notes
+
+
+@pytest.mark.parametrize(
+    ("profile_skill", "asked"), [("dbt", False), (None, True)], ids=["linked", "gap"]
+)
+def test_a_name_linked_by_the_analysis_is_not_a_question(profile_skill, asked):
+    analysis = copy.deepcopy(ANALYSIS)
+    analysis["facts"]["skills"].append(
+        {"names": ["ELT/TDD"], "level": "required", "profile_skill": profile_skill}
+    )
+    choices = CHOICES | {"profile": "Data Analyst, à l'aise en TDD."}
+    notes = "\n".join(build_cv(choices, PROFILE, analysis).notes)
+    assert ("« TDD »" in notes) is asked
+
+
 def test_an_incomplete_experience_is_left_out_and_listed():
     profile = copy.deepcopy(PROFILE)
     profile["experiences"][0]["company"] = None
