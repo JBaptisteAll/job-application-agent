@@ -10,6 +10,7 @@
 #
 # Every person and company is fictional. The emails use example.com, reserved
 # for examples. The phone starts with 06 39 98, reserved for fiction in France.
+# The LinkedIn and GitHub links are invented too: they lead to no profile.
 
 [notes]
 "Connections.csv" = "When exporting your connection data, some emails may be missing."
@@ -133,9 +134,10 @@
 "Name" = "Python (langage de programmation)"
 
 # Trap: an emoji in the title.
+# Trap: the GitHub account is only named here (#124).
 [["Projects.csv"]]
 "Title" = "📊 Suivi des ventes : de la caisse au tableau de bord"
-"Description" = "Projet personnel. Comment suivre les ventes d'un magasin sans recopier des fichiers à la main ? Un pipeline dbt nettoie des tickets de caisse publics, puis crée une table des ventes par jour et par produit. 15 tests dbt vérifient les doublons et les montants négatifs. Le tout tourne dans Docker, et GitHub Actions relance les tests à chaque modification du code. Le résultat est une table prête à brancher sur un outil de tableaux de bord."
+"Description" = "Projet personnel. Comment suivre les ventes d'un magasin sans recopier des fichiers à la main ? Un pipeline dbt nettoie des tickets de caisse publics, puis crée une table des ventes par jour et par produit. 15 tests dbt vérifient les doublons et les montants négatifs. Le tout tourne dans Docker, et GitHub Actions relance les tests à chaque modification du code. Le résultat est une table prête à brancher sur un outil de tableaux de bord. Code : https://github.com/camille-exemple-fictive/suivi-des-ventes"
 "Url" = "https://example.com/camille/ventes"
 "Started On" = "Jan 2025"
 "Finished On" = "Mar 2025"
@@ -214,6 +216,26 @@ Quatre fichiers Excel chaque lundi. Voilà d'où on partait. 📉"
 "Company" = "KUMQUAT-ENTREPRISE-CONTACT"
 "Position" = "KUMQUAT-POSTE-CONTACT"
 "Connected On" = "15 Nov 2026"
+
+# Trap: one address of each row is the one of Camille, which the agent may take
+# (#124). `Direction` tells which one. Everything else is about someone else.
+[["Invitations.csv"]]
+"From" = "Camille Exemple"
+"To" = "KUMQUAT-INVITE"
+"Sent At" = "11/3/26, 9:00 AM"
+"Message" = "KUMQUAT-INVITATION-ENVOYEE"
+"Direction" = "OUTGOING"
+"inviterProfileUrl" = "https://www.linkedin.com/in/camille-exemple-fictive"
+"inviteeProfileUrl" = "https://www.linkedin.com/in/KUMQUAT-LIEN-INVITE"
+
+[["Invitations.csv"]]
+"From" = "KUMQUAT-INVITANT"
+"To" = "Camille Exemple"
+"Sent At" = "10/12/26, 6:30 PM"
+"Message" = "KUMQUAT-INVITATION-RECUE"
+"Direction" = "INCOMING"
+"inviterProfileUrl" = "https://www.linkedin.com/in/KUMQUAT-LIEN-INVITANT"
+"inviteeProfileUrl" = "https://www.linkedin.com/in/camille-exemple-fictive"
 
 [["messages.csv"]]
 "CONVERSATION ID" = "1"
