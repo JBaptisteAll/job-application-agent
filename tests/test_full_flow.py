@@ -219,6 +219,14 @@ def test_a_position_without_description_gets_no_invented_point(flow):
     assert "- [À COMPLÉTER]" in experiences
 
 
+def test_a_position_without_description_keeps_its_title_and_location(flow):
+    experiences = (flow.root / EXPERIENCES_PATH).read_text(encoding="utf-8")
+    assert "- Poste (EN) : Data Assistant" in experiences
+    assert "- Lieu (EN) : [À COMPLÉTER]" not in experiences
+    # The CV shows the city and the country, never the region of LinkedIn.
+    assert "Auvergne" not in flow.text("CV_*.docx")
+
+
 def test_a_skill_named_twice_is_shown_once(flow):
     assert "langage de programmation" not in flow.text("CV_*.docx")
 

@@ -314,29 +314,37 @@ def check_found_skills(
     return problems
 
 
-def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
-    """Each experience with a text in the archive gets its texts and 3 to 8 points.
+NO_DESCRIPTION = "retire les points : ce poste n'a pas de description dans l'archive"
 
-    An experience with no text in the archive expects nothing from the AI:
-    the user describes it, so asking for texts would push the AI to invent.
+
+def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
+    """Each experience gets its title and location, and 3 to 8 points.
+
+    An experience with no text in the archive still gets an English title and
+    a short location, taken from the archive (issue #122). It gets no point:
+    the user describes it, and asking for one would push the AI to invent.
     """
     all_texts = ai.get("experiences") or {}
     problems = []
     for item in profile["experiences"]:
-        if not item["description"]["value"]:
-            continue
+        described = bool(item["description"]["value"])
+        keys = ["title_en"] if described or item["title"]["value"] else []
+        if item["location"]["value"]:
+            keys += ["location_fr", "location_en"]
         entry_id = item["id"]
         texts = all_texts.get(entry_id)
         if texts is None:
-            problems.append(missing(entry_id, "experiences"))
+            if keys:
+                problems.append(missing(entry_id, "experiences"))
             continue
-        keys = ["title_en"]
-        if item["location"]["value"]:
-            keys += ["location_fr", "location_en"]
         problems += [
             missing(entry_id, key) for key in keys if is_missing(texts.get(key))
         ]
         bullets = texts.get("bullets") or []
+        if not described:
+            if bullets:
+                problems.append(Problem(entry_id, "bullets", NO_DESCRIPTION))
+            continue
         if not MIN_BULLETS <= len(bullets) <= MAX_BULLETS:
             problems.append(
                 Problem(

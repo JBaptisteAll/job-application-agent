@@ -415,6 +415,27 @@ def test_an_english_offer_gives_an_english_cv():
     ]
 
 
+def test_a_title_without_english_version_is_named_on_an_english_cv():
+    profile = copy.deepcopy(PROFILE)
+    profile["experiences"][0]["job_title_en"] = None
+    profile["experiences"][0]["job_title_fr"] = "Responsable tarifs"
+    note = "Poste « Responsable tarifs » non traduit sur ce CV en anglais"
+
+    def notes(language, **choices):
+        analysis = copy.deepcopy(ANALYSIS)
+        analysis["facts"]["language"] = language
+        return "\n".join(build_cv(CHOICES | choices, profile, analysis).notes)
+
+    english = {
+        "profile": "Data Analyst, SQL and dbt.",
+        "experiences": experience({"id": "b1"}),
+        "projects": [{"id": "meteo", "synthesis": "Forecasts for 12 cities."}],
+    }
+    assert note in notes("en", **english)
+    assert "« Poste (EN) » de « hotel-2019-01 »" in notes("en", **english)
+    assert note not in notes("fr")
+
+
 def test_the_template_accepts_the_content(tmp_path):
     path = render_cv(build().content, tmp_path / "cv.docx")
     text = "\n".join(paragraph.text for paragraph in Document(path).paragraphs)

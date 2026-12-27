@@ -43,10 +43,10 @@ Example outside data, from *"Accueil des clients, gestion des réservations et t
 
 ## Experience texts
 
-Only for an experience whose `description.value` is set: an experience with no description gets no texts, the user describes it.
+For every experience. When `description.value` is not set, write only `title_en`, `location_fr` and `location_en`, and leave `bullets` out: the user describes the position, and a title never says what was done.
 
 - `title_en`: the archive title when it is already in English, otherwise its translation. Never write a French title: the French title is always the archive title.
-- `location_fr` and `location_en`: only when `location.value` is set, for example `Miami, États-Unis` and `Miami, USA`.
+- `location_fr` and `location_en`: only when `location.value` is set, with the city and the country, without the region: `Miami, États-Unis` and `Miami, USA`, or `Lyon, France` for "Lyon, Auvergne-Rhône-Alpes, France".
 - `bullets`: **3 to 8** points, each with `fr` and `en`, depending on how much the description contains. Never add points to reach a number: a short, old position gets 3, a rich one up to 8. One line each, following "Sell, never paraphrase": an action verb first, what the task brought, the most concrete fact available.
 
 ## Project texts

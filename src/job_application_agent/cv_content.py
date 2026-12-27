@@ -566,6 +566,12 @@ class _Builder:
                     "poste ou son entreprise dans experiences.md."
                 )
                 continue
+            # The French title always comes from the archive.
+            if self.language == "en" and not entry["job_title_en"]:
+                self.notes.append(
+                    f"Poste « {title} » non traduit sur ce CV en anglais : remplis "
+                    f"« Poste (EN) » de « {entry['id']} » dans experiences.md."
+                )
             if not any(bullet[self.language] for bullet in entry["bullets"]):
                 self.notes.append(
                     f"Expérience « {entry['id']} » affichée sans point : elle n'en a "

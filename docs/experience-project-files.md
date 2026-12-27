@@ -64,7 +64,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 | --- | --- | --- |
 | Entreprise | `Positions.csv` | In the heading, written once |
 | Poste (FR) / Poste (EN) | `Positions.csv`, then ai | Poste (FR) is always the archive title, never translated: in France, many titles are used in English (Data Analyst, Product Manager), and a translation could be missed by an ATS or a recruiter. Poste (EN) is the archive title when it is already in English, otherwise a translation. |
-| Lieu (FR) / Lieu (EN) | `Positions.csv`, then ai | For example `Miami, États-Unis` / `Miami, USA` |
+| Lieu (FR) / Lieu (EN) | `Positions.csv`, then ai | The city and the country, without the region. For example `Miami, États-Unis` / `Miami, USA` |
 | Début, Fin | `Positions.csv` | `YYYY-MM` or `présent` |
 | Afficher | user | `oui` by default. `non` hides the position from every document without deleting it. An answer not understood hides it too, with a warning (see [`profile-reading.md`](profile-reading.md), #27). |
 | À ne pas citer | user | Optional, not written by the agent. The details that no document may hold, separated by `;`, for example `CTO ; budget de l'équipe`. See [What must not be cited](#what-must-not-be-cited). |
@@ -78,7 +78,7 @@ One entry per position from `Positions.csv`, most recent first. Each entry start
 - Each point is written in French **and** English under the same identifier. Selecting `b2` for an offer gives the same content in a French or an English CV, and the user can check each translation line by line.
 - Points are written for a CV: one line, an action verb first, what the task brought to the business, the most concrete fact available. They **sell** the facts of the full text (result first, aimed at the target roles) instead of paraphrasing it. The full rules and examples are in the `/init-profil` skill.
 - The user can edit, delete or add points. A point written by the user gets `<!-- src: user -->`.
-- If the full text is empty, the agent writes no points and adds `[À COMPLÉTER]` in the bank, so the user can describe the position.
+- If the full text is empty, the agent writes no points and adds `[À COMPLÉTER]` in the bank, so the user can describe the position. It still writes the English title and the short location, which only translate or shorten the archive (#122).
 
 ## `projets.md`
 

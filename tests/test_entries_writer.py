@@ -173,6 +173,21 @@ def test_position_without_text_gets_no_bullets(profile, answers, ai):
     assert f"**Texte complet** {SRC_POSITIONS}\naucun" in text
 
 
+def test_position_without_text_keeps_its_title_and_location(profile, answers, ai):
+    entry = profile["experiences"][0]
+    entry["description"]["value"] = None
+    entry["title"]["value"] = "Assistant data"
+    ai["experiences"][entry["id"]] = {
+        "title_en": "Data Assistant",
+        "location_fr": "Lyon, France",
+        "location_en": "Lyon, France",
+    }
+    text = experiences(profile, answers, ai)
+    assert "- Poste (EN) : Data Assistant <!-- src: ai -->" in text
+    assert "- Lieu (FR) : Lyon, France" in text
+    assert "- Lieu (EN) : Lyon, France" in text
+
+
 def test_experience_without_ai_texts(profile, answers):
     text = experiences(profile, answers, {})
     assert f"- Poste (FR) : Data Analyst {SRC_POSITIONS}" in text
