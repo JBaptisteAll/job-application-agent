@@ -13,7 +13,7 @@ Only when `message_to_ai` of the analysis is not `null`. Show its text, then ask
 
 ## Step 8: read the rules of the letter
 
-Run `uv run letter-guide <language>`. If it says `Fichier créé`, tell the user in one sentence that `user_data/regles_lettre.md` now holds their writing rules, and that they can edit it. If the exit code is 1, show the message as it is, and stop.
+Run `uv run letter-guide <language>`. If it says `Fichier créé`, remember it for the message of step 12. If the exit code is 1, show the message as it is, and stop.
 
 ## Step 9: choose and write
 
@@ -116,7 +116,7 @@ When the agent cannot run, go on, and say in step 12 that the second reading was
 
 Run `uv run generate-documents "<folder>"`.
 
-- Exit code 0: show the text printed by the command **as it is**. Then add one sentence about the second reading: how many corrections were applied, and the ones you refused, with the reason. When the summary says that the CV takes more than one page, do not propose to remove a project or a point: Python already tried. Propose to hide a whole position instead. Then ask: « Veux-tu changer quelque chose ? »
+- Exit code 0: show the text printed by the command **as it is**. Then add one sentence about the second reading: how many corrections were applied, and the ones you refused, with the reason. When step 8 created `user_data/regles_lettre.md`, add that this file now holds their writing rules, and that they can edit it. When the summary says that the CV takes more than one page, do not propose to remove a project or a point: Python already tried. Propose to hide a whole position instead. Then ask: « Veux-tu changer quelque chose ? »
 - Exit code 1: go back to step 10.
 
 ## Step 13: the changes of the user
@@ -125,7 +125,7 @@ When the user asks for a change:
 
 - a **wrong fact** is corrected in `user_data/profil.md`, `user_data/experiences.md` or `user_data/projets.md`, by the user. Say which file and which line. Then run `uv run read-profile` and go back to step 10;
 - a **choice or a wording** is corrected in `user_data/work/application_texts.json`, by you. A fact that the user gives in the conversation must first be added to their profile: otherwise Python refuses it, and the next application would not know it. Then run steps 10 and 12, without a second reading. The files get a new version, the former ones stay;
-- when the user wants to **keep or bring back** something that Python removed, make room for it first: take out something less useful of the same size (a third point, a project), then check that it is no longer listed under `Retiré du CV`. Tell the user what left in exchange. Python removes the `misc` lines first, so a volunteering line needs one free line;
+- when the user wants to **keep or bring back** something that Python removed, make room for it first: take out something less useful of the same size (a third point, a project), then check that it is no longer listed under `Retiré du CV`. Tell the user what left in exchange, in the message of step 12. Python removes the `misc` lines first, so a volunteering line needs one free line;
 - a small change is faster in Word. Remind the user that `uv run export-pdf "<folder>"` then creates the PDF again. Run it when they ask.
 
 Then stop. Never send anything.

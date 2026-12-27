@@ -60,6 +60,7 @@ Use a **separate clone**: `fictional-archive` stops when `user_data/` already ho
    | 10. Field of study | `Statistiques` |
    | 11. Writing style | `posts` |
    | 12. Interests | `Course à pied`, then `oui` |
+   | Table of the 12 answers | `ok` |
 
 4. Run `/clear`, then `/candidature`. Answer `passer` for the link, paste the text of [`evaluation/offers/data-analyst/offer.txt`](../evaluation/offers/data-analyst/offer.txt), then answer `je postule`.
 

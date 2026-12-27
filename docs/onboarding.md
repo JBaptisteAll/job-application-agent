@@ -57,7 +57,7 @@ These answers are accepted for every question where they make sense:
 
 **Invalid answer:** the agent rephrases the question once, with an example. If the second answer is still invalid, it writes `[À COMPLÉTER]` for a required question, or `aucun` for an optional one, and moves on. It never loops.
 
-**Summary:** once the answers are checked, `uv run check-answers` prints a table of the 12 answers, with `[À COMPLÉTER]`, `[NE PAS AFFICHER]` and `aucun` shown as they are, followed by the fields to complete later. Python writes it, and the skill shows it as it is, so the same answers always give the same summary (#82).
+**Summary:** once the answers are checked, `uv run check-answers` prints a table of the 12 answers, with `[À COMPLÉTER]`, `[NE PAS AFFICHER]` and `aucun` shown as they are, followed by the fields to complete later. Python writes it, and the skill shows it as it is, so the same answers always give the same summary (#82). The skill then waits: the user confirms, or corrects an answer before the AI writes the texts (#123).
 
 ## Questions
 
@@ -156,7 +156,7 @@ If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is em
 
 ### Preparing the sources
 
-`uv run style-sources`, run by `/init-profil` after the summary of the answers, writes the selected texts in `user_data/work/style_sources.json`. The AI reads this file only, never the archive or the letters. The command never blocks: a missing source is reported, and `"ready": false` means no portrait.
+`uv run style-sources`, run by `/init-profil` before the summary of the answers, writes the selected texts in `user_data/work/style_sources.json`. The AI reads this file only, never the archive or the letters. The command never blocks: a missing source is reported, and `"ready": false` means no portrait.
 
 ### Style portrait
 

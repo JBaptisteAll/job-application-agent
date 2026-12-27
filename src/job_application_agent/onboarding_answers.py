@@ -25,6 +25,9 @@ An invalid answer is asked again once. The first run lists the invalid
 answers and changes nothing. The second run, with `--final`, replaces each
 answer that is still invalid by its placeholder, so onboarding never loops.
 
+The command can run again on the file it wrote, when the user corrects an
+answer after reading the summary: its own placeholders are kept (issue #123).
+
 Messages are in French for now. English texts are tracked in #55.
 """
 
@@ -88,12 +91,17 @@ def is_no(answer: Any) -> bool:
 
 
 def is_skipped(answer: Any) -> bool:
-    """A missing, empty or `passer` answer."""
+    """A missing, empty or `passer` answer, or the placeholder of a former run."""
     if answer is None or answer == [] or answer == {}:
         return True
     return isinstance(answer, str) and (
-        answer.strip() == "" or is_keyword(answer, "passer")
+        answer.strip() in ("", TO_COMPLETE) or is_keyword(answer, "passer")
     )
+
+
+def is_hidden(answer: Any) -> bool:
+    """`ne pas afficher`, or the placeholder that a former run wrote."""
+    return is_keyword(answer, "ne pas afficher") or answer == HIDDEN
 
 
 def text(answer: Any) -> str:
@@ -187,7 +195,7 @@ def check_education_fields(answer: Any) -> list[dict[str, str]]:
         field = entry.get("field")
         if is_skipped(field):
             field = TO_COMPLETE
-        elif is_keyword(field, "ne pas afficher"):
+        elif is_hidden(field):
             field = HIDDEN
         else:
             field = text(field)
@@ -329,13 +337,11 @@ def check_answers(
         answer = raw.get(key)
         if is_skipped(answer):
             answers[key] = [] if key == "education_fields" else placeholder
-        elif field.can_hide and (
-            is_keyword(answer, "ne pas afficher") or is_keyword(answer, "non")
-        ):
+        elif field.can_hide and (is_hidden(answer) or is_keyword(answer, "non")):
             answers[key] = HIDDEN
         else:
             try:
-                if is_keyword(answer, "ne pas afficher"):
+                if is_hidden(answer):
                     # Only allowed for LinkedIn, GitHub and the field of study.
                     raise InvalidAnswer
                 answers[key] = field.check(answer)

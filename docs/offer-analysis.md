@@ -21,7 +21,7 @@
 | `uv run analyse-offer` | Python | Checks the facts, computes the score, creates the folder, shows the analysis |
 | `uv run decide-offer <folder> apply` or `discard` | Python, after the user's answer | The decision, in `analysis.json` |
 
-The skill asks for the link, then for the text. One of them is enough, and a user who gives everything at once is not asked again:
+The skill asks for the link, then for the text. One of them is enough. Nothing is given with the command itself, so that every application starts the same way (#123): only the folder of an offer already analysed can follow `/candidature`, to decide or to change its documents.
 
 | Given | What happens |
 | --- | --- |
