@@ -15,7 +15,7 @@
 
 | Step | Who | Result |
 | --- | --- | --- |
-| `uv run read-profile` | Python | `user_data/work/profile.json`, the profile as corrected by the user |
+| `uv run read-profile --new-application` | Python | `user_data/work/profile.json`, the profile as corrected by the user, and work files without the previous offer |
 | Text of the offer, pasted by the user or read from its link | The skill, or `uv run fetch-offer` | `user_data/work/offer.txt`, the text of the offer without the rest of the page |
 | Facts of the offer | AI, with the rules of [`offer-reading.md`](../.claude/skills/shared/offer-reading.md) | `user_data/work/offer_facts.json` |
 | `uv run analyse-offer` | Python | Checks the facts, computes the score, creates the folder, shows the analysis |

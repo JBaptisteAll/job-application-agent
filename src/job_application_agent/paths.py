@@ -60,6 +60,16 @@ APPLICATION_TEXTS_PATH = WORK / "application_texts.json"
 # The text of both documents, for the second reading.
 PREVIEW_PATH = WORK / "preview.md"
 
+# The files of one application, cleared when another one starts (#130).
+APPLICATION_WORK_PATHS = [
+    OFFER_URL_PATH,
+    OFFER_HIDDEN_PATH,
+    OFFER_PATH,
+    OFFER_FACTS_PATH,
+    APPLICATION_TEXTS_PATH,
+    PREVIEW_PATH,
+]
+
 # The three profile files, reviewed and edited by the user.
 PROFIL_PATH = USER_DATA / "profil.md"
 EXPERIENCES_PATH = USER_DATA / "experiences.md"
@@ -85,6 +95,8 @@ OFFER_NAME = "offer.txt"
 ANALYSIS_NAME = "analysis.json"
 # The choices and texts of the last version of the documents (#28).
 TEXTS_NAME = "application_texts.json"
+# Texts that never became documents, kept when another application starts (#130).
+DRAFT_STEM = "application_texts_draft"
 
 
 def application_folder(

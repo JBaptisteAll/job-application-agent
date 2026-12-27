@@ -34,6 +34,7 @@ from job_application_agent import (
     text_checks,
     write_profile,
 )
+from job_application_agent.offer_facts import check_offer_facts
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     ANSWERS_PATH,
@@ -118,7 +119,7 @@ def flow(tmp_path_factory):
         run("check-ready", readiness.main)
 
         # /candidature
-        run("read-profile", read_profile.main)
+        run("read-profile", read_profile.main, "--new-application")
         shutil.copy(OFFER, OFFER_PATH)
         shutil.copy(TEXTS / "offer_facts.json", OFFER_FACTS_PATH)
         run("analyse-offer", offer_analysis.main)
@@ -131,6 +132,11 @@ def flow(tmp_path_factory):
         generate = generate_documents.main
         run("generate-documents --check", generate, folder.as_posix(), "--check")
         run("generate-documents", generate, folder.as_posix())
+
+        # /candidature <folder>, after another offer
+        run("clear", read_profile.main, "--new-application")
+        run("resume", read_profile.main, "--resume", folder.as_posix())
+        run("resume --check", generate, folder.as_posix(), "--check")
 
         yield Flow(root, root / folder, shown)
 
@@ -165,6 +171,17 @@ def test_each_pdf_is_one_page_with_the_contact_details(flow, document):
 def test_no_placeholder_in_a_document(flow, document):
     text = flow.text(document)
     assert [mark for mark in PLACEHOLDERS if mark in text] == []
+
+
+def test_an_application_starts_again_from_its_last_version(flow):
+    assert "Textes : dernière version des documents" in flow.shown["resume"]
+    assert "Textes vérifiés" in flow.shown["resume --check"]
+    # The facts put back are still valid: the user may correct one of them.
+    work = flow.root / WORK
+    facts = json.loads((work / OFFER_FACTS_PATH.name).read_text(encoding="utf-8"))
+    profile = json.loads((flow.root / PROFILE_PATH).read_text(encoding="utf-8"))
+    offer = (work / OFFER_PATH.name).read_text(encoding="utf-8")
+    assert check_offer_facts(facts, profile, offer) == []
 
 
 # --- Private data -----------------------------------------------------------

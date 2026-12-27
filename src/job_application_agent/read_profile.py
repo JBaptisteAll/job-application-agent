@@ -17,6 +17,11 @@ A profile that is not reviewed, or that has values to complete, gives one line
 that never blocks (issue #107). `check-ready` gives the details. The points and
 sentences left out of every CV because of `[CHIFFRE ?]` are named (issue #127).
 
+`--new-application` also clears the work files of the previous application, and
+`--resume <folder>` puts back those of an application already analysed (issue
+#130, see `work_files.py`). Without an option, these files never change: the
+user may correct their profile in the middle of an application.
+
 Messages are in French for now. English texts are tracked in #55.
 """
 
@@ -38,6 +43,12 @@ from job_application_agent.paths import (
 )
 from job_application_agent.profile_reader import ReadError, ReadWarning, read_profil
 from job_application_agent.readiness import find_gaps, short_message
+from job_application_agent.work_files import (
+    ResumeError,
+    find_application,
+    resume,
+    start_new,
+)
 
 MAX_LEFT_OUT_SHOWN = 5
 
@@ -102,8 +113,24 @@ def main(argv: list[str] | None = None) -> int:
         description="Lit profil.md, experiences.md et projets.md, et écrit "
         f"{PROFILE_PATH.as_posix()} pour les étapes suivantes.",
     )
-    parser.parse_args(argv)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--new-application",
+        action="store_true",
+        help="vide aussi les fichiers de travail de la candidature précédente",
+    )
+    group.add_argument(
+        "--resume",
+        metavar="DOSSIER",
+        help="reprend une candidature déjà analysée",
+    )
+    args = parser.parse_args(argv)
 
+    try:
+        folder = find_application(args.resume) if args.resume else None
+    except ResumeError as error:
+        print(error, file=sys.stderr)
+        return 1
     try:
         profile, warnings = read_profile()
     except ReadError as error:
@@ -124,6 +151,13 @@ def main(argv: list[str] | None = None) -> int:
         f"{counted(len(profile['projects']), 'projet')}, "
         f"{counted(len(profile['skills']), 'compétence')}."
     )
+    started = []
+    if folder is not None:
+        started = resume(folder)
+    elif args.new_application:
+        started = start_new()
+    if started:
+        print("\n".join(started))
     skipped = [warning for warning in warnings if not warning.missing_figure]
     left_out = [warning for warning in warnings if warning.missing_figure]
     if skipped:
