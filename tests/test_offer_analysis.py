@@ -44,7 +44,13 @@ PROFILE = {
             "full_text": "Requêtes SQL",
         }
     ],
-    "projects": [{"id": "suivi-des-ventes", "full_text": "Suivi de 12 magasins"}],
+    "projects": [
+        {
+            "id": "suivi-des-ventes",
+            "name_fr": "Suivi des ventes : tableau de bord",
+            "full_text": "Suivi de 12 magasins",
+        }
+    ],
 }
 
 FACTS = {
@@ -90,6 +96,7 @@ FACTS = {
         "contracts": "CDI",
         "degree": "Bac+5 exigé",
         "career_change": None,
+        "salary": None,
     },
 }
 
@@ -185,7 +192,7 @@ def test_the_analysis_is_shown(work, capsys):
         "\n"
         "**Points forts**\n"
         "\n"
-        "- Suivi de 12 magasins (`suivi-des-ventes`)\n"
+        "- Suivi de 12 magasins (Suivi des ventes)\n"
         "\n"
         "**Écarts**\n"
         "\n"
@@ -200,6 +207,9 @@ def test_the_analysis_is_shown(work, capsys):
         "**Alertes, sans effet sur la note**\n"
         "\n"
         "- hors de tes zones de recherche : Lille (tu cherches : Île-de-France)\n"
+        "\n"
+        "Analyse complète, à relire avant un entretien : "
+        "user_data/applications/exemple-sa_2026-12-15/analyse.md\n"
         "\n"
         "Dossier : user_data/applications/exemple-sa_2026-12-15\n"
     )
@@ -398,7 +408,8 @@ def test_the_decision_is_written_and_can_change(work, capsys):
     after = analysis_of()
     assert after["decision"]["choice"] == "apply"
     assert after["decision"]["reason"] is None
-    assert after | {"decision": None} == before
+    # The mark of the full analysis changes with the decision (#101).
+    assert after | {"decision": None, "report": before["report"]} == before
 
 
 def test_a_decision_needs_a_folder_with_an_analysis(work, capsys):

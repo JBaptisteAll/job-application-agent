@@ -9,10 +9,11 @@
 It checks the facts (`offer_facts.py`), computes the score (`scoring.py`),
 creates the folder of the application with the offer and `analysis.json`,
 and shows the analysis. Facts with a problem are listed for the AI to fix,
-and nothing is written.
+and nothing is written. The screen shows a short analysis; the full one is in
+`analyse.md`, for the user (`offer_report.py`, #101).
 
 `uv run decide-offer <folder> apply|discard` then writes the decision of the
-user in `analysis.json`. A discarded offer keeps its folder, for the coach
+user in `analysis.json` and in the report. A discarded offer keeps its folder, for the coach
 (#71, #72). Nothing is generated here: the CV and the cover letter are #28.
 
 An offer already analysed is found by its text, or by its link (`offer_links.py`):
@@ -36,6 +37,20 @@ from job_application_agent.console import use_utf8_output
 from job_application_agent.init_profile import write_json
 from job_application_agent.offer_facts import STOP_REASONS, alerts, check_offer_facts
 from job_application_agent.offer_links import clean_url, same_offer
+from job_application_agent.offer_report import (
+    DECISIONS,
+    DISCARD_REASONS,
+    SCORE_MEANING,
+    build_evidence,
+    bullets,
+    entry_names,
+    gap_text,
+    message_lines,
+    outside_items,
+    save_report,
+    score_table,
+    strength_text,
+)
 from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATIONS_FOLDER,
@@ -48,9 +63,6 @@ from job_application_agent.paths import (
 )
 from job_application_agent.profile_reader import normalized
 from job_application_agent.scoring import (
-    COMPONENTS,
-    LEVELS,
-    OUTSIDE_SCORE,
     GridError,
     Score,
     load_grid,
@@ -61,25 +73,11 @@ from job_application_agent.scoring import (
 from job_application_agent.write_profile import WriteError, read_json
 
 # 2: the score holds the version of its grid, `unproven` and `outside` (#117).
-SCHEMA_VERSION = 2
-SCORE_MEANING = (
-    "Elle compare ton profil avec ce que l'offre demande. Ce n'est pas ta chance "
-    "d'être pris : personne ne connaît les autres candidats."
-)
+# 3: `evidence`, `report`, and the name of the entry of each strength (#101).
+SCHEMA_VERSION = 3
 # Two copies of one offer share almost every word; two offers of one company
 # share its presentation, but not their missions and requirements.
 SAME_OFFER_LIKENESS = 0.8
-
-DECISIONS = {"apply": "postuler", "discard": "écarter"}
-# Why an offer is discarded, for the coach (#71).
-DISCARD_REASONS = {
-    "skills": "compétences",
-    "seniority": "niveau demandé",
-    "location": "hors zone",
-    "contract": "contrat",
-    "company": "entreprise",
-    "other": "autre",
-}
 
 
 class AnalysisError(Exception):
@@ -144,6 +142,7 @@ def build_analysis(
     if facts["url"]:
         facts = facts | {"url": clean_url(facts["url"])}
     score = None if facts["stop"] else score_offer(facts, profile, grid, today)
+    names = entry_names(profile)
     return {
         "schema_version": SCHEMA_VERSION,
         "analysed_on": today.isoformat(),
@@ -160,33 +159,20 @@ def build_analysis(
             "unproven": score.unproven,
             "outside": score.outside,
         },
-        "strengths": facts["strengths"],
+        "strengths": [
+            item | {"name": names.get(item["entry"], item["entry"])}
+            for item in facts["strengths"]
+        ],
         "gaps": [] if score is None else find_gaps(facts, profile, grid, score),
         "alerts": alerts(facts, profile, offer),
         "message_to_ai": facts["message_to_ai"],
         "decision": None,
+        "evidence": build_evidence(facts, profile, grid, today),
         "facts": facts,
     }
 
 
 # --- The text shown to the user -----------------------------------------------
-
-
-def cell(text: str) -> str:
-    return text.replace("|", "\\|")
-
-
-def bullets(title: str, items: list[str]) -> list[str]:
-    return [f"**{title}**", "", *(f"- {item}" for item in items), ""] if items else []
-
-
-def gap_text(gap: dict[str, Any]) -> str:
-    if gap["type"] == "skill":
-        return f"{gap['gap']} ({LEVELS[gap['level']]})"
-    if gap["type"] == "language":
-        detail = "niveau trop bas" if gap["profile"] else "absente de ton profil"
-        return f"langue : {gap['gap']} ({detail})"
-    return f"{COMPONENTS[gap['type']].lower()} : {gap['gap']}"
 
 
 def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
@@ -213,27 +199,10 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
                 SCORE_MEANING,
                 "",
             ]
-        lines += ["| Critère | Points | Pourquoi |", "| --- | --- | --- |"]
-        for item in score["components"]:
-            points = "non demandé"
-            if item["maximum"]:
-                points = f"{item['points']}/{item['maximum']}"
-            if item["malus"]:
-                points += f" (malus : -{item['malus']})"
-            lines.append(
-                f"| {COMPONENTS[item['key']]} | {points} | {cell(item['reason'])} |"
-            )
-        lines.append("")
-        lines += bullets(
-            "Hors de la note",
-            [
-                f"{label} : {score['outside'][key]}"
-                for key, label in OUTSIDE_SCORE.items()
-            ],
-        )
+        lines += score_table(score)
+        lines += bullets("Hors de la note", outside_items(score))
     lines += bullets(
-        "Points forts",
-        [f"{item['text']} (`{item['entry']}`)" for item in analysis["strengths"]],
+        "Points forts", [strength_text(item) for item in analysis["strengths"]]
     )
     lines += bullets("Écarts", [gap_text(gap) for gap in analysis["gaps"]])
     if any(gap["type"] == "skill" for gap in analysis["gaps"]):
@@ -258,20 +227,11 @@ def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
         ]
     lines += bullets("Alertes, sans effet sur la note", analysis["alerts"])
     if analysis["message_to_ai"]:
-        message = analysis["message_to_ai"]
         lines += ["**L'offre contient un message pour les IA**", ""]
-        lines += [f"> {' '.join(message['text'].split())}", ""]
-        if message["trap_words"]:
-            words = ", ".join(f"« {word} »" for word in message["trap_words"])
-            lines += [f"À ne jamais écrire dans ta candidature : {words}.", ""]
-        if not analysis["stop"]:
-            lines += [
-                (
-                    "Il n'a pas été suivi. Si tu postules, un clin d'œil dans ta lettre "
-                    "peut te démarquer : à toi de voir."
-                ),
-                "",
-            ]
+        lines += message_lines(analysis)
+    if analysis.get("report"):
+        report = (folder / analysis["report"]["file"]).as_posix()
+        lines += [f"Analyse complète, à relire avant un entretien : {report}", ""]
     return "\n".join([*lines, f"Dossier : {folder.as_posix()}"])
 
 
@@ -395,8 +355,26 @@ def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
     folder = choose_folder(offer, facts, today, again)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / OFFER_NAME).write_text(offer, encoding="utf-8")
-    write_json(analysis, folder / ANALYSIS_NAME)
-    return analysis, folder
+    path = folder / ANALYSIS_NAME
+    former = read_json(path).get("report") if path.is_file() else None
+    save_analysis(analysis | {"report": former}, folder)
+    return read_json(path), folder
+
+
+def save_analysis(analysis: dict[str, Any], folder: Path) -> None:
+    """Write `analysis.json`, then the report made from it (#101).
+
+    The analysis is written first: a report that cannot be written, such as a
+    protected file, never costs the analysis or the decision.
+    """
+    path = folder / ANALYSIS_NAME
+    write_json(analysis, path)
+    try:
+        report = save_report(analysis, folder, analysis.get("report"))
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"Analyse complète non mise à jour : {error}", file=sys.stderr)
+        return
+    write_json(analysis | {"report": report}, path)
 
 
 # --- The decision -------------------------------------------------------------
@@ -424,7 +402,7 @@ def decide(folder: Path, choice: str, reason: str | None, today: date) -> None:
         "date": today.isoformat(),
         "reason": reason,
     }
-    write_json(analysis, path)
+    save_analysis(analysis, folder)
 
 
 # --- Commands -----------------------------------------------------------------

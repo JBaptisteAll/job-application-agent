@@ -9,6 +9,7 @@ from job_application_agent.offer_proofs import (
     bac_levels,
     degree_problem,
     experience_asked,
+    salary_given,
     years_problem,
 )
 
@@ -108,3 +109,20 @@ def test_a_degree_is_compared_with_its_quote():
 )
 def test_the_experience_asked_is_found_in_the_offer(offer, expected):
     assert experience_asked(offer) == expected
+
+
+@pytest.mark.parametrize(
+    ("offer", "expected"),
+    [
+        ("CDI\nSalaire : 40 000 € brut", "Salaire : 40 000 €"),
+        ("Rémunération : 38-42 k€ selon profil", "Rémunération : 38-42 k€"),
+        ("Salary: €45k per year", "Salary: €45k"),
+        ("45K € par an, package complet", "45K €"),
+        # Neither an amount alone nor a word alone is a salary.
+        ("Un chiffre d'affaires de 3 000 000 €", None),
+        ("Rémunération attractive", None),
+        ("Un salaire versé sur 13 mois", None),
+    ],
+)
+def test_the_salary_is_found_in_the_offer(offer, expected):
+    assert salary_given(offer) == expected

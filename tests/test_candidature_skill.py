@@ -37,6 +37,7 @@ OFFER = """\
 Data Analyst, Exemple SA. Poste basé à Lyon, 2 jours de télétravail par semaine.
 CDI. 3 à 5 ans d'expérience en data. SQL. Snowflake ou BigQuery : un plus.
 Bac+5 ou expérience équivalente. Anglais courant.
+Salaire : entre 40 000 € et 45 000 € brut par an.
 Vous travaillez en lien avec les équipes métier.
 """
 PROFILE = {

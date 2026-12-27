@@ -6,7 +6,8 @@ numbers that can be read without AI:
 
 - **years**: "3 à 5 ans", "3+ years", "trois ans". For a range, the lower bound
   counts, as in the skill;
-- **degrees**: "Bac+5", "Bac +3/5".
+- **degrees**: "Bac+5", "Bac +3/5";
+- **the salary**: an amount in the same line as a word such as "salaire" (#101).
 
 A number that its own quote contradicts is a problem for the AI to fix. A
 number found in the offer while the AI kept nothing is an alert for the user:
@@ -70,6 +71,15 @@ _DEGREE = re.compile(
     re.IGNORECASE,
 )
 
+_AMOUNT = re.compile(
+    r"(?:[€$£]\s?\d[\d\s.,]*k?\b|\d[\d\s.,]*(?:k\s?)?(?:€|\$|£|euros?\b|eur\b))",
+    re.IGNORECASE,
+)
+_SALARY = re.compile(
+    r"\b(?:salaires?|r[ée]mun[ée]rations?|salary|compensation|package|bruts?)\b",
+    re.IGNORECASE,
+)
+
 
 def _composed(text: str) -> str:
     """Each accented letter as one character, as the patterns expect."""
@@ -127,6 +137,24 @@ def degree_problem(required: str | None, quote: str | None) -> str | None:
     return f"la citation demande {shown}, pas {required} : « {quote} »"
 
 
+def salary_problem(quote: str | None) -> str | None:
+    """Why the quote gives no salary, or None: « Rémunération attractive »."""
+    if not quote or re.search(r"\d", quote):
+        return None
+    return f"la citation ne donne aucun montant, écris null : « {quote} »"
+
+
+def salary_given(offer: str) -> str | None:
+    """The first line of the offer that gives a salary with its amount."""
+    for line in _composed(offer).splitlines():
+        amount = _AMOUNT.search(line)
+        if amount and _SALARY.search(line):
+            # A page can hold the whole offer in one line: a few words are enough.
+            start = line.rfind(" ", 0, max(amount.start() - 40, 0)) + 1
+            return " ".join(line[start : amount.end()].split())
+    return None
+
+
 def experience_asked(offer: str) -> str | None:
     """The first years of experience named in the offer, as they are written."""
     text = _composed(offer)
@@ -158,5 +186,12 @@ def forgotten(facts: dict[str, Any], offer: str) -> list[str]:
             found.append(
                 f"l'offre dit « {' '.join(match[0].split())} », mais l'analyse le "
                 "compte comme non obligatoire : à vérifier"
+            )
+    if facts["quotes"]["salary"] is None:
+        passage = salary_given(offer)
+        if passage:
+            found.append(
+                f"l'offre dit « {passage} », mais l'analyse ne garde aucun salaire : "
+                "à vérifier"
             )
     return found

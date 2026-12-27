@@ -95,6 +95,7 @@ FACTS = {
         "contracts": "CDI",
         "degree": "Diplôme Bac+5 ou expérience équivalente",
         "career_change": "Profils en reconversion bienvenus",
+        "salary": None,
     },
 }
 
@@ -146,6 +147,19 @@ def test_an_offer_that_says_almost_nothing():
         "quotes": dict.fromkeys(FACTS["quotes"]),
     }
     assert check_offer_facts(facts, PROFILE, "Data Analyst") == []
+
+
+def test_a_salary_is_an_amount_written_in_the_offer():
+    facts, offer = copy.deepcopy(FACTS), "Rémunération attractive, 40 à 45 k€ brut."
+    for quote, expected in (
+        ("40 à 45 k€ brut", []),
+        ("50 k€ brut", ["quotes.salary : citation absente de l'offre"]),
+        ("Rémunération attractive", ["quotes.salary : la citation ne donne aucun"]),
+    ):
+        facts["quotes"]["salary"] = quote
+        found = check_offer_facts(facts, PROFILE, f"{OFFER}\n{offer}")
+        assert len(found) == len(expected), found
+        assert all(map(str.startswith, found, expected)), found
 
 
 def test_quotes_ignore_case_accents_line_breaks_and_quotation_marks():

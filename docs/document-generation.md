@@ -82,6 +82,7 @@ In `user_data/applications/<company>_<YYYY-MM-DD>/`, next to the analysis:
 | --- | --- |
 | `CV_Camille_Martin_Data_Analyst.docx` and `.pdf` | The CV |
 | `LM_Camille_Martin_Data_Analyst.docx` and `.pdf` | The cover letter (« lettre de motivation ») |
+| `analyse.md` | The full analysis of the offer, with a part for the notes of the user (see [`offer-analysis.md`](offer-analysis.md#the-full-analysis-analysemd)) |
 | `application_texts.json` | The texts of the last version, to start a later change from |
 | `application_texts_draft.json` | Texts that never became documents, kept when another application started (#130). `/candidature <folder>` starts again from the most recent texts |
 

@@ -25,7 +25,7 @@ On top of the facts described in `scoring.py`, the object holds:
       "strengths": [{"text": "...", "entry": "suivi-des-ventes"}],
       "quotes": {"stop": null, "location": "...", "remote": "...",
                  "experience": "...", "contracts": "...", "degree": null,
-                 "career_change": null}
+                 "career_change": null, "salary": "..."}
     }
 
 `message_to_ai` is a sentence of the offer written for an AI, often as a trap:
@@ -51,6 +51,7 @@ from job_application_agent.found_skills import mentions
 from job_application_agent.offer_proofs import (
     degree_problem,
     forgotten,
+    salary_problem,
     years_problem,
 )
 from job_application_agent.onboarding_answers import CONTRACT_TYPES, REMOTE_CHOICES
@@ -101,6 +102,7 @@ QUOTES = [
     "contracts",
     "degree",
     "career_change",
+    "salary",
 ]
 
 
@@ -343,12 +345,15 @@ def check_quotes(facts: dict[str, Any], check: Checker) -> None:
         "contracts": facts["contracts"],
         "degree": degree["required"],
         "career_change": context["career_change"],
+        # The sentence itself is the fact: nothing is calculated from it.
+        "salary": quotes["salary"],
     }
     for key in QUOTES:
         check.quote(quotes[key], f"quotes.{key}", needed=bool(needed[key]))
     found = {
         "experience": years_problem(experience["years"], quotes["experience"]),
         "degree": degree_problem(degree["required"], quotes["degree"]),
+        "salary": salary_problem(quotes["salary"]),
     }
     for key, message in found.items():
         if message:

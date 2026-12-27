@@ -93,6 +93,8 @@ UNKNOWN_COMPANY = "entreprise"
 # The files of an application folder written by the analysis (#29).
 OFFER_NAME = "offer.txt"
 ANALYSIS_NAME = "analysis.json"
+# The full analysis, for the user: `analyse.md`, then `analyse_v2.md` (#101).
+REPORT_STEM = "analyse"
 # The choices and texts of the last version of the documents (#28).
 TEXTS_NAME = "application_texts.json"
 # Texts that never became documents, kept when another application starts (#130).

@@ -110,7 +110,7 @@ Only two cases stop the analysis. The offer gets no score, its folder is kept, a
 
 Everything else is an alert, with no effect on the score: a place outside the search zones (never for a full remote offer), a remote policy that differs from the user's choice, something the user does not want, an offer that contradicts itself (a header « Paris, remote » and a text « onsite, Lisbon »: the text wins).
 
-Two alerts show what the analysis may have forgotten: the offer names years of experience that are not counted, or a "Bac+N" that is not counted as mandatory. They are questions, because the analysis may be right ("Bac+5 apprécié").
+Three alerts show what the analysis may have forgotten: the offer names years of experience that are not counted, a "Bac+N" that is not counted as mandatory, or a salary that is not kept. They are questions, because the analysis may be right ("Bac+5 apprécié").
 
 ## Messages to an AI
 
@@ -146,16 +146,43 @@ Known limits: a duration in months, a maximum ("moins de 3 ans") and a degree wr
 
 `user_data/applications/<company>_<YYYY-MM-DD>/` holds `offer.txt` and `analysis.json`. The link is cleaned by code (`offer_links.py`): on LinkedIn and Indeed it is rebuilt from the number of the offer, elsewhere only the known tracking codes are removed. The same offer, found by its number, by its text, or by its company and title with the same link or almost the same words, is updated in its folder as long as no decision is taken. After a decision, it is only analysed again with `--again`, in another folder.
 
+### The full analysis: `analyse.md`
+
+The screen shows a short analysis, to decide quickly. `analyse.md` is the complete one, to read again before an interview (#101). It is written by Python (`offer_report.py`) from `analysis.json`, without any AI call:
+
+| Part | Content |
+| --- | --- |
+| Ta décision, En bref | The decision, the score, the number of skills held, used in a position or only in a project |
+| Ce que demande l'offre | Place, remote policy, contract, salary, experience, degree and languages, with the sentence of the offer |
+| Les compétences demandées | Every skill asked, its level, and where the user used it, the most recent first |
+| Ton expérience pour ce poste | The positions in the field asked, and the ones where a skill asked was used |
+| Tes exemples les plus utiles | At most 4 experiences or projects that together cover the most skills asked |
+| Tes points forts, Les écarts, Alertes | As on the screen |
+| À préparer avant l'entretien | Skills missing, never proven, or used in a project only |
+| À demander au recruteur | What the offer contradicts, or does not say |
+| Le détail de la note | The points, with the version of the grid |
+| Mes notes | Empty, for the user |
+
+- It is written by `analyse-offer`, and updated by `decide-offer`. An analysis made before #101 gets one when a decision is written again, without the parts that need the profile.
+- **The notes are always kept.** When the user changed another part, their file stays and the next one is `analyse_v2.md`, with a copy of the notes. `report` in `analysis.json` holds the name of the file and the mark of its text, to know it.
+- A report that cannot be written never stops the analysis or the decision.
+- The salary is only a sentence of the offer (`quotes.salary`), copied word for word. It never changes the score.
+- The report states facts. It never says whether the user should apply, and never proposes to claim a skill.
+
+### `analysis.json`
+
 | Key of `analysis.json` | Content |
 | --- | --- |
 | `analysed_on`, `title`, `company`, `url` | Date of the analysis and identity of the offer |
 | `stop` | `internal_only`, `ai_forbidden` or `null` |
 | `score` | `grid_version`; `total`, or `null` when the offer cites no skill; `components` with `key`, `points`, `maximum` (0 when the offer does not ask for it), `reason` and `malus`; `unproven`, the skills that nothing proves; `outside`, the contract and the wishes. `null` when the analysis stopped |
-| `strengths` | `text`, and the identifier of the `entry` that proves it |
+| `strengths` | `text`, the identifier of the `entry` that proves it, and its `name` |
 | `gaps` | `type` (`skill`, `language`, `experience`, `business` or `degree`), `gap`, `level`, and `profile`: what the profile has instead, or `null` |
 | `alerts` | The texts shown to the user |
 | `message_to_ai` | `text`, the sentence written for an AI, and `trap_words`, the words never to write, or `null` |
 | `decision` | `choice` (`apply` or `discard`), `date` and `reason`, or `null` before the decision |
+| `evidence` | What the profile proved on this day. `skills`: each skill asked once, with its `level`, the `profile_skill`, the best `proof` (`experience`, `project`, `listed` or `null`) and the `places` where it was used. `experiences`, `field` and `months`: the matching positions. The coach (#71, #72) counts from it |
+| `report` | The `file` of the full analysis and the `digest` of its text |
 | `facts` | The facts read by the AI, with every skill asked, whether the profile has it or not |
 
 A reason to discard is optional: `skills`, `seniority`, `location`, `contract`, `company` or `other`.

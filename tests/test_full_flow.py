@@ -152,6 +152,13 @@ def test_the_flow_creates_the_word_files(flow):
     }
 
 
+def test_the_full_analysis_is_ready_to_read(flow):
+    text = (flow.folder / "analyse.md").read_text(encoding="utf-8")
+    assert "\n## Ta décision\n\n**Postuler**" in text
+    assert "\n## À préparer avant l'entretien\n" in text
+    assert "/analyse.md" in flow.shown["analyse-offer"]
+
+
 def test_the_cv_uses_the_usual_language_levels(flow):
     text = flow.text("CV_*.docx")
     assert "Français (Langue maternelle), Anglais (Courant)" in text
