@@ -248,10 +248,8 @@ def proof_texts(profile: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def find_proof(
-    owned: str, offered: list[str], profile: dict[str, Any], texts: dict[str, str]
-) -> str:
-    """The best proof of a skill of the profile, for these names of the offer."""
+def names_to_find(owned: str, offered: list[str], profile: dict[str, Any]) -> set[str]:
+    """The names of a skill of the profile, for these names of the offer."""
     names = {
         owned,
         *(name for name in offered if len(offered) == 1 or mentions(name, owned)),
@@ -260,12 +258,42 @@ def find_proof(
         both = {item["skill_fr"], item["skill_en"]} - {None}
         if normalized(owned) in map(normalized, both):
             names |= both
+    return names
+
+
+def find_proof(
+    owned: str, offered: list[str], profile: dict[str, Any], texts: dict[str, str]
+) -> str:
+    """The best proof of a skill of the profile, for these names of the offer."""
+    names = names_to_find(owned, offered, profile)
     found = [
         place
         for place, text in texts.items()
         if any(names_skill(name, text) for name in names)
     ]
     return min([*found, "listed"], key=PROOFS.index)
+
+
+def proof_entries(
+    owned: str, offered: list[str], profile: dict[str, Any]
+) -> dict[str, list[dict[str, Any]]]:
+    """The experiences and projects that name a skill, by kind of proof (#101)."""
+    names = names_to_find(owned, offered, profile)
+    places = {
+        "experience": (profile["experiences"], EXPERIENCE_TEXTS),
+        "project": (profile["projects"], PROJECT_TEXTS),
+    }
+    return {
+        kind: [
+            entry
+            for entry in entries
+            if any(
+                names_skill(name, all_texts([entry.get(key) for key in keys]))
+                for name in names
+            )
+        ]
+        for kind, (entries, keys) in places.items()
+    }
 
 
 def with_best_choices(facts: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any]:

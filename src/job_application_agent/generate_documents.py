@@ -45,7 +45,7 @@ from job_application_agent.letter_rules import (
     ensure_rules_file,
     read_rules,
 )
-from job_application_agent.offer_analysis import bullets, gap_text
+from job_application_agent.offer_report import bullets, gap_text
 from job_application_agent.page_fit import (
     fit_on_one_page,
     points_to_shorten,
