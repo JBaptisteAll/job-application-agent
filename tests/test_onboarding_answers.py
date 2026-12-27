@@ -383,16 +383,16 @@ def test_summary_without_anything_to_complete():
 def test_summary_lists_what_to_complete_in_french():
     answers, _ = check_answers({}, final=True)
     answers["education_fields"] = [
-        {"school": "Jedha Bootcamp", "field": "[À COMPLÉTER]"}
+        {"school": "École Exemple", "field": "[À COMPLÉTER]"}
     ]
     text = summary(answers)
     assert "| 8 | LinkedIn | [À COMPLÉTER] |" in text
     assert "| 6 | Ambition à long terme | aucun |" in text
-    assert "| 10 | Domaine d'études | Jedha Bootcamp : [À COMPLÉTER] |" in text
+    assert "| 10 | Domaine d'études | École Exemple : [À COMPLÉTER] |" in text
     assert (
         "À compléter plus tard dans user_data/profil.md : Postes visés, "
         "Types de contrat, Zones de recherche, Télétravail, Disponibilité, "
-        "LinkedIn, GitHub, domaine d'études (Jedha Bootcamp)."
+        "LinkedIn, GitHub, domaine d'études (École Exemple)."
     ) in text
 
 

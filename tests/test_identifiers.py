@@ -56,15 +56,15 @@ def test_experience_id(company, start, expected):
     ("name", "expected"),
     [
         ("Suivi des ventes", "suivi-des-ventes"),
-        ("Behind the Stream: Analyzing a Catalogue", "behind-the-stream"),
+        ("On the Shelf: Analyzing a Catalogue", "on-the-shelf"),
         ("Flight Tracker | dbt project", "flight-tracker"),
         ("Hotel Pipeline – Architecture médaillon", "hotel-pipeline"),
         ("Hotel Pipeline — Architecture médaillon", "hotel-pipeline"),
         ("Hotel Pipeline - Architecture médaillon", "hotel-pipeline"),
-        ("E-commerce Data Lakehouse", "e-commerce-data-lakehouse"),
+        ("E-commerce Sales Dashboard", "e-commerce-sales-dashboard"),
         (
-            "Turning Weather Data into Actionable Insights for Weekend Getaways",
-            "turning-weather-data-into-actionable",
+            "Comparing Train Delays across European Regions for Night Travel",
+            "comparing-train-delays-across-european",
         ),
         ("🚀", "projet"),
         (None, "projet"),
@@ -77,9 +77,9 @@ def test_project_id(name, expected):
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        ("Behind the Stream: Analyzing", "Behind the Stream"),
-        ("Pipeline de données Ventes – ETL", "Pipeline de données Ventes"),
-        ("E-commerce Data Lakehouse", "E-commerce Data Lakehouse"),
+        ("On the Shelf: Analyzing", "On the Shelf"),
+        ("Suivi des Stocks – ETL", "Suivi des Stocks"),
+        ("E-commerce Sales Dashboard", "E-commerce Sales Dashboard"),
         (": Starts with a separator", ": Starts with a separator"),
         ("🚀 : Rocket project", "🚀 : Rocket project"),
         ("", ""),
@@ -96,8 +96,8 @@ def test_main_title(name, expected):
         ("short-one", "short-one"),
         ("a" * 40, "a" * 40),
         (
-            "turning-weather-data-into-actionable-insights",
-            "turning-weather-data-into-actionable",
+            "comparing-train-delays-across-european-regions",
+            "comparing-train-delays-across-european",
         ),
         (
             "exactly-forty-characters-long-identifier-x",

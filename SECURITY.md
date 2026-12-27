@@ -19,3 +19,5 @@ You can expect a first response within 7 days. Once the issue is confirmed, a fi
 ## Personal data
 
 This tool processes personal data such as CVs and LinkedIn archives. Any issue that could expose this data, for example a file written outside the ignored folders or data sent to an unexpected service, is treated as a security vulnerability.
+
+What is checked before each release is in the [anonymization checklist](docs/anonymization-checklist.md).

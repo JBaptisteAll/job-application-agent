@@ -36,4 +36,4 @@ repos:
         name: Forbid personal data files
         entry: Personal data files must never be committed
         language: fail
-        files: '(\.csv|\.zip)$|^user_data/(?!README\.md$|linkedin_export/README\.md$|cover_letters/README\.md$)'
+        files: '(?i)^(?!src/job_application_agent/templates/(cv|cover_letter)_template\.docx$).*\.(csv|zip|pdf|docx?|xlsx?)$|^user_data/(?!README\.md$|linkedin_export/README\.md$|cover_letters/README\.md$)'

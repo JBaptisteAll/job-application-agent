@@ -103,7 +103,7 @@ def entry_names(profile: dict[str, Any]) -> dict[str, str]:
         names[entry["id"]] = name
     for entry in profile["projects"]:
         name = entry.get("name_fr") or entry.get("name_en") or entry["id"]
-        # « ClimAdvisor : fiabilité des prévisions » is known as « ClimAdvisor ».
+        # « Ludothèque : prêts de jeux » is known as « Ludothèque ».
         names[entry["id"]] = name.partition(" : ")[0]
     return names
 
@@ -268,7 +268,7 @@ def month(text: str | None) -> str:
 
 
 def place_text(place: dict[str, Any]) -> str:
-    """`"Odysis (en cours)"` or `"projet ClimAdvisor (2025)"`."""
+    """`"Exemple SA (en cours)"` or `"projet Ludothèque (2025)"`."""
     end = place["end"] or ""
     when = "en cours" if normalized(end) == normalized(PRESENT) else end[:4]
     prefix = "projet " if place["kind"] == "project" else ""

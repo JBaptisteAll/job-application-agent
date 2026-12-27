@@ -11,9 +11,16 @@ user_data/**
 !user_data/linkedin_export/README.md
 !user_data/cover_letters/README.md
 
-# Safety net: a LinkedIn archive or a CSV is never committed, wherever it is
+# Safety net: an export, a CV or a letter is never committed, wherever it is
 *.zip
 *.csv
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+!src/job_application_agent/templates/cv_template.docx
+!src/job_application_agent/templates/cover_letter_template.docx
 
 # Python
 .venv/

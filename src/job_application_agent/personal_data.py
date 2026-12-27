@@ -16,6 +16,17 @@ a Word or PDF file is compressed: a usual search in the files would miss it.
   written.
 - A file that cannot be read is listed: silence never means that it is clean.
 
+With `--repository`, the command searches the files that Git publishes instead
+(issue #34), before a release for example:
+
+    uv run find-personal-data --repository
+
+- The files are the ones of Git, with the new ones not committed yet. The files
+  that Git ignores, such as `user_data/`, are never published: they are left out.
+- The real profile is the one of the current folder, unless a folder is given.
+- The name of the author in the license is public on purpose, and the GitHub link
+  is the address of the repository: neither is a leak.
+
 Exit code 0 means that nothing was found, 1 that something was found or that
 the search is not complete. No AI is called here. Messages are in French for now
 (see #55).
@@ -24,6 +35,7 @@ the search is not complete. No AI is called here. Messages are in French for now
 import argparse
 import html
 import re
+import subprocess
 import sys
 import unicodedata
 import zipfile
@@ -35,6 +47,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.identifiers import main_title
 from job_application_agent.paths import ARCHIVE_FOLDER, USER_DATA
 from job_application_agent.profile_reader import ReadError
 from job_application_agent.read_profile import read_profile
@@ -47,6 +60,10 @@ REPOSITORY_FILES = {
     USER_DATA / "linkedin_export" / "README.md",
     USER_DATA / "cover_letters" / "README.md",
 }
+# Where the name of the author is public on purpose.
+AUTHOR_FILES = {"LICENSE", "pyproject.toml"}
+AUTHOR_KINDS = {"prénom", "nom"}
+GITHUB_KIND = "lien GitHub"
 # The end of a phone that never changes: +33 6..., 0033 6... and 06...
 PHONE_DIGITS = 9
 # A LinkedIn position can have such a word as its company. It is no one's data,
@@ -98,14 +115,18 @@ def pdf_text(path: Path) -> str:
     return "\n".join(texts)
 
 
-def file_text(path: Path) -> str:
-    """The text of a created file, or a `SearchError` when it cannot be read."""
+def file_text(path: Path, code: bool = False) -> str:
+    """The text of a file, or a `SearchError` when it cannot be read.
+
+    With `code`, a file of an unknown type is read as text: the repository holds
+    code, settings and files without extension.
+    """
     try:
         if path.suffix.lower() == ".docx":
             return word_text(path)
         if path.suffix.lower() == ".pdf":
             return pdf_text(path)
-        if path.suffix.lower() in TEXT_SUFFIXES:
+        if code or path.suffix.lower() in TEXT_SUFFIXES:
             return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError, zipfile.BadZipFile, PyPdfError) as error:
         raise SearchError(f"illisible ({type(error).__name__})") from None
@@ -123,6 +144,21 @@ def created_files(root: Path = Path(".")) -> list[Path]:
             path.suffix.lower() == ".zip" and (root / ARCHIVE_FOLDER) in path.parents
         )
     )
+
+
+def repository_files(root: Path = Path(".")) -> list[Path]:
+    """Every file that Git publishes, or would publish with the next commit."""
+    command = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    try:
+        result = subprocess.run(command, cwd=root, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        raise SearchError(
+            "Git ne donne pas la liste des fichiers. Lance la commande depuis la "
+            "racine du dépôt."
+        ) from None
+    names = dict.fromkeys(result.stdout.decode("utf-8").split("\0"))
+    # A file deleted but not committed yet is still in the list of Git.
+    return [root / name for name in names if name and (root / name).is_file()]
 
 
 # --- Comparing --------------------------------------------------------------
@@ -172,7 +208,7 @@ def real_values(profile: dict[str, Any]) -> tuple[list[Value], list[str]]:
             missing.append(kind)
     for key, kind in (
         ("linkedin_url", "lien LinkedIn"),
-        ("github_url", "lien GitHub"),
+        ("github_url", GITHUB_KIND),
         ("portfolio", "lien du portfolio"),
     ):
         if text := identity.get(key):
@@ -181,6 +217,11 @@ def real_values(profile: dict[str, Any]) -> tuple[list[Value], list[str]]:
             values.append(Value(kind, link))
     named = [("entreprise", item["company"]) for item in profile["experiences"]]
     named += [("école", item["school"]) for item in profile["education"]]
+    named += [
+        ("projet", main_title(item.get(key)))
+        for item in profile["projects"]
+        for key in ("name_fr", "name_en")
+    ]
     values += [
         Value(kind, name, whole_word=True)
         for kind, name in dict.fromkeys(named)
@@ -203,18 +244,25 @@ class Result:
     unread: dict[str, str] = field(default_factory=dict)
 
 
-def search(values: list[Value], root: Path = Path(".")) -> Result:
-    """Search every value in the text and the name of each created file."""
+def search(
+    values: list[Value], root: Path = Path("."), repository: bool = False
+) -> Result:
+    """Search every value in the text and the name of each file."""
     result = Result()
-    for path in created_files(root):
+    for path in repository_files(root) if repository else created_files(root):
         name = path.relative_to(root).as_posix()
         text = name
         try:
-            text += "\n" + file_text(path)
+            text += "\n" + file_text(path, code=repository)
             result.read += 1
         except SearchError as error:
             result.unread[name] = str(error)
-        kinds = [value.kind for value in values if value.is_in(text)]
+        public = AUTHOR_KINDS if repository and name in AUTHOR_FILES else set()
+        kinds = [
+            value.kind
+            for value in values
+            if value.kind not in public and value.is_in(text)
+        ]
         if kinds:
             result.found[name] = list(dict.fromkeys(kinds))
     return result
@@ -249,32 +297,47 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="find-personal-data",
         description="Cherche tes vraies données dans les fichiers créés pour le "
-        "profil inventé. Tes données ne sont jamais affichées.",
+        "profil inventé, ou dans les fichiers que Git publie. Tes données ne sont "
+        "jamais affichées.",
     )
     parser.add_argument(
         "real",
         type=Path,
+        nargs="?",
         help="dossier du dépôt qui contient ton vrai profil",
     )
+    parser.add_argument(
+        "--repository",
+        action="store_true",
+        help="cherche dans les fichiers que Git publie, avant une nouvelle version",
+    )
     args = parser.parse_args(argv)
+    if args.real is None:
+        if not args.repository:
+            parser.error("donne le dossier de ton vrai profil, ou --repository")
+        args.real = Path(".")
     try:
-        if args.real.resolve() == Path.cwd():
+        if not args.repository and args.real.resolve() == Path.cwd():
             raise SearchError(
                 "Lance cette commande depuis le dossier de l'essai, et donne-lui le "
                 "dossier de ton vrai profil : ici, c'est le même."
             )
         profile, _ = read_profile(args.real)
-        if not created_files():
+        if not args.repository and not created_files():
             raise SearchError(
                 f"Aucun fichier à lire dans {USER_DATA.as_posix()}/. Lance la commande "
                 "depuis la racine du dépôt, après l'essai."
             )
+        values, missing = real_values(profile)
+        if args.repository:
+            # The witness word is written in the fictional export and its tests.
+            values = [value for value in values if value.kind != GITHUB_KIND]
+        else:
+            values.append(Value("mot témoin", WITNESS))
+        result = search(values, repository=args.repository)
     except (SearchError, ReadError) as error:
         print(error, file=sys.stderr)
         return 1
-    values, missing = real_values(profile)
-    values.append(Value("mot témoin", WITNESS))
-    result = search(values)
     print(render(result, values, missing))
     return 1 if result.found or result.unread or missing else 0
 

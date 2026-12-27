@@ -34,7 +34,7 @@
       "intitule": "Revenue Manager",
       "dates": "2019 – 2024",
       "entreprise": "Hôtel Fictif & Spa",
-      "lieu": "Annecy",
+      "lieu": "Grenoble",
       "points": [
         "Suivi quotidien des KPIs de pricing (taux d'occupation, RevPAR) pour la direction",
         "Analyse des segments clients pour ajuster la stratégie tarifaire saisonnière"
@@ -60,9 +60,9 @@
       "synthese": "Pipeline ETL planifié qui collecte chaque jour des prévisions météo et compare leur fiabilité dans une application Streamlit publique."
     },
     {
-      "nom": "Hotel Bookings Pipeline",
+      "nom": "Library Loans Pipeline",
       "stack": "SQL · dbt · Docker",
-      "synthese": "Pipeline analytique sur 100 000 réservations fictives, conteneurisé avec Docker, avec des tests de qualité sur les prix aberrants et une documentation dbt publiée en ligne."
+      "synthese": "Pipeline analytique sur 100 000 emprunts fictifs, conteneurisé avec Docker, avec des tests de qualité sur les dates aberrantes et une documentation dbt publiée en ligne."
     }
   ],
   "formation": [
