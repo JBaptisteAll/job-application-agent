@@ -58,7 +58,26 @@ def test_an_offer_is_never_given_with_the_command():
     assert 'argument-hint: "[folder of an application already analysed]"' in CANDIDATURE
     offer = step(CANDIDATURE, 2)
     assert "An offer is never given with the command" in offer
-    assert offer.index("$ARGUMENTS") < offer.index("**1/2 :**") < offer.index("2/2 :")
+    assert offer.index("**1/2 :**") < offer.index("2/2 :")
+
+
+def test_an_application_starts_with_clean_work_files():
+    start = step(CANDIDATURE, 1)
+    assert "$ARGUMENTS" in start
+    assert '`uv run read-profile --resume "<folder>"`' in start
+    assert "`uv run read-profile --new-application`" in start
+    # Later runs never clear the work in progress.
+    later = CANDIDATURE.split("## Step 2: ")[1] + DOCUMENTS
+    assert "uv run read-profile" in later
+    assert "--new-application" not in later
+    assert "--resume" not in later
+
+
+@pytest.mark.parametrize(
+    "line", ["Textes : aucun", "Textes : brouillon", "Textes : dernière version"]
+)
+def test_the_skill_knows_what_resume_prints(line):
+    assert f"`{line}" in step(CANDIDATURE, 2)
 
 
 def test_the_file_of_the_letter_rules_is_named_at_the_end():

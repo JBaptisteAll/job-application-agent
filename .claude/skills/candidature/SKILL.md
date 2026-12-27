@@ -18,7 +18,7 @@ You analyse one job offer before the user decides to apply (issue #29). You read
 - **Never invent.** Every fact comes from the text of the offer, every strength from the profile. When the offer does not say, write `null`, `false` or an empty list.
 - **A point left out is not a missing point.** What `read-profile` lists under `Écarté de tes CV` is in the profile of the user, but not in `user_data/work/profile.json`, because its figure is missing. Never use it, and never say that the profile does not hold it: say that its figure is missing, and give the line.
 - **Never give a score yourself**, and never comment or change the one of Python.
-- **Read only what this skill names.** Never open the LinkedIn export, `profil.md`, `experiences.md` or `projets.md`: `user_data/work/profile.json` holds what can be used. The phone and the email are not in it, on purpose: Python adds them to the documents. Never look for them and never ask for them. In the folder of the application, read `analysis.json`, `offer.txt` and `application_texts.json` only. Never send any data online.
+- **Read only what this skill names.** Never open the LinkedIn export, `profil.md`, `experiences.md` or `projets.md`: `user_data/work/profile.json` holds what can be used. The phone and the email are not in it, on purpose: Python adds them to the documents. Never look for them and never ask for them. In the folder of the application, read `analysis.json` and `offer.txt` only: Python puts its texts in `user_data/work/` (step 1). Never open the folder of another application. Never send any data online.
 - **Write only `user_data/work/offer_url.txt`, `user_data/work/offer.txt`, `user_data/work/offer_facts.json` and, in part 2, `user_data/work/application_texts.json`.** Only the commands write in `user_data/applications/`.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Write files with the Write or Edit tool only**, never with a shell command (`cat`, `echo`, `Set-Content`…): a link or a text can hold signs that the shell would run. Never prepare a script, even in a temporary folder.
@@ -27,23 +27,29 @@ You analyse one job offer before the user decides to apply (issue #29). You read
 
 ## Step 1: read the profile
 
-Run `uv run read-profile`.
+The user gave: $ARGUMENTS
 
-- Exit code 0: go on to step 2. If it lists lines under `À vérifier dans tes fichiers`, show them as they are: these lines are not used. If its last line says that the profile is not reviewed or has values to complete, show it as it is, once: never ask the user to correct their profile first. If it prints `Écarté de tes CV, car il manque un chiffre`, show this list as it is too, with its last sentence. All of this goes at the top of the next message, above the question of step 2. The user may add the figures now or later: never wait for them.
+- **A folder of `user_data/applications/`, or its name:** run `uv run read-profile --resume "<folder>"`. Python puts back the offer, its facts and the latest texts of this application in `user_data/work/`.
+- **Anything else, or nothing:** run `uv run read-profile --new-application`. Python clears the offer and the texts of the previous application, so that nothing written for another company comes back.
+
+Use these options here only. Later in the same application, run `uv run read-profile` alone: they would clear the work in progress.
+
+- Exit code 0: go on to step 2. If it lists lines under `À vérifier dans tes fichiers`, show them as they are: these lines are not used. If its last line says that the profile is not reviewed or has values to complete, show it as it is, once: never ask the user to correct their profile first. If it prints `Écarté de tes CV, car il manque un chiffre`, show this list as it is too, with its last sentence. If it prints `Brouillon de la candidature précédente gardé`, show this line as it is. All of this goes at the top of the next message, above the question of step 2. The user may add the figures now or later: never wait for them.
 - A file is missing (`fichier introuvable`): the profile is not there yet. Say that the first use goes through `/init-profil`, and stop.
+- `Aucune analyse dans`: the folder is not one of the applications. Show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
 ## Step 2: get the offer
 
-The user gave: $ARGUMENTS
-
-**A folder of `user_data/applications/`?** The offer is already analysed: do not ask for it again. Read its `analysis.json` and its `offer.txt`.
+**`Candidature reprise` in step 1?** The offer is already analysed: do not ask for it again. `<folder>` is the path printed after it. Read its `analysis.json` and its `offer.txt`.
 
 - No decision yet (`decision` is `null`), or a decision to discard: go to step 6 with this folder.
-- The user decided to apply, and the folder has no `application_texts.json`: read [documents.md](documents.md) and go to its step 7.
-- The folder has an `application_texts.json`: the documents exist. Read [documents.md](documents.md), write a copy of this file in `user_data/work/application_texts.json`, ask what to change, and go to its step 13.
+- The user decided to apply: read [documents.md](documents.md), then follow the line `Textes` of step 1.
+  - `Textes : aucun`: go to step 7.
+  - `Textes : brouillon`: the texts were never turned into documents, or were changed since. Tell the user in your next message, and go to step 10 with these texts: never write them again from scratch.
+  - `Textes : dernière version des documents`: ask what to change, and go to step 13.
 
-**Anything else, or nothing?** An offer is never given with the command: start with question 1. When a link or a text was given with it, do not use it, and put this sentence above the question: « Je commence toujours par ces deux questions. »
+**A new application?** An offer is never given with the command: start with question 1. When a link or a text was given with it, do not use it, and put this sentence above the question: « Je commence toujours par ces deux questions. »
 
 One of the two is enough. Ask these two questions, one per message, as they are:
 

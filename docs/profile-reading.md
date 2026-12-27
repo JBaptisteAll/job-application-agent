@@ -6,6 +6,18 @@
 
 The command never changes the three files. It is run again at the start of each application, so the latest corrections of the user always count. Nobody edits `profile.json` by hand.
 
+### The start of an application
+
+`user_data/work/` holds one application at a time. The command also prepares it (#130):
+
+| Command | Used by `/candidature` | Work files of the application |
+| --- | --- | --- |
+| `uv run read-profile --new-application` | With a new offer | Cleared: the link, the text of the offer, its hidden text, its facts, the texts of the CV and the letter, the preview |
+| `uv run read-profile --resume <folder>` | With the folder of an application, or its name | Cleared, then the offer, its facts and the latest texts of this application are put back |
+| `uv run read-profile` | During an application, when the user corrected their profile | Never changed |
+
+So the AI never reads what it wrote for another company. Before the files are cleared, texts that never became documents are kept in the folder of their application, as `application_texts_draft.json`, then `_2`, `_3`. Nothing in `user_data/applications/` is ever deleted or replaced. Only an offer that was never analysed is lost, since it has no folder yet.
+
 ## Principles
 
 1. **The user's version is the only one.** What the user corrected, added or deleted is what the next steps see.

@@ -49,6 +49,8 @@ EXTRA_IMPORTS = {
     "generate_documents.py": {"shutil", "tempfile"},
     # It reads the PDF files that the agent created (#33).
     "personal_data.py": {"pypdf"},
+    # Copies the texts of an application, on this computer only (#130).
+    "work_files.py": {"shutil"},
 }
 
 
@@ -71,6 +73,7 @@ def imported_modules(path: Path) -> set[str]:
         "cleaning.py",
         "profile_data.py",
         "profile_links.py",
+        "work_files.py",
         "init_profile.py",
         "onboarding_answers.py",
         "profile_writer.py",

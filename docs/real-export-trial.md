@@ -42,7 +42,7 @@ No invented figure and no invented tool were found in the bullet points and the 
 
 | Finding | Decision of the user |
 | --- | --- |
-| The AI read the texts of the previous application before writing the new ones | To correct in #130 |
+| The AI read the texts of the previous application before writing the new ones | Corrected in #130 |
 | The letter names a personal project without saying that it is personal | Kept: the sentence is true, and the CV shows it under "Projects" |
 | A skill can be on the CV when it is only in the list of skills of the export | Kept: the user chose their skills, and the analysis lists it under « Compétences à prouver » |
 

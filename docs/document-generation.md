@@ -83,6 +83,7 @@ In `user_data/applications/<company>_<YYYY-MM-DD>/`, next to the analysis:
 | `CV_Camille_Martin_Data_Analyst.docx` and `.pdf` | The CV |
 | `LM_Camille_Martin_Data_Analyst.docx` and `.pdf` | The cover letter (« lettre de motivation ») |
 | `application_texts.json` | The texts of the last version, to start a later change from |
+| `application_texts_draft.json` | Texts that never became documents, kept when another application started (#130). `/candidature <folder>` starts again from the most recent texts |
 
 - The properties of the files name the user as the author, with a title such as `CV Camille Martin, Data Analyst`, which many PDF readers show in their tab. Nothing of the template is left in them (#122).
 - A new generation ends with `_v2`, then `_v3`. Both documents always share their version.
