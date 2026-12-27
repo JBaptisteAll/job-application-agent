@@ -7,7 +7,10 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 ## General rules
 
 - **Never add a fact** that is not in the sources the skill names (`user_data/work/profile_data.json`, the onboarding answers or `profil.md`): no tool, figure, result, responsibility or team size.
-- **Never estimate a figure.** When a figure would make a point stronger but is missing, write `[CHIFFRE ?]` in the point.
+- **Never estimate a figure.** When a figure would only make a point stronger, write the point without it.
+- **`[CHIFFRE ?]` is rare.** It takes the whole point, or the whole sentence of a summary, out of every CV until the user gives the figure (issue #127). Write it only when the source states a result without its amount, and the point is worth nothing without this amount. Never use it to ask for a number of files, tables, users, teams or requests. Two examples:
+  - « L'automatisation a réduit le temps de reporting » gives « Réduit le temps de reporting de `[CHIFFRE ?]` heures par semaine »: the source states the result, and its amount is missing;
+  - « Contrôle de la qualité des données en Python, avec une alerte par e-mail » gives « Contrôlé la qualité des données en Python, avec une alerte par e-mail », never « Contrôlé la qualité de `[CHIFFRE ?]` fichiers »: the point stands without a figure.
 - **Never inflate a role**: "a participé à" never becomes "a dirigé".
 - **Never state a result the source does not state.** A result verb (fiabilisé, amélioré, réduit, optimisé, sécurisé, accéléré, augmenté; improved, reduced, optimized, secured) needs that result written in the source. "Mise en place d'un suivi de la qualité des données" gives "Mis en place un suivi de la qualité des données", never "Fiabilisé la donnée": setting up monitoring is the fact, a more reliable data is a result nobody wrote.
 - **Never add an intensifier** the source does not hold: "en lien avec le CTO" never becomes "en lien direct avec le CTO"; no "complet", "entièrement", "fortement", "significativement" that the source does not say.
@@ -22,7 +25,7 @@ These rules come from `docs/experience-project-files.md` (no-invention rule). Th
 
 The texts are read by a recruiter who spends a few seconds on each CV. Your job is to make the **facts already present** sell, not to copy the description in other words.
 
-- **Show what each task brought, only when the source says it**: time or money saved, revenue, a decision made easier, quality, client satisfaction, a risk avoided, as written in the description (its purpose, its users, its result). When the description gives no purpose and no result, describe the action precisely and stop there, or add `[CHIFFRE ?]` where a measured impact would belong. Never deduce a result from an action.
+- **Show what each task brought, only when the source says it**: time or money saved, revenue, a decision made easier, quality, client satisfaction, a risk avoided, as written in the description (its purpose, its users, its result). When the description gives no purpose and no result, describe the action precisely and stop there, without `[CHIFFRE ?]`. Never deduce a result from an action.
 - **Put the strongest fact first**: the result when the description gives one, then how it was reached, then the tools.
 - **Aim at the target roles** given by the skill. Bring forward what they look for: in a data position, the business problem and its result; in a position outside data, what transfers to the target roles (analysis, KPIs, reporting, automation, client or commercial impact), when the description contains it.
 - **Regroup and rank** the facts of the description. Never rewrite it sentence by sentence, in its order.
@@ -35,7 +38,8 @@ Example, from a fictional description: *"Création de tableaux de bord pour les 
 | --- | --- |
 | Créé des tableaux de bord pour les équipes commerciales | Weak: the description, reworded |
 | Donné aux équipes commerciales une vision des ventes mise à jour chaque semaine, grâce à des tableaux de bord dédiés | Good: same facts, what it brought first |
-| Fourni à la direction les chiffres de vente nécessaires à ses décisions, en `[CHIFFRE ?]` jours au lieu de `[CHIFFRE ?]` | Good: the impact is asked, not invented |
+| Répondu aux demandes de chiffres de la direction | Good: short and true, the description says no more |
+| Fourni à la direction ses chiffres de vente en `[CHIFFRE ?]` jours au lieu de `[CHIFFRE ?]` | Forbidden: the description speaks of no time saved, and this point would be on no CV |
 | Augmenté les ventes de 15 % grâce à des tableaux de bord | Forbidden: result invented |
 | Fiabilisé les décisions de la direction grâce aux tableaux de bord | Forbidden: result deduced from the action |
 

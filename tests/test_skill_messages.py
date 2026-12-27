@@ -1,5 +1,7 @@
 """The skills show their messages where the user can read them (issue #123).
 
+They also say what is left out of the CV because of a missing figure (#127).
+
 Claude Code replaces the text written between two commands with a summary.
 These tests keep the rules that avoid it: they do not prove that an AI follows
 them, only the trial of `docs/fictional-profile.md` can show it.
@@ -10,10 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.read_profile import left_out_message
+
 SKILLS = Path(__file__).parents[1] / ".claude" / "skills"
 INIT = (SKILLS / "init-profil/SKILL.md").read_text(encoding="utf-8")
 CANDIDATURE = (SKILLS / "candidature/SKILL.md").read_text(encoding="utf-8")
 DOCUMENTS = (SKILLS / "candidature/documents.md").read_text(encoding="utf-8")
+WRITING = (SKILLS / "shared/writing-rules.md").read_text(encoding="utf-8")
 UPDATE = (SKILLS / "update-profil/SKILL.md").read_text(encoding="utf-8")
 
 
@@ -59,3 +64,35 @@ def test_an_offer_is_never_given_with_the_command():
 def test_the_file_of_the_letter_rules_is_named_at_the_end():
     assert "remember it for the message of step 12" in step(DOCUMENTS, 8)
     assert "regles_lettre.md" in step(DOCUMENTS, 12)
+
+
+def test_a_missing_figure_never_costs_a_point_that_stands_without_it():
+    assert "**`[CHIFFRE ?]` is rare.**" in WRITING
+    # One example of each case: the amount of a result, and a simple count.
+    assert "« Réduit le temps de reporting de `[CHIFFRE ?]` heures" in WRITING
+    assert "never « Contrôlé la qualité de `[CHIFFRE ?]` fichiers »" in WRITING
+    # The former rules asked for it as soon as a figure could help.
+    assert "stronger but is missing, write `[CHIFFRE ?]`" not in WRITING
+    assert "or add `[CHIFFRE ?]`" not in WRITING
+
+
+def test_the_onboarding_ends_with_the_useful_figures():
+    review = step(INIT, 12)
+    assert "**5 points at most**" in review
+    assert "si tu ne connais pas le chiffre, ne change rien" in review
+    assert "**Never propose a figure**" in review
+    # No command after the message: it would be summarized.
+    assert "uv run" not in review
+
+
+def test_the_points_left_out_are_shown_before_the_first_question():
+    heading = left_out_message([]).splitlines()[0].removesuffix(" :")
+    assert f"`{heading}`" in step(CANDIDATURE, 1)
+    assert "above the question of step 2" in step(CANDIDATURE, 1)
+
+
+def test_a_point_left_out_is_never_called_missing():
+    name = "`Écarté de tes CV`"
+    assert "**A point left out is not a missing point.**" in CANDIDATURE
+    assert name in CANDIDATURE.split("## Step 1")[0]
+    assert name in step(DOCUMENTS, 12)

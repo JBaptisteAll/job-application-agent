@@ -132,7 +132,7 @@ This rule applies to every text the AI writes in both files: bullet points, proj
 **The agent never:**
 
 - adds a fact that is neither in the archive nor in a user answer: a tool, a figure, a result, a responsibility, a team size;
-- estimates a figure. When a figure would make a point stronger but is missing, it writes `[CHIFFRE ?]` in the point;
+- estimates a figure. When a figure would only make a point stronger, the point is written without it, and `/init-profil` ends with 5 questions at most about the useful figures. The agent writes `[CHIFFRE ?]` only when the source states a result without its amount, and the point is worth nothing without it (#127);
 - inflates a role: "took part in" never becomes "led";
 - uses a skill missing from section 6 of `profil.md`.
 
@@ -154,8 +154,10 @@ Example, from the archive text *"Création de tableaux de bord pour les équipes
 | Bullet point | Verdict |
 | --- | --- |
 | Conception de tableaux de bord de suivi commercial pour les équipes de vente | Allowed: rewording |
-| Conception de tableaux de bord pour `[CHIFFRE ?]` équipes commerciales | Allowed: the figure is asked, not invented |
+| Conception de tableaux de bord pour `[CHIFFRE ?]` équipes commerciales | To avoid: the point stands without the figure, and would be on no CV until the user gives it |
 | Conception de 12 tableaux de bord Power BI utilisés par 50 commerciaux | Forbidden: figures and tool invented |
+
+`[CHIFFRE ?]` is right for *"L'automatisation a réduit le temps de reporting"*: « Réduction du temps de reporting de `[CHIFFRE ?]` heures par semaine ». The result is in the source, and only its amount is missing.
 
 ### Placeholders
 
@@ -163,7 +165,7 @@ These files add one placeholder to those of [`profil-structure.md`](profil-struc
 
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
-| `[CHIFFRE ?]` | A figure the agent could not find | The point or sentence is left out of every CV while one remains, and the gap is listed with an advice. The user replaces it with the real figure, or rewrites the point without it. |
+| `[CHIFFRE ?]` | The amount of a result, which the source does not give | The point or sentence is left out of every CV while one remains, and the gap is listed with an advice. The user replaces it with the real figure, or rewrites the point without it. |
 
 ## Later runs
 
@@ -202,7 +204,7 @@ reviewed: false
 - Afficher : oui <!-- src: user -->
 
 **Texte complet** <!-- src: linkedin, Positions.csv -->
-Analyse des ventes pour trois équipes commerciales, création de tableaux de bord et automatisation du reporting hebdomadaire en Python.
+Analyse des ventes pour trois équipes commerciales, création de tableaux de bord et automatisation du reporting hebdomadaire en Python, qui a réduit le temps de reporting manuel.
 
 **Banque de points** <!-- src: ai -->
 - `b1` FR : Conception de tableaux de bord de suivi commercial pour 3 équipes de vente

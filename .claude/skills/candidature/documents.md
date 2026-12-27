@@ -116,7 +116,7 @@ When the agent cannot run, go on, and say in step 12 that the second reading was
 
 Run `uv run generate-documents "<folder>"`.
 
-- Exit code 0: show the text printed by the command **as it is**. Then add one sentence about the second reading: how many corrections were applied, and the ones you refused, with the reason. When step 8 created `user_data/regles_lettre.md`, add that this file now holds their writing rules, and that they can edit it. When the summary says that the CV takes more than one page, do not propose to remove a project or a point: Python already tried. Propose to hide a whole position instead. Then ask: « Veux-tu changer quelque chose ? »
+- Exit code 0: show the text printed by the command **as it is**. Then add one sentence about the second reading: how many corrections were applied, and the ones you refused, with the reason. When the reason is a point listed under `Écarté de tes CV` in step 1, say that this point waits for its figure, and give its file and its line: never say that it is not in the profile. When step 8 created `user_data/regles_lettre.md`, add that this file now holds their writing rules, and that they can edit it. When the summary says that the CV takes more than one page, do not propose to remove a project or a point: Python already tried. Propose to hide a whole position instead. Then ask: « Veux-tu changer quelque chose ? »
 - Exit code 1: go back to step 10.
 
 ## Step 13: the changes of the user
