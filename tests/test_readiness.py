@@ -129,7 +129,7 @@ def test_a_file_saved_with_an_invisible_mark_is_read(folder):
             ("false", "- Ville : [À COMPLÉTER]\n"),
             ("false", "- Gain : [CHIFFRE ?]\n"),
             (
-                "Profil pas encore relu : profil.md, projets.md. Il reste aussi 2 valeurs "
+                "Profil pas encore relu : profil.md, projets.md. Il reste aussi 1 valeur "
                 "à compléter. "
             ),
         ),

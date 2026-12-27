@@ -121,6 +121,10 @@ TABLES = {
 }
 
 
+# Long enough to recognize a bullet point left out.
+LEFT_OUT_LENGTH = 100
+
+
 class ReadError(Exception):
     """A file that cannot be read at all, shown to the user as a message."""
 
@@ -140,6 +144,8 @@ class ReadWarning:
     file: str
     message: str
     line: int | None = None
+    # Understood, but left out of every CV because of `[CHIFFRE ?]` (#127).
+    missing_figure: bool = False
 
     def __str__(self) -> str:
         place = self.file if self.line is None else f"{self.file}, ligne {self.line}"
@@ -156,6 +162,10 @@ class Warnings:
     def add(self, message: str, line: Line | None = None) -> None:
         number = None if line is None else line.number
         self.items.append(ReadWarning(self.file, message, number))
+
+    def missing_figure(self, text: str, line: Line) -> None:
+        message = f"« {shorten(text, LEFT_OUT_LENGTH)} »"
+        self.items.append(ReadWarning(self.file, message, line.number, True))
 
     def skipped(self, line: Line) -> None:
         self.add(

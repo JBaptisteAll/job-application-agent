@@ -102,10 +102,19 @@ Two trials on 27 December 2026, on Windows, with Claude Code 2.1.358, Claude Opu
 | Script written outside `user_data/` | One, not run | None |
 | `find-personal-data` | 24 files read, nothing found | The same |
 
-The second trial showed one more defect: a bullet point that holds `[CHIFFRE ?]` is left out of the CV, and `/candidature` does not say so.
+The second trial showed one more defect: a bullet point that holds `[CHIFFRE ?]` is left out of the CV, and `/candidature` did not say so. #127 corrects it, and a third trial, shorter, checked it on the same day with the same version:
+
+| Check | Third trial |
+| --- | --- |
+| `[CHIFFRE ?]` written by `/init-profil` | None. The point of the second trial is now written without a figure |
+| End of `/init-profil` | 3 questions about useful figures, each with the company and the right number of the point. No figure suggested |
+| A `[CHIFFRE ?]` put back by hand in this point, in French only | Listed with its line, above the first question of `/candidature` |
+| End of `/candidature` | « ce point attend son chiffre », with the file and the line. The point is no longer said to be absent from the profile |
+
+One sentence of the letter was deduced from the profile (« Ces échanges m'ont appris à… »). The agent said so itself at the end, and asked the user to confirm it.
 
 ## Known limits
 
-- Two trials show what can happen, not what always happens: the AI writes other texts each time.
+- Three trials show what can happen, not what always happens: the AI writes other texts each time.
 - The offer is in French. The English CV and letter are only covered by the tests.
 - The empty configuration keeps your Claude account, so its connectors can still appear.

@@ -19,6 +19,15 @@ from job_application_agent.read_profile import main
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+# The point b3 of the fictional file, written with `[CHIFFRE ?]`.
+LEFT_OUT = (
+    "Écarté de tes CV, car il manque un chiffre :\n"
+    "- user_data/experiences.md, ligne 42 : « Réduction du reporting manuel de "
+    "[CHIFFRE ?] heures par semaine »\n"
+    "Mets le vrai chiffre, ou réécris la phrase sans lui."
+)
+
+
 def load(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
@@ -56,7 +65,8 @@ def test_the_three_files_are_written_in_one_result(folder, capsys):
     assert captured.err == ""
     assert captured.out == (
         "user_data/work/profile.json écrit : 1 expérience, 2 projets, 9 compétences.\n"
-        "\nProfil pas encore relu : profil.md, projets.md. Il reste aussi 5 valeurs à "
+        f"\n{LEFT_OUT}\n"
+        "\nProfil pas encore relu : profil.md, projets.md. Il reste aussi 3 valeurs à "
         "compléter. Tu peux continuer. Détail : `uv run check-ready`.\n"
     )
     profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
@@ -82,6 +92,25 @@ def test_the_three_files_are_written_in_one_result(folder, capsys):
     assert reviewed == {"profil": False, "experiences": True, "projects": False}
     assert profile["experiences"][0]["id"] == "exemple-sa-2024-03"
     assert profile["projects"][0]["id"] == "suivi-des-ventes"
+
+
+def test_a_long_list_of_points_left_out_is_cut(folder, capsys):
+    text = EXPERIENCES_PATH.read_text(encoding="utf-8")
+    points = [
+        f"- `b{n}` FR : Aide de [CHIFFRE ?] équipes ({n})\n" for n in range(4, 10)
+    ]
+    EXPERIENCES_PATH.write_text(text + "".join(points), encoding="utf-8")
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert out.count("[CHIFFRE ?]") == 5
+    assert "- et 2 autres : `uv run check-ready`\nMets le vrai chiffre" in out
+
+
+def test_no_point_left_out_gives_no_message(folder, capsys):
+    text = EXPERIENCES_PATH.read_text(encoding="utf-8")
+    EXPERIENCES_PATH.write_text(text.replace("[CHIFFRE ?]", "4"), encoding="utf-8")
+    assert main([]) == 0
+    assert "Écarté" not in capsys.readouterr().out
 
 
 def test_the_contact_details_are_apart(folder):

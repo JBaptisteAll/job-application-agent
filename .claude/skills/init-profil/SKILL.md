@@ -119,7 +119,7 @@ Read `user_data/work/profile_data.json` and `user_data/work/onboarding_answers.j
 
 ### Writing rules
 
-Read `.claude/skills/shared/writing-rules.md` in full before writing, and apply every rule: no invention, `[CHIFFRE ?]` for a missing figure, "Sell, never paraphrase", the same facts in French and English, American English, no first person in bullet points and summaries. The target roles are the `target_roles` of `user_data/work/onboarding_answers.json`.
+Read `.claude/skills/shared/writing-rules.md` in full before writing, and apply every rule: no invention, `[CHIFFRE ?]` only for a result whose amount is missing, "Sell, never paraphrase", the same facts in French and English, American English, no first person in bullet points and summaries. The target roles are the `target_roles` of `user_data/work/onboarding_answers.json`.
 
 ### Part 1: profile texts and skills
 
@@ -205,8 +205,21 @@ Show, in French:
 1. the counts of `[À COMPLÉTER]` and `[CHIFFRE ?]` of each file, as written by `write-profile`;
 2. the texts still to review listed by `check-texts --final`, if any;
 3. the numbers to check listed under `Chiffres à vérifier à la relecture`, if any, with their identifiers: these numbers are not in the archive, or differ between French and English, so the user checks that each one is true;
-4. the review steps: open `user_data/profil.md`, `user_data/experiences.md` and `user_data/projets.md`; check each text in French **and** in English; in `profil.md`, check that the style portrait of section 12 sounds like you, and correct it freely; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file.
+4. the review steps: open `user_data/profil.md`, `user_data/experiences.md` and `user_data/projets.md`; check each text in French **and** in English; in `profil.md`, check that the style portrait of section 12 sounds like you, and correct it freely; replace each `[CHIFFRE ?]` with the real figure, or rewrite the point without it; fill in the `[À COMPLÉTER]`; then change `reviewed: false` to `reviewed: true` at the top of each file;
+5. the useful figures, as explained below.
+
+### The useful figures
+
+A real figure makes a point stronger, and only the user knows it. Reread the `bullets` of `user_data/work/ai_texts.json`, and choose **5 points at most**, in the experiences that serve the target roles first: those where one figure would help a recruiter (a volume, a number of users, a time saved). Leave out the points that already hold a figure, and ask nothing when no point needs one.
+
+Put this sentence above the list, as it is: « Un chiffre rendrait ces points plus forts. Ils sont déjà utilisables sur tes CV : si tu ne connais pas le chiffre, ne change rien. »
+
+Write one line per point, with the company and the number of the point, counted from `b1` in the order of `bullets`: « Exemple SA, point `b3` : combien de fichiers contrôlés chaque semaine ? ». Then add: « Ajoute le chiffre dans `user_data/experiences.md`, en français et en anglais. »
+
+- For a point that holds `[CHIFFRE ?]`, ask for this figure first, and say that the point is on no CV without it.
+- **Never propose a figure**, a range or an example of an answer: the user would keep it.
+- Ask only about what the point says. « Combien d'heures gagnées ? » is allowed only when the point speaks of time saved.
 
 End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
 
-Then stop. Never open, change or summarize the three files yourself.
+Then stop. Never open, change or summarize the three files yourself. If the user answers with figures, give each point again with its figure, in French and in English, ready to copy in `user_data/experiences.md`.

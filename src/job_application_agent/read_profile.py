@@ -14,7 +14,8 @@ on. Only a file that cannot be read at all stops it. The result of a former
 run is then deleted, so that the next steps never use an outdated profile.
 
 A profile that is not reviewed, or that has values to complete, gives one line
-that never blocks (issue #107). `check-ready` gives the details.
+that never blocks (issue #107). `check-ready` gives the details. The points and
+sentences left out of every CV because of `[CHIFFRE ?]` are named (issue #127).
 
 Messages are in French for now. English texts are tracked in #55.
 """
@@ -37,6 +38,8 @@ from job_application_agent.paths import (
 )
 from job_application_agent.profile_reader import ReadError, ReadWarning, read_profil
 from job_application_agent.readiness import find_gaps, short_message
+
+MAX_LEFT_OUT_SHOWN = 5
 
 
 def read_profile(root: Path = Path(".")) -> tuple[dict[str, Any], list[ReadWarning]]:
@@ -80,6 +83,17 @@ def counted(number: int, singular: str) -> str:
     return f"{number} {singular}{'s' if number > 1 else ''}"
 
 
+def left_out_message(left_out: list[ReadWarning]) -> str:
+    """What `[CHIFFRE ?]` keeps out of every CV, and what to do about it."""
+    lines = ["Écarté de tes CV, car il manque un chiffre :"]
+    lines += [f"- {warning}" for warning in left_out[:MAX_LEFT_OUT_SHOWN]]
+    others = len(left_out) - MAX_LEFT_OUT_SHOWN
+    if others > 0:
+        lines.append(f"- et {counted(others, 'autre')} : `uv run check-ready`")
+    lines.append("Mets le vrai chiffre, ou réécris la phrase sans lui.")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
@@ -110,9 +124,13 @@ def main(argv: list[str] | None = None) -> int:
         f"{counted(len(profile['projects']), 'projet')}, "
         f"{counted(len(profile['skills']), 'compétence')}."
     )
-    if warnings:
+    skipped = [warning for warning in warnings if not warning.missing_figure]
+    left_out = [warning for warning in warnings if warning.missing_figure]
+    if skipped:
         print("\nÀ vérifier dans tes fichiers :")
-        print("\n".join(f"- {warning}" for warning in warnings))
+        print("\n".join(f"- {warning}" for warning in skipped))
+    if left_out:
+        print(f"\n{left_out_message(left_out)}")
     message = short_message(find_gaps())
     if message:
         print(f"\n{message}")
