@@ -30,7 +30,7 @@ def test_every_personal_path_is_inside_user_data():
 @pytest.mark.parametrize(
     ("company", "expected"),
     [
-        ("Decathlon", "decathlon_2026-12-08"),
+        ("Exemple SA", "exemple-sa_2026-12-08"),
         ("Leroy Merlin", "leroy-merlin_2026-12-08"),
         ("L'Oréal", "l-oreal_2026-12-08"),
         ("  Exemple SA  ", "exemple-sa_2026-12-08"),
@@ -43,20 +43,20 @@ def test_application_folder_name(tmp_path, company, expected):
 
 
 def test_application_folder_never_replaces_another(tmp_path):
-    first = application_folder("Decathlon", DAY, root=tmp_path)
+    first = application_folder("Exemple SA", DAY, root=tmp_path)
     first.mkdir()
-    second = application_folder("Decathlon", DAY, root=tmp_path)
+    second = application_folder("Exemple SA", DAY, root=tmp_path)
     second.mkdir()
-    third = application_folder("Decathlon", DAY, root=tmp_path)
+    third = application_folder("Exemple SA", DAY, root=tmp_path)
     assert [first.name, second.name, third.name] == [
-        "decathlon_2026-12-08",
-        "decathlon_2026-12-08_2",
-        "decathlon_2026-12-08_3",
+        "exemple-sa_2026-12-08",
+        "exemple-sa_2026-12-08_2",
+        "exemple-sa_2026-12-08_3",
     ]
 
 
 def test_application_folder_is_not_created(tmp_path):
-    folder = application_folder("Decathlon", DAY, root=tmp_path)
+    folder = application_folder("Exemple SA", DAY, root=tmp_path)
     assert not folder.exists()
 
 
@@ -69,4 +69,4 @@ def test_application_folders_sort_by_date(tmp_path):
 
 
 def test_default_root_is_inside_user_data():
-    assert application_folder("Decathlon", DAY).parent == paths.APPLICATIONS_FOLDER
+    assert application_folder("Exemple SA", DAY).parent == paths.APPLICATIONS_FOLDER

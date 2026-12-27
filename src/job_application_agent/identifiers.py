@@ -70,7 +70,7 @@ def experience_id(company: str | None, start: str | None) -> str:
 def main_title(name: str | None) -> str:
     """The title before its subtitle.
 
-    `"Behind the Stream: Analyzing Netflix"` gives `"Behind the Stream"`. A
+    `"On the Shelf: Analyzing a Library"` gives `"On the Shelf"`. A
     title that starts with a separator, or has no main title, is kept whole.
     """
     if not name:

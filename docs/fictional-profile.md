@@ -84,7 +84,7 @@ If you also use the agent for yourself, check that nothing about you reached the
 uv run find-personal-data <folder of your real profile>
 ```
 
-It searches your name, email, phone, links, companies and schools, and the word `KUMQUAT`, in every file of `user_data/`, Word and PDF files included. It runs on your computer, without AI, changes nothing in your real profile, and never shows your values: only their kind, such as « email ».
+It searches your name, email, phone, links, companies, schools and projects, and the word `KUMQUAT`, in every file of `user_data/`, Word and PDF files included. It runs on your computer, without AI, changes nothing in your real profile, and never shows your values: only their kind, such as « email ».
 
 ## Clean up
 

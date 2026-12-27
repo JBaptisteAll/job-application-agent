@@ -48,8 +48,9 @@ EXTRA_IMPORTS = {
     # `pdf_export.py` starts LibreOffice on the computer of the user (#28).
     "pdf_export.py": {"os", "pypdf", "shutil", "subprocess", "tempfile"},
     "generate_documents.py": {"shutil", "tempfile"},
-    # It reads the PDF files that the agent created (#33).
-    "personal_data.py": {"pypdf"},
+    # It reads the PDF files that the agent created (#33), and asks Git for the
+    # files of the repository (#34).
+    "personal_data.py": {"pypdf", "subprocess"},
     # Copies the texts of an application, on this computer only (#130).
     "work_files.py": {"shutil"},
 }

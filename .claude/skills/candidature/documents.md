@@ -60,7 +60,7 @@ Write `user_data/work/application_texts.json` **from scratch**, in UTF-8, in the
 - **Never write a detail of `do_not_cite`**, in any text, nor the same fact in other words: the user does not want it in a document. It may be in the points and in `full_text`: choose another point, or adjust it without this detail.
 - Never write a word of `trap_words`.
 - Plain text: no em dash, no bold, no italic, no placeholder, no line break. In the letter, no parentheses, no ellipsis and no list.
-- **A project is personal unless its text proves otherwise.** Never write « pour un client », « mission » or "for a client" about it, in the CV or in the letter. The only exception: its text names a real organization the user worked for, and does not speak of an exercise, a case study, a course or a fictional scenario. An unnamed client (« un client veut analyser ses ventes ») is the scenario of an exercise: keep the subject, drop the client (« Pipeline qui analyse 30 jours de ventes »).
+- **A project is personal unless its text proves otherwise.** Never write « pour un client », « mission » or "for a client" about it, in the CV or in the letter. The only exception: its text names a real organization the user worked for, and does not speak of an exercise, a case study, a course or a fictional scenario. An unnamed client (« un client veut suivre ses stocks ») is the scenario of an exercise: keep the subject, drop the client (« Pipeline qui suit les stocks chaque semaine »).
 - Use the words of the offer when they mean the same thing as those of the profile: an ATS looks for them.
 
 ### The CV

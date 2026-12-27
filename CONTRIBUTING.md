@@ -6,7 +6,7 @@ Thanks for your interest in improving job-application-agent. This guide explains
 
 - Every change starts with an issue. Check the [existing issues](https://github.com/JBaptisteAll/job-application-agent/issues) first, then open a new one with the **Task** or **Bug report** form if needed.
 - Set up your environment by following the [development setup](README.md#development-setup) section of the README. The pre-commit hooks must be installed before your first commit.
-- Never commit personal data: CVs, LinkedIn archives, or generated profiles. The hooks block the most common cases, but you remain responsible for what you push.
+- Never commit personal data: CVs, LinkedIn archives, or generated profiles. The hooks block the most common cases, but you remain responsible for what you push. In examples and tests, use invented people, companies and offers only: see the [anonymization checklist](docs/anonymization-checklist.md).
 
 ## Who can open a pull request
 

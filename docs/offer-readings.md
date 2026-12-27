@@ -83,6 +83,15 @@ Measured on 25 December 2026 with Claude Opus 5.6. The first measure uses the ru
 | 5 real offers, used to correct the rules | 9.3 out of 10, up to 10 points of difference | 9.8 out of 10, no difference |
 | 3 real offers never read before | | 9.7 out of 10, up to 2 points of difference |
 
+Measured again on 27 December 2026, after the salary (#101) and new examples in the rules (#34):
+
+| Offers | Result |
+| --- | --- |
+| 3 fictional offers | 10 out of 10, no difference between the scores |
+| The 8 real offers | 9.7 out of 10, with the same mistakes as on 25 December. Up to 6 points of difference on two of them |
+
+The 6 points do not come from the skills read. In one reading out of three, a broad skill of the offer was linked to the profile ("code review" to GitHub, "AI and LLM principles" to artificial intelligence), and in the two others it was not. The target of 5 points is missed on these two offers. The rule was not changed: correcting it on offers already known would prove nothing.
+
 ## Known limits
 
 - Three readings show a frequent problem, not a rare one. Two reports can differ by a few points with the same rules.

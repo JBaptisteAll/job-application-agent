@@ -2,6 +2,8 @@
 
 import copy
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -32,8 +34,9 @@ PROFILE = {
     },
     "experiences": [{"company": "ABC"}, {"company": "ABC"}, {"company": None}],
     "education": [{"school": "Lycée du Lac"}],
+    "projects": [{"name_fr": "Barque : suivi du lac", "name_en": None}],
 }
-SECRETS = ["Zoé", "Durand", "az.durand", "39 98 12 34", "Lycée du Lac", "ABC"]
+SECRETS = ["Zoé", "Durand", "az.durand", "39 98 12 34", "Lycée du Lac", "ABC", "Barque"]
 
 
 @pytest.fixture
@@ -90,6 +93,7 @@ def test_nothing_found(clone, capsys):
         ("linkedin.com/in/az-durand-temoin", "lien LinkedIn"),
         ("chez ABC, à Lyon", "entreprise"),
         ("Lycee du lac", "école"),
+        ("Le projet barque", "projet"),
         ("KUMQUAT-MESSAGES", "mot témoin"),
     ],
 )
@@ -170,6 +174,80 @@ def test_a_value_missing_from_the_real_profile_is_reported(clone, capsys, monkey
     code, shown = run(capsys)
     assert code == 1
     assert "pas cherché : téléphone" in shown
+
+
+# --- The files of the repository --------------------------------------------
+
+
+@pytest.fixture
+def published(clone):
+    """The same folder, as a Git repository that ignores `user_data/`."""
+    if shutil.which("git") is None:
+        pytest.skip("needs git")
+    subprocess.run(["git", "init", "--quiet"], cwd=clone, check=True)
+    (clone / ".gitignore").write_text("user_data/\n", encoding="utf-8")
+    (clone / "LICENSE").write_text("(c) Anne-Zoé Durand-Témoin", encoding="utf-8")
+    return clone
+
+
+def run_repository(capsys) -> tuple[int, str]:
+    code = main(["--repository"])
+    captured = capsys.readouterr()
+    shown = captured.out + captured.err
+    assert [secret for secret in SECRETS if secret in shown] == []
+    return code, shown
+
+
+def test_the_repository_is_clean(published, capsys):
+    # Neither the profile, ignored by Git, nor the author of the license is a leak.
+    (published / WORK / "profile.json").write_text("Durand-Témoin", encoding="utf-8")
+    code, shown = run_repository(capsys)
+    assert code == 0
+    assert "Fichiers lus : 2." in shown
+    assert "mot témoin" not in shown
+
+
+@pytest.mark.parametrize("name", ["code.py", "Dockerfile", "réglages.yml"])
+def test_a_real_value_in_a_file_of_the_repository_is_found(published, capsys, name):
+    (published / name).write_text("# Chez ABC, avec Barque", encoding="utf-8")
+    code, shown = run_repository(capsys)
+    assert code == 1
+    assert f"- {name} : entreprise, projet" in shown
+
+
+def test_the_license_may_only_name_its_author(published, capsys):
+    (published / "LICENSE").write_text("Durand-Témoin, 0639981234", encoding="utf-8")
+    code, shown = run_repository(capsys)
+    assert code == 1
+    assert "- LICENSE : téléphone" in shown
+
+
+def test_a_file_deleted_but_not_committed_is_left_out(published, capsys):
+    (published / "code.py").write_text("ABC", encoding="utf-8")
+    subprocess.run(["git", "add", "code.py"], cwd=published, check=True)
+    (published / "code.py").unlink()
+    assert run_repository(capsys)[0] == 0
+
+
+def test_an_unread_file_of_the_repository_is_never_silent(published, capsys):
+    (published / "image.png").write_bytes(b"\x89PNG")
+    code, shown = run_repository(capsys)
+    assert code == 1
+    assert "image.png : illisible" in shown
+
+
+def test_the_files_of_git_need_a_repository(clone, capsys, monkeypatch):
+    # The folder of the tests could be inside another repository.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(clone.parent))
+    code, shown = run_repository(capsys)
+    assert code == 1
+    assert "racine du dépôt" in shown
+
+
+def test_a_folder_or_the_option_is_needed(clone, capsys):
+    with pytest.raises(SystemExit):
+        main([])
+    assert "--repository" in capsys.readouterr().err
 
 
 # --- The values -------------------------------------------------------------

@@ -21,6 +21,8 @@ KEPT = [
     "src/job_application_agent/paths.py",
     "docs/onboarding.md",
     "evaluation/linkedin_export.toml",
+    "src/job_application_agent/templates/cv_template.docx",
+    "src/job_application_agent/templates/cover_letter_template.docx",
 ]
 PERSONAL = [
     "user_data/profil.md",
@@ -32,11 +34,19 @@ PERSONAL = [
     "user_data/work/profile_data.json",
     "user_data/work/contact.json",
     "user_data/work/archive_contact.json",
-    "user_data/applications/decathlon_2026-12-08/CV_Decathlon.docx",
+    "user_data/applications/exemple-sa_2026-12-08/CV_Exemple.docx",
     "user_data/applications/README.md",
     "Complete_LinkedInDataExport_12-02-2026.zip",
     "export/Connections.csv",
     "evaluation/Complete_LinkedInDataExport_12-01-2026.zip",
+    # A CV, a letter or a list of contacts, wherever it is (#34).
+    "CV_Camille_Exemple.pdf",
+    "docs/LM_Camille_Exemple.docx",
+    "docs/lettre.doc",
+    "contacts.xlsx",
+    "evaluation/offres.xls",
+    "src/job_application_agent/templates/cv_camille.docx",
+    "tests/src/job_application_agent/templates/cv_template.docx",
 ]
 
 
@@ -70,6 +80,11 @@ needs_git = pytest.mark.skipif(
     shutil.which("git") is None or not (ROOT / ".git").exists(),
     reason="needs git and a clone of the repository",
 )
+
+
+def test_hook_blocks_an_extension_in_capitals():
+    assert hook_pattern().search("Connections.CSV")
+    assert hook_pattern().search("CV_Camille_Exemple.PDF")
 
 
 @needs_git

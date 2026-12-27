@@ -82,9 +82,9 @@ These rules are in the skill, for the AI. They come from the first real offers (
 | The offer says | What is read |
 | --- | --- |
 | "Snowflake ou BigQuery", "un outil de BI (Power BI, Tableau…)" | One skill, with a choice: one name is enough |
-| "integrating them via APIs, middleware and data pipelines" | One skill as well: these are the means of a single need |
-| "Solides connaissances de Snowflake, dbt et Airflow" | Three skills: each one is asked |
-| "Python (backend, traitement de données, APIs)" | Two skills, Python and APIs. "Backend" and "traitement de données" are general fields, not skills |
+| "linking the systems via APIs, message queues and batch jobs" | One skill as well: these are the means of a single need |
+| "Bonne maîtrise de BigQuery, dbt et Dagster" | Three skills: each one is asked |
+| "Scala (traitement de données, backend, APIs)" | Two skills, Scala and APIs. "Backend" and "traitement de données" are general fields, not skills |
 | "Provide enablement materials in Notion", in the tasks of the role only | A plus, when the offer has a section for its requirements. Without this section, it is required |
 
 ### Years of experience

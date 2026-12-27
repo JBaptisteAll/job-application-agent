@@ -69,7 +69,7 @@ def test_an_entry_is_shown_by_its_name():
             experience("g"),
         ],
         "projects": [
-            {"id": "h", "name_fr": "ClimAdvisor : fiabilité des prévisions"},
+            {"id": "h", "name_fr": "Ludothèque : prêts de jeux"},
             {"id": "i", "name_fr": None, "name_en": "Sales Tracker"},
             {"id": "j"},
         ],
@@ -82,7 +82,7 @@ def test_an_entry_is_shown_by_its_name():
         "e": "Double, Vente (2021)",
         "f": "Indépendant",
         "g": "g",
-        "h": "ClimAdvisor",
+        "h": "Ludothèque",
         "i": "Sales Tracker",
         "j": "j",
     }
