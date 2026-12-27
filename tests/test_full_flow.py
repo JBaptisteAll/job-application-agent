@@ -266,14 +266,18 @@ def test_the_user_is_not_asked_about_what_they_already_decided(flow):
 
 
 def test_the_link_accepted_is_on_the_cv_and_the_hidden_one_is_not(flow):
-    links = [
+    (path,) = flow.folder.glob("CV_*.docx")
+    links = {
         relation.target_ref
-        for path in flow.folder.glob("CV_*.docx")
         for relation in Document(path).part.rels.values()
         if relation.is_external
-    ]
-    assert "https://www.linkedin.com/in/camille-exemple-fictive" in links
-    assert not any("github.com" in link for link in links)
+    }
+    # Neither the GitHub link, which the user chose to hide, nor any other one.
+    assert links == {
+        "https://www.linkedin.com/in/camille-exemple-fictive",
+        "https://example.com/camille",
+        f"mailto:{EMAIL}",
+    }
 
 
 def test_the_user_is_told_that_the_profile_is_not_reviewed(flow):
