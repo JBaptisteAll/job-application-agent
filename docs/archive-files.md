@@ -18,7 +18,7 @@ These choices are made for usefulness, cost and reliability. The user processes 
 
 - **The LinkedIn data export** (`Complete_LinkedInDataExport_<MM-DD-YYYY>.zip`) is the main data source.
 - **Former cover letters** (PDF or DOCX) that the user may place in `user_data/cover_letters/`. They are optional, and only used to capture the writing style (see [`onboarding.md`](onboarding.md#writing-style)).
-- **The profile PDF** downloaded from LinkedIn is not read by the agent. It is used only as a reference in tests (#31). Comparing it with the export showed two gaps: the field of study, which the user gives during the onboarding, and the LinkedIn profile URL, which is only in `Invitations.csv` (#124).
+- **The profile PDF** downloaded from LinkedIn is not read by the agent. Comparing it with the export showed two gaps: the field of study, which the user gives during the onboarding, and the LinkedIn profile URL, which is only in `Invitations.csv` (#124).
 
 ## Allowed files and columns
 

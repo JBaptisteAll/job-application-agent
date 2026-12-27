@@ -116,6 +116,8 @@ The second trial showed one more defect: a bullet point that holds `[CHIFFRE ?]`
 
 One sentence of the letter was deduced from the profile (« Ces échanges m'ont appris à… »). The agent said so itself at the end, and asked the user to confirm it.
 
+The same flow was then tried with a real export: see [`real-export-trial.md`](real-export-trial.md).
+
 ## Known limits
 
 - Three trials show what can happen, not what always happens: the AI writes other texts each time.
