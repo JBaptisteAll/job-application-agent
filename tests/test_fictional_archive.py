@@ -17,6 +17,7 @@ from job_application_agent.fictional_archive import (
     csv_text,
     main,
 )
+from job_application_agent.onboarding_questions import build_questions
 from job_application_agent.paths import (
     ARCHIVE_CONTACT_PATH,
     ARCHIVE_FOLDER,
@@ -144,6 +145,17 @@ def test_the_identity_is_clean(profile):
     assert identity["last_name"]["value"] == "Exemple"
     assert identity["headline"]["value"] == "Data Analyst | SQL, Python & Power BI"
     assert identity["websites"][0]["url"]["value"] == "https://example.com/camille"
+
+
+def test_the_onboarding_proposes_the_two_links(profile):
+    proposed = {
+        question["key"]: question.get("proposed")
+        for question in build_questions(profile)["questions"]
+    }
+    assert proposed["linkedin_url"] == (
+        "https://www.linkedin.com/in/camille-exemple-fictive"
+    )
+    assert proposed["github_url"] == "https://github.com/camille-exemple-fictive"
 
 
 def test_only_the_primary_email_and_both_phones_are_kept_apart(profile):

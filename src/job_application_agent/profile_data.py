@@ -23,6 +23,7 @@ from typing import Any
 
 from job_application_agent.cleaning import clean_text, parse_date, parse_websites
 from job_application_agent.identifiers import experience_id, make_unique, project_id
+from job_application_agent.profile_links import own_linkedin
 
 SCHEMA_VERSION = 1
 
@@ -31,6 +32,11 @@ Value = dict[str, Any]
 
 _ARCHIVE_DATE = re.compile(r"(\d{2})-(\d{2})-(\d{4})")
 _WEBSITES_SOURCE = {"file": "Profile.csv", "column": "Websites"}
+# The column of the user changes with the direction of the invitation.
+_INVITATIONS_SOURCE = {
+    "file": "Invitations.csv",
+    "column": "inviterProfileUrl, inviteeProfileUrl",
+}
 
 
 def value(
@@ -86,6 +92,11 @@ def _identity(archive: dict[str, list[Record]]) -> dict[str, Any]:
             }
             for site in parse_websites(profile.get("Websites", ""))
         ],
+        # The addresses of the other people stop here (#124).
+        "linkedin_url": {
+            "value": own_linkedin(archive["Invitations"]),
+            "source": dict(_INVITATIONS_SOURCE),
+        },
     }
 
 

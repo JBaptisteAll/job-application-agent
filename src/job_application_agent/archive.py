@@ -56,6 +56,8 @@ ALLOWED_FILES: dict[str, list[str]] = {
         "Description",
     ],
     "Recommendations_Received": ["Status"],
+    # Only to find the address of the user (#124): no name and no message.
+    "Invitations": ["Direction", "inviterProfileUrl", "inviteeProfileUrl"],
     # Optional features only.
     "Connections": [
         "First Name",

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from docx import Document
 from pypdf import PdfReader
 
 from job_application_agent import (
@@ -256,12 +257,27 @@ def test_the_missing_skill_is_only_in_the_summary(flow):
 
 def test_the_user_is_not_asked_about_what_they_already_decided(flow):
     # The letter names CI/CD, linked to GitHub Actions by the analysis, and the
-    # user chose to hide both links during the onboarding.
+    # user chose to hide the GitHub link during the onboarding.
     assert "CI/CD" in flow.text("LM_*.docx")
     summary = flow.shown["generate-documents"]
     assert "« CI »" not in summary
     assert "« CD »" not in summary
     assert "Lien absent" not in summary
+
+
+def test_the_link_accepted_is_on_the_cv_and_the_hidden_one_is_not(flow):
+    (path,) = flow.folder.glob("CV_*.docx")
+    links = {
+        relation.target_ref
+        for relation in Document(path).part.rels.values()
+        if relation.is_external
+    }
+    # Neither the GitHub link, which the user chose to hide, nor any other one.
+    assert links == {
+        "https://www.linkedin.com/in/camille-exemple-fictive",
+        "https://example.com/camille",
+        f"mailto:{EMAIL}",
+    }
 
 
 def test_the_user_is_told_that_the_profile_is_not_reviewed(flow):

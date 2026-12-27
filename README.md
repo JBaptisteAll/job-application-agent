@@ -37,7 +37,7 @@ The skills run in Claude Code. What Claude reads leaves your computer and is sen
 | Claude reads | Claude does not receive |
 | --- | --- |
 | Your name, your public links (LinkedIn, GitHub, portfolio), your experiences, education, skills, projects and the rest of your profile | Your phone and your email: Python takes them out of the work files, then adds them to the CV and the letter |
-| Your answers to the questions of `/init-profil` | Your LinkedIn export itself, with its messages and contacts |
+| Your answers to the questions of `/init-profil` | Your LinkedIn export itself, with its messages, invitations and contacts. From the invitations, Python only keeps the address of your own profile |
 | The text of your recent posts and former cover letters, only if you choose them as a model for your style | The final Word and PDF files |
 | The job offers, and the texts of your applications | |
 

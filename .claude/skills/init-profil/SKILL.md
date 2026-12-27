@@ -55,7 +55,7 @@ Rules by `key`:
   - When `proposed` is set and the user answers `oui`, zone 1 is `proposed.zone`, shown as `proposed.cv_location` on the CV. Any other answer is the user's correction: save it as given.
   - Then show `follow_up` as it is. Repeat it until the user answers `non`, with 5 zones at most.
   - When a CV location is a place where the user does not live yet, suggest adding « (mobilité) ». The user decides.
-- `github_url`: when `proposed` is set and the user answers `oui`, save the `proposed` URL. Any other answer is saved as given.
+- `linkedin_url` and `github_url`: when `proposed` is set and the user answers `oui`, save the `proposed` URL. Any other answer is saved as given.
 - `education_fields`: one message per entry. Save the answer with the `school` of that entry: `{"school": "<school>", "field": "<answer>"}`.
 - `misc`: the items are separated by commas (one per line works too). A comma inside an item (« Advent of Code 2025, 30 étoiles ») does not cut it: when in doubt, ask. For each item, propose one type among `open source`, `concours` and `centre d'intérêt`, and let the user confirm. Never add an item or a detail the user did not give.
 

@@ -10,7 +10,6 @@ from job_application_agent.onboarding_questions import (
     INTRO,
     build_questions,
     education_name,
-    find_github,
     split_location,
 )
 
@@ -64,17 +63,6 @@ def test_split_location(location, expected):
 
 
 # --- Values read in the archive -----------------------------------------------------
-
-
-def test_find_github_returns_the_first_github_url(profile):
-    profile["identity"]["websites"].append(
-        {"label": field("OTHER"), "url": field("https://github.com/camille-martin")}
-    )
-    assert find_github(profile) == "https://github.com/camille-martin"
-
-
-def test_find_github_ignores_other_websites(profile):
-    assert find_github(profile) is None
 
 
 @pytest.mark.parametrize(
@@ -151,7 +139,31 @@ def test_question_9_proposes_the_github_url_found(profile):
     )
     question = by_key(build_questions(profile), "github_url")[0]
     assert question["proposed"] == "https://github.com/camille-martin"
-    assert "J'ai trouvé https://github.com/camille-martin" in question["text"]
+    assert "ce serait https://github.com/camille-martin :" in question["text"]
+    assert "`oui`, une autre URL" in question["text"]
+
+
+def test_question_8_proposes_the_linkedin_url_found(profile):
+    url = "https://www.linkedin.com/in/camille-martin"
+    profile["identity"]["linkedin_url"] = field(url)
+    question = by_key(build_questions(profile), "linkedin_url")[0]
+    assert question["proposed"] == url
+    assert f"J'ai trouvé {url} dans ton export" in question["text"]
+    assert "`oui`, une autre URL" in question["text"]
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_without_a_link_the_former_questions_are_asked(profile, missing):
+    # A profile read by a former version has no `linkedin_url` at all.
+    profile["identity"].pop("linkedin_url", None)
+    profile["projects"] = []
+    if not missing:
+        profile["identity"]["linkedin_url"] = field(None)
+    questions = build_questions(profile)
+    for key in ("linkedin_url", "github_url"):
+        question = by_key(questions, key)[0]
+        assert question["proposed"] is None
+        assert "`oui`" not in question["text"]
 
 
 def test_question_10_is_asked_once_per_education_entry(profile):
