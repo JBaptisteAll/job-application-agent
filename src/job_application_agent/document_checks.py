@@ -172,6 +172,20 @@ def unknown_names(text: str, source: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def linked_names(facts: dict[str, Any]) -> list[str]:
+    """The names of the offer that the analysis links to a skill of the profile.
+
+    "CI/CD", covered by GitHub Actions: the user already checked this link with
+    the analysis, so the name is not a question (issue #123). In a choice of
+    several names, nothing tells which one the user knows: none is listed.
+    """
+    return [
+        skill["names"][0]
+        for skill in facts["skills"]
+        if skill["profile_skill"] and len(skill["names"]) == 1
+    ]
+
+
 def names_to_check(where: str, text: str, source: str) -> list[str]:
     """The notes shown to the user, one per name absent from their profile."""
     return [

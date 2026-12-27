@@ -60,6 +60,7 @@ Use a **separate clone**: `fictional-archive` stops when `user_data/` already ho
    | 10. Field of study | `Statistiques` |
    | 11. Writing style | `posts` |
    | 12. Interests | `Course à pied`, then `oui` |
+   | Table of the 12 answers | `ok` |
 
 4. Run `/clear`, then `/candidature`. Answer `passer` for the link, paste the text of [`evaluation/offers/data-analyst/offer.txt`](../evaluation/offers/data-analyst/offer.txt), then answer `je postule`.
 
@@ -88,20 +89,23 @@ Delete the folder of the trial and `.claude-camille`: the second one can hold yo
 
 ## Results
 
-27 December 2026, on Windows, with Claude Code 2.1.358, Claude Opus 5.6 and the default mode of a new user (auto mode).
+Two trials on 27 December 2026, on Windows, with Claude Code 2.1.358, Claude Opus 5.6 and the default mode of a new user (auto mode). The second one checks the corrections of #122 and #123.
 
-| Check | Result |
-| --- | --- |
-| `/init-profil` | About 4 minutes, no permission asked |
-| Reading of the offer | 8 skills out of 8, with the right level |
-| Score | 80/100. The points were computed again by hand |
-| CV and letter | One page each. No invented fact found when reading them |
-| `find-personal-data` | 24 files read, nothing found |
+| Check | First trial | Second trial |
+| --- | --- | --- |
+| `/init-profil` | About 4 minutes, no permission asked | About 5 minutes, with one answer corrected in the summary |
+| Table of the 12 answers | Never shown to the user | Shown in full, before and after the correction |
+| Reading of the offer | 8 skills out of 8, with the right level | The same 8 skills and levels |
+| Score | 80/100. The points were computed again by hand | 80/100 |
+| CV and letter | One page each. No invented fact found when reading them | The same |
+| Notes to check | 5, of which 3 were false | 2, both useful |
+| Script written outside `user_data/` | One, not run | None |
+| `find-personal-data` | 24 files read, nothing found | The same |
 
-The trial also showed defects in the content of the CV and in the messages. They are corrected in their own issues.
+The second trial showed one more defect: a bullet point that holds `[CHIFFRE ?]` is left out of the CV, and `/candidature` does not say so.
 
 ## Known limits
 
-- One trial shows what can happen, not what always happens: the AI writes other texts each time.
+- Two trials show what can happen, not what always happens: the AI writes other texts each time.
 - The offer is in French. The English CV and letter are only covered by the tests.
 - The empty configuration keeps your Claude account, so its connectors can still appear.

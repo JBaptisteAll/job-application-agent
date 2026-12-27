@@ -254,6 +254,16 @@ def test_the_missing_skill_is_only_in_the_summary(flow):
         assert "orchestration" not in flow.text(document).lower()
 
 
+def test_the_user_is_not_asked_about_what_they_already_decided(flow):
+    # The letter names CI/CD, linked to GitHub Actions by the analysis, and the
+    # user chose to hide both links during the onboarding.
+    assert "CI/CD" in flow.text("LM_*.docx")
+    summary = flow.shown["generate-documents"]
+    assert "« CI »" not in summary
+    assert "« CD »" not in summary
+    assert "Lien absent" not in summary
+
+
 def test_the_user_is_told_that_the_profile_is_not_reviewed(flow):
     assert "Profil pas encore relu" in flow.shown["read-profile"]
     assert "profil pas encore relu" in flow.shown["generate-documents"]

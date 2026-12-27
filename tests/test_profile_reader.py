@@ -94,6 +94,7 @@ def test_the_file_of_write_profile_is_read_with_no_warning(read, text):
         "linkedin_url": "https://www.linkedin.com/in/camille-martin",
         "portfolio": "https://example.com/camille",
         "github_url": None,
+        "hidden_links": ["github_url"],
     }
     assert profil["search"] == {
         "target_roles": ["Data Analyst", "Analytics Engineer"],
@@ -282,6 +283,18 @@ def test_an_entry_added_by_the_user(read, text):
 )
 def test_values_never_shown(value):
     assert read_value(value) is None
+
+
+def test_a_hidden_link_is_not_a_link_to_complete(read, text):
+    link = "https://www.linkedin.com/in/camille-martin"
+    for value, hidden in [
+        ("[NE PAS AFFICHER]", ["linkedin_url", "github_url"]),
+        ("[À COMPLÉTER]", ["github_url"]),
+    ]:
+        profil, warnings = read(edit(text, link, value))
+        assert warnings == []
+        assert profil["identity"]["linkedin_url"] is None
+        assert profil["identity"]["hidden_links"] == hidden
 
 
 def test_a_hidden_phone_is_not_in_the_result(read, text):

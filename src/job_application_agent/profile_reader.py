@@ -84,6 +84,8 @@ IDENTITY_FIELDS = [
     "portfolio",
     "github_url",
 ]
+# The links that the user may choose not to show on the CV.
+LINK_FIELDS = ["linkedin_url", "portfolio", "github_url"]
 SEARCH_FIELDS = [
     "target_roles",
     "contract_types",
@@ -538,6 +540,19 @@ def read_entries(
 # --- The whole file -----------------------------------------------------------
 
 
+def read_identity(lines: list[Line], warnings: Warnings) -> dict[str, Any]:
+    """The identity, and the links marked `[NE PAS AFFICHER]` (issue #123).
+
+    A hidden link and a link left to complete are both None. Only the second
+    one is worth a reminder to the user.
+    """
+    identity = read_fields(lines, IDENTITY_FIELDS, warnings)
+    # Read a second time: the warnings of these lines are already given.
+    raw = raw_fields(lines, LINK_FIELDS, Warnings(warnings.file))
+    hidden = [key for key in LINK_FIELDS if key in raw and is_hidden(raw[key][0])]
+    return identity | {"hidden_links": hidden}
+
+
 def read_search(lines: list[Line], warnings: Warnings) -> dict[str, Any]:
     fields, blocks = split_blocks(lines, ["search_zones"])
     search = read_fields(fields, SEARCH_FIELDS, warnings)
@@ -594,7 +609,7 @@ def read_profil(path: Path, name: str) -> tuple[dict[str, Any], list[ReadWarning
     }
     profil = {
         "front_matter": front_matter,
-        "identity": read_fields(lines_of("identity"), IDENTITY_FIELDS, warnings),
+        "identity": read_identity(lines_of("identity"), warnings),
         "search": read_search(lines_of("search"), warnings),
         "positioning": read_positioning(lines_of("positioning"), warnings),
         "education": read_entries(lines_of("education"), EDUCATION_FIELDS, warnings),

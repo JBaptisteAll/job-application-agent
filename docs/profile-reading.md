@@ -60,7 +60,7 @@ Every key is always there: a missing value is `null`, a missing list is `[]`. Da
 | Key | Content |
 | --- | --- |
 | `front_matter` | One object per file (`profil`, `experiences`, `projects`): `schema_version`, `interface_language`, `archive_date`, `generated_on`, `reviewed` |
-| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url` |
+| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url`, and `hidden_links`: the list of these three links marked `[NE PAS AFFICHER]`, so that a choice of the user is not taken for a missing value (#123) |
 | `search` | `target_roles` and `contract_types` (lists), `remote`, `availability`, `long_term_ambition`, `not_wanted`, `search_zones` (list of `zone`, `cv_location`) |
 | `positioning` | `summary`, `strengths_fr`, `strengths_en` |
 | `education` | List of `school`, `degree`, `field`, `start`, `end`, `details` |

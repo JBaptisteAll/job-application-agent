@@ -1,0 +1,61 @@
+"""The skills show their messages where the user can read them (issue #123).
+
+Claude Code replaces the text written between two commands with a summary.
+These tests keep the rules that avoid it: they do not prove that an AI follows
+them, only the trial of `docs/fictional-profile.md` can show it.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+SKILLS = Path(__file__).parents[1] / ".claude" / "skills"
+INIT = (SKILLS / "init-profil/SKILL.md").read_text(encoding="utf-8")
+CANDIDATURE = (SKILLS / "candidature/SKILL.md").read_text(encoding="utf-8")
+DOCUMENTS = (SKILLS / "candidature/documents.md").read_text(encoding="utf-8")
+UPDATE = (SKILLS / "update-profil/SKILL.md").read_text(encoding="utf-8")
+
+
+def step(skill: str, number: int) -> str:
+    """The text of one step, up to the next title."""
+    return re.split(rf"^## Step {number}: ", skill, flags=re.MULTILINE)[1].split(
+        "\n## "
+    )[0]
+
+
+@pytest.mark.parametrize("skill", [INIT, CANDIDATURE, UPDATE])
+def test_each_skill_holds_the_common_rules(skill):
+    assert "**What matters goes in the last message of a turn**" in skill
+    assert "**Write files with the Write or Edit tool only**" in skill
+    assert "prepare a script, even in a temporary folder" in skill
+
+
+@pytest.mark.parametrize("skill", [INIT, CANDIDATURE + DOCUMENTS, UPDATE])
+def test_the_steps_follow_each_other(skill):
+    numbers = [
+        int(number) for number in re.findall(r"^## Step (\d+): ", skill, re.MULTILINE)
+    ]
+    assert numbers == list(range(numbers[0], numbers[0] + len(numbers)))
+
+
+def test_the_user_confirms_the_answers_before_the_texts_are_written():
+    assert "uv run style-sources" in step(INIT, 7)
+    summary = step(INIT, 8)
+    assert "Tout est juste ?" in summary
+    assert "Then wait for the answer." in summary
+    # No command after the message: it would be summarized.
+    assert "uv run" not in summary
+    assert "ai_texts.json" in step(INIT, 9)
+
+
+def test_an_offer_is_never_given_with_the_command():
+    assert 'argument-hint: "[folder of an application already analysed]"' in CANDIDATURE
+    offer = step(CANDIDATURE, 2)
+    assert "An offer is never given with the command" in offer
+    assert offer.index("$ARGUMENTS") < offer.index("**1/2 :**") < offer.index("2/2 :")
+
+
+def test_the_file_of_the_letter_rules_is_named_at_the_end():
+    assert "remember it for the message of step 12" in step(DOCUMENTS, 8)
+    assert "regles_lettre.md" in step(DOCUMENTS, 12)

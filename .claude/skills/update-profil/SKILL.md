@@ -15,9 +15,11 @@ The rule of this update: **no existing line of the profile files ever changes**.
 ## Rules
 
 - **Speak French only.** Every message is in French. English texts are tracked in #55.
+- **What matters goes in the last message of a turn**, before you wait for an answer or stop. Claude Code replaces the text written between two commands with a short summary, so the user never reads it (issue #123). When a message must be shown after a command and you go on, keep it, and put it in the next last message. Between two commands, write nothing.
 - **Ask no onboarding question.** The answers of the onboarding live in `user_data/profil.md`: the user edits them there.
 - **Read only what this skill names.** Never open the export `.zip`, any other archive file, or `user_data/experiences.md` and `user_data/projets.md`. The phone and the email are left out of the work files, on purpose. Never look for them and never ask for them. Never send any data online.
 - **Write only `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run update-profil --apply` adds to them.
+- **Write files with the Write or Edit tool only**, never with a shell command (`cat`, `echo`, `Set-Content`…), and never prepare a script, even in a temporary folder.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.
 - **If a command is refused or cannot run, stop** and tell the user why.

@@ -39,6 +39,7 @@ from job_application_agent.document_checks import (
     check_written,
     details_not_to_cite,
     durations_to_check,
+    linked_names,
     names_to_check,
     skill_names,
     trap_words_in,
@@ -279,7 +280,7 @@ def build_letter(
     own_facts = all_texts([career, rules.own_rules])
     known_skills = skill_names(profile, facts)
     # The whole profile: what the CV does not show is checked on its own.
-    given = [names, recruiter, city, cv["localisation"]]
+    given = [names, recruiter, city, cv["localisation"], linked_names(facts)]
     known = all_texts([profile_source(profile), given])
     for number, text in enumerate(body, start=1):
         where = f"body[{number}]"

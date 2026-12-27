@@ -16,8 +16,10 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 - **Never invent, guess or improve an answer.** Save the user's words as given. If an answer is unclear, ask for clarification once; without a clear answer, save `passer`. Normalizing answers is the job of `uv run check-answers`, not yours.
 - **Never suggest one choice over another.** When an answer matches none of the fixed choices, show all the choices again, without proposing the one you think the user meant.
 - **One question per message.** Wait for the answer before the next question.
+- **What matters goes in the last message of a turn**, before you wait for an answer or stop. Claude Code replaces the text written between two commands with a short summary, so the user never reads it (issue #123). When a message must be shown after a command and you go on, keep it, and put it in the next last message. Between two commands, write nothing.
 - **Read only what this skill names.** Never open the export `.zip` or any other archive file (`messages.csv`, `Connections.csv`…), and never open the letters of `user_data/cover_letters/`: `uv run style-sources` reads them for you. The phone and the email are left out of `user_data/work/profile_data.json`, on purpose: Python writes them in `profil.md`. Never look for them and never ask for them. Never send any data online.
 - **Write only `user_data/work/onboarding_answers.json` and `user_data/work/ai_texts.json`.** Never create or change `profil.md`, `experiences.md` or `projets.md`: only `uv run write-profile` writes them.
+- **Write files with the Write or Edit tool only**, never with a shell command (`cat`, `echo`, `Set-Content`…), and never prepare a script, even in a temporary folder.
 - **Never skip a step** and never run a command that this skill does not name.
 - **Run each command exactly as written**, from the repository root, without `cd`, `&&` or any other command around it. The permission rules of this skill only match the exact command.
 - **If a command is refused or cannot run, stop** and tell the user why. Never go on with a `user_data/work/` file left by an earlier run: it may come from another archive.
@@ -31,7 +33,7 @@ You run the onboarding defined in `docs/onboarding.md` (issues #23 and #26). Pyt
 
 Run `uv run init-profil "$ARGUMENTS"`, or `uv run init-profil` when no argument was given.
 
-- Exit code 0: go on to step 2. Keep the archive path you gave, if any: step 8 uses the same one.
+- Exit code 0: go on to step 2. Keep the archive path you gave, if any: step 7 uses the same one.
 - The message starts with `Aucune archive trouvée`: ask the user to drop the `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run init-profil`, or `uv run init-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
 - Any other error: show the message as it is, and stop.
 
@@ -82,26 +84,29 @@ Write `user_data/work/onboarding_answers.json`, in UTF-8, with this shape. Write
 
 Run `uv run check-answers`.
 
-- Exit code 0: go on to step 7.
-- Exit code 1 with `Réponses à redemander`: ask again **only** the questions listed, once each, with the expected format and the example given in the message. Update those answers in `user_data/work/onboarding_answers.json`, then run `uv run check-answers --final`. Never run `check-answers` without `--final` a second time.
+- Exit code 0: go on to step 7. Keep its output for step 8.
+- Exit code 1 with `Réponses à redemander`: ask again **only** the questions listed, once each, with the expected format and the example given in the message. Update those answers in `user_data/work/onboarding_answers.json`, then run `uv run check-answers --final`. Never run `check-answers` without `--final` a second time for the same answers.
 - Any other error: show the message as it is, and stop.
 
-## Step 7: summary
-
-Show the summary printed by the last successful `check-answers` run (with or without `--final`), **exactly as it is**: the table of the 12 answers, the line `À compléter plus tard…` when there is one, and the line `Écrit dans…`. Never reword, shorten, reorder or comment it, and never build your own summary: Python writes it, so that the same answers always give the same text (issue #82).
-
-Then go on to step 8, without waiting for an answer.
-
-## Step 8: style sources
+## Step 7: style sources
 
 Run `uv run style-sources`, or `uv run style-sources "<path>"` with the archive path of step 1 when one was given (issue #76). Python reads the answer `style_sources`, then selects and cleans the posts and the letters in `user_data/work/style_sources.json`. It never blocks: a missing source is only reported.
 
-- Exit code 0: show its output **exactly as it is**, then go on.
+- Exit code 0: go on to step 8. Keep its output.
 - Any error: show the message as it is, and stop.
 
-Then add the next step, in one line: « J'écris maintenant les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
+## Step 8: summary
 
-Then go on to step 9, without waiting for an answer.
+Show, in one message and in this order:
+
+1. the summary printed by the last successful `check-answers` run (with or without `--final`), **exactly as it is**: the table of the 12 answers, the line `À compléter plus tard…` when there is one, and the line `Écrit dans…`. Never reword, shorten, reorder or comment it, and never build your own summary: Python writes it, so that the same answers always give the same text (issue #82);
+2. the output of `style-sources`, exactly as it is;
+3. this question, as it is: « Tout est juste ? Réponds `ok`, ou dis-moi ce que tu veux corriger. J'écrirai ensuite les textes de ton profil (titres, points forts, expériences et projets). Cela peut prendre quelques minutes. »
+
+Then wait for the answer.
+
+- `ok`, or any clear yes: go on to step 9.
+- A correction: change **only** the answers named, in `user_data/work/onboarding_answers.json`, and leave every other value as it is, `[NE PAS AFFICHER]` and `[À COMPLÉTER]` included. Then go back to step 6, as for new answers.
 
 ## Step 9: write the texts
 

@@ -175,6 +175,27 @@ def test_invalid_answers_are_listed_and_not_replaced(key, raw):
     assert key not in answers
 
 
+@pytest.mark.parametrize("final", [False, True])
+def test_the_command_can_run_again_on_its_own_result(final):
+    # The user corrects an answer after reading the summary (#123).
+    schools = [("École Exemple", "ne pas afficher"), ("Lycée Exemple", "passer")]
+    first, _ = check_answers(
+        answers_with(
+            remote="passer",
+            not_wanted="passer",
+            linkedin_url="ne pas afficher",
+            github_url="passer",
+            education_fields=[
+                {"school": school, "field": field} for school, field in schools
+            ],
+            misc="aucun",
+        )
+    )
+    assert first["linkedin_url"] == HIDDEN
+    assert first["github_url"] == TO_COMPLETE
+    assert check_answers(first, final=final) == (first, [])
+
+
 def test_final_run_replaces_invalid_answers_by_placeholders():
     raw = answers_with(remote="parfois", style_sources="articles", education_fields="?")
     answers, invalid = check_answers(raw, final=True)
