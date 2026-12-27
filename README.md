@@ -92,6 +92,10 @@ The CV template is `src/job_application_agent/templates/cv_template.docx`. It ca
 
 In Claude Code, `/test-lecture public` reads fictional offers three times each and compares the result with the expected answers. Run it after a change of the reading rules: see [docs/offer-readings.md](docs/offer-readings.md).
 
+## Trying the agent with a fictional profile
+
+`uv run fictional-archive` creates the LinkedIn export of Camille Exemple, an invented person. In a separate clone, you can then run `/init-profil` and `/candidature` without any real data: see [docs/fictional-profile.md](docs/fictional-profile.md).
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report a vulnerability.

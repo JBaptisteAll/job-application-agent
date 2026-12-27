@@ -1,0 +1,107 @@
+# Try the agent with a fictional profile
+
+> Status: implemented. Related issues: #33 (this document), #32 (reading of the offers), #103 (personal data).
+
+Camille Exemple does not exist. Her LinkedIn export is in the repository, so that anyone can try the whole flow, from the export to the CV and the cover letter, without any real data. The same person is used by the tests.
+
+| Part | What it checks | AI called |
+| --- | --- | --- |
+| `tests/test_full_flow.py` | Every Python step, with texts written in advance. Runs in the CI, on each pull request | No |
+| The trial below | The skills, as a new user sees them in Claude Code | Yes, on your Claude plan |
+
+## The fictional export
+
+[`evaluation/linkedin_export.toml`](../evaluation/linkedin_export.toml) holds the export as text, because Git refuses every `.zip` and `.csv` of this repository. `uv run fictional-archive` turns it into the `.zip` that LinkedIn would send.
+
+The export has the defects of a real one, on purpose: a missing date, a position without description, a skill listed twice, an emoji in a title, an exercise with an invented client. Comments in the file explain each trap.
+
+The word `KUMQUAT` marks what the agent must never take: private messages, contacts, address, birth date. Each place has its own word, so a leak tells where it comes from.
+
+## Run the trial
+
+Use a **separate clone**: `fictional-archive` stops when `user_data/` already holds a profile or another export.
+
+1. Clone the repository in a new folder, then create the export:
+
+   ```text
+   git clone https://github.com/JBaptisteAll/job-application-agent.git camille-trial
+   cd camille-trial
+   uv sync
+   uv run fictional-archive
+   ```
+
+2. Start Claude Code with an empty configuration, as a new user would. Your own settings, hooks and plugins could change the result. Claude Code asks you to sign in again.
+
+   In PowerShell:
+
+   ```powershell
+   $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-camille"
+   claude
+   ```
+
+   In Bash or Zsh:
+
+   ```bash
+   CLAUDE_CONFIG_DIR="$HOME/.claude-camille" claude
+   ```
+
+3. Run `/init-profil`, and answer as Camille:
+
+   | Question | Answer |
+   | --- | --- |
+   | 1. Target roles | `Data Analyst, Analytics Engineer` |
+   | 2. Contract | `CDI` |
+   | 3. Search zone, then another one | `Lyon et alentours → Lyon`, then `non` |
+   | 4. Remote work | `hybride` |
+   | 5. Availability | `immédiate` |
+   | 6. Long-term ambition | `Analytics Engineer` |
+   | 7. What you do not want | `aucun` |
+   | 8 and 9. LinkedIn and GitHub | `ne pas afficher` |
+   | 10. Field of study | `Statistiques` |
+   | 11. Writing style | `posts` |
+   | 12. Interests | `Course à pied`, then `oui` |
+
+4. Run `/clear`, then `/candidature`. Answer `passer` for the link, paste the text of [`evaluation/offers/data-analyst/offer.txt`](../evaluation/offers/data-analyst/offer.txt), then answer `je postule`.
+
+## Read the result
+
+Compare each text with the export. In the profile files, the CV and the letter:
+
+- no fact, figure or tool is added;
+- the position without description stays empty;
+- the exercise is never presented as a mission for a client;
+- `orchestration`, asked by the offer and absent from the profile, is in neither document.
+
+## Search your own data
+
+If you also use the agent for yourself, check that nothing about you reached the files of Camille. Quit Claude Code, then run this command from the clone of the trial, with the folder that holds your real profile:
+
+```text
+uv run find-personal-data <folder of your real profile>
+```
+
+It searches your name, email, phone, links, companies and schools, and the word `KUMQUAT`, in every file of `user_data/`, Word and PDF files included. It runs on your computer, without AI, changes nothing in your real profile, and never shows your values: only their kind, such as « email ».
+
+## Clean up
+
+Delete the folder of the trial and `.claude-camille`: the second one can hold your Claude sign-in. The setting `CLAUDE_CONFIG_DIR` ends with the terminal.
+
+## Results
+
+27 December 2026, on Windows, with Claude Code 2.1.358, Claude Opus 5.6 and the default mode of a new user (auto mode).
+
+| Check | Result |
+| --- | --- |
+| `/init-profil` | About 4 minutes, no permission asked |
+| Reading of the offer | 8 skills out of 8, with the right level |
+| Score | 80/100. The points were computed again by hand |
+| CV and letter | One page each. No invented fact found when reading them |
+| `find-personal-data` | 24 files read, nothing found |
+
+The trial also showed defects in the content of the CV and in the messages. They are corrected in their own issues.
+
+## Known limits
+
+- One trial shows what can happen, not what always happens: the AI writes other texts each time.
+- The offer is in French. The English CV and letter are only covered by the tests.
+- The empty configuration keeps your Claude account, so its connectors can still appear.

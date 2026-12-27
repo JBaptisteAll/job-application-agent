@@ -1,0 +1,35 @@
+{
+  "folder": "",
+  "cv": {
+    "profile": "Data Analyst, je construis en SQL et Power BI des tableaux de bord que des équipes non techniques utilisent chaque jour. Chez Exemple Distribution, j'ai suivi l'activité de 12 magasins et contrôlé la qualité des données en Python. Mon passage dans l'hôtellerie m'a appris à écouter un besoin avant de le traduire en chiffres.",
+    "skills": [
+      {"category": "Langages", "skills": ["SQL", "Python"]},
+      {"category": "Visualisation", "skills": ["Power BI", "Looker Studio", "Excel"]},
+      {"category": "Transformation et stockage", "skills": ["dbt", "Snowflake"]},
+      {"category": "Automatisation", "skills": ["GitHub Actions", "Docker"]}
+    ],
+    "practices": ["Qualité des données"],
+    "experiences": [
+      {"id": "exemple-distribution-2024-01", "bullets": [{"id": "b1"}, {"id": "b2"}, {"id": "b3"}]},
+      {"id": "exemple-logistique-2022-09", "bullets": []},
+      {"id": "hotel-exemple-2019-05", "bullets": [{"id": "b1"}]},
+      {"id": "boulangerie-exemple-2014-06", "bullets": [{"id": "b1"}]}
+    ],
+    "certifications": [],
+    "projects": [
+      {"id": "suivi-des-ventes", "synthesis": "Suivre les ventes d'un magasin sans recopier de fichiers à la main : un pipeline dbt nettoie des tickets de caisse publics et crée une table des ventes par jour et par produit. 15 tests repèrent les doublons et les montants négatifs, relancés à chaque modification du code."},
+      {"id": "qualite-de-l-air-a-lyon", "synthesis": "Comparer l'air de Lyon en semaine et le week-end : un script Python appelle chaque jour une API publique et enregistre les mesures de 5 stations, présentées dans un tableau de bord avec une carte et un filtre par polluant."},
+      {"id": "departs-des-abonnes-d-une-salle-de-sport", "synthesis": "Étude de cas de formation sur 3 000 abonnements fictifs : les abonnés venus moins de 2 fois par mois partent le plus. Résultats présentés dans un rapport de 4 pages."}
+    ],
+    "misc": ["Course à pied"]
+  },
+  "letter": {
+    "body": [
+      "Analyser l'activité d'Exemple Santé demande des chiffres que chacun lit de la même façon. Vos missions vont de la requête SQL au tableau de bord Power BI, avec un contrôle de la qualité des données entre les deux. C'est ce chemin complet qui m'attire dans ce poste de Data Analyst. J'aime partir d'une question du terrain et rendre une réponse simple, que l'on peut vérifier.",
+      "Chez Exemple Distribution, 4 fichiers Excel partaient chaque lundi. Un seul tableau de bord les a remplacés, mis à jour tous les jours. Les requêtes tournaient sur Snowflake. Un contrôle en Python envoyait une alerte par e-mail quand un fichier de caisse était incomplet. Former 12 responsables de magasin m'a montré qu'un bon indicateur se lit sans mode d'emploi. Vos rapports à automatiser posent la même question : qui va les lire, et pour décider de quoi ? Mon projet de suivi des ventes va plus loin sur la technique, avec un pipeline dbt lancé dans Docker et des tests relancés par GitHub Actions à chaque modification du code. Ces habitudes me serviront avec vos outils d'automatisation.",
+      "Avant la data, j'ai travaillé à l'accueil de l'Hôtel Exemple. J'y répondais aux réclamations de clients français et étrangers. Chaque semaine, la direction recevait aussi le taux d'occupation, que je suivais dans un tableau Excel. Ce premier métier m'a laissé deux réflexes : écouter jusqu'au bout, puis répondre clairement. Un tableau de bord utile commence de la même manière. Travailler sur site, à Lyon, me permettrait d'échanger directement avec les personnes qui utilisent les chiffres."
+    ],
+    "recruiter": null,
+    "city": "Lyon"
+  }
+}

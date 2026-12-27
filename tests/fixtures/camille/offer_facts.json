@@ -1,0 +1,42 @@
+{
+  "title": "Data Analyst F/H",
+  "company": "Exemple Santé",
+  "url": null,
+  "language": "fr",
+  "stop": null,
+  "location": "Lyon",
+  "zone": "Lyon et alentours",
+  "remote": "sur site",
+  "skills": [
+    {"names": ["SQL"], "level": "required", "profile_skill": "SQL"},
+    {"names": ["Power BI"], "level": "required", "profile_skill": "Power BI"},
+    {"names": ["qualité des données"], "level": "required", "profile_skill": "Qualité des données"},
+    {"names": ["Python"], "level": "required", "profile_skill": "Python"},
+    {"names": ["CI/CD"], "level": "required", "profile_skill": "GitHub Actions"},
+    {"names": ["conteneurisation"], "level": "required", "profile_skill": "Docker"},
+    {"names": ["orchestration"], "level": "required", "profile_skill": null},
+    {"names": ["Excel"], "level": "plus", "profile_skill": "Excel"}
+  ],
+  "experience": {"years": null, "junior_accepted": false, "field": null, "matching": []},
+  "business": {"level": "none", "experience": null, "reason": null, "quote": null},
+  "languages": [],
+  "context": {"target_role": true, "ambition": false, "career_change": false},
+  "contracts": ["CDI"],
+  "degree": {"required": null, "equivalence": false, "reached": false},
+  "not_wanted": [],
+  "contradictions": [],
+  "message_to_ai": null,
+  "strengths": [
+    {"text": "Tableaux de bord Power BI pour 12 magasins, avec un contrôle de la qualité des données en Python", "entry": "exemple-distribution-2024-01"},
+    {"text": "Pipeline dbt testé avec GitHub Actions et lancé dans Docker", "entry": "suivi-des-ventes"}
+  ],
+  "quotes": {
+    "stop": null,
+    "location": "CDI à Lyon, sur site",
+    "remote": "sur site",
+    "experience": null,
+    "contracts": "CDI",
+    "degree": null,
+    "career_change": null
+  }
+}
