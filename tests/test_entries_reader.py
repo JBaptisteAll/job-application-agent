@@ -37,14 +37,29 @@ def projects():
     return written_by(render_projects)
 
 
-def reader(function, name, tmp_path):
+def reader(function, name, tmp_path, missing_figure=False):
+    """Read a text. What `[CHIFFRE ?]` leaves out is not a line to correct, so
+    it has its own fixtures: `left_out_exp` and `left_out_proj`."""
+
     def run(text: str) -> tuple[list[dict], list[str]]:
         path = tmp_path / name
         path.write_text(text, encoding="utf-8")
         _, entries, warnings = function(path, name)
-        return entries, [str(warning) for warning in warnings]
+        return entries, [
+            str(item) for item in warnings if item.missing_figure is missing_figure
+        ]
 
     return run
+
+
+@pytest.fixture
+def left_out_exp(tmp_path):
+    return reader(read_experiences, "experiences.md", tmp_path, missing_figure=True)
+
+
+@pytest.fixture
+def left_out_proj(tmp_path):
+    return reader(read_projects, "projets.md", tmp_path, missing_figure=True)
 
 
 @pytest.fixture
@@ -258,6 +273,46 @@ def test_a_missing_figure_removes_one_sentence_of_a_summary(read_proj, projects)
         "Sales dashboard built with Python and Power BI to track revenue. "
         "Updated daily."
     )
+
+
+def test_a_point_left_out_is_listed_once_for_both_languages(left_out_exp, experiences):
+    place = f"experiences.md, ligne {line_number(experiences, '- `b3` FR')}"
+    _, left_out = left_out_exp(experiences)
+    point = "Réduction du reporting manuel de [CHIFFRE ?] heures par semaine"
+    assert left_out == [f"{place} : « {point} »"]
+
+    # Only the English version misses its figure: this one is shown.
+    text = edit(experiences, "manuel de [CHIFFRE ?] heures", "manuel de 4 heures")
+    place = f"experiences.md, ligne {line_number(text, '- `b3` EN')}"
+    assert left_out_exp(text)[1] == [
+        f"{place} : « Cut manual reporting by [CHIFFRE ?] hours a week »"
+    ]
+
+
+def test_a_hidden_entry_lists_nothing_left_out(left_out_exp, experiences):
+    text = edit(experiences, "- Afficher : oui", "- Afficher : non")
+    assert left_out_exp(text) == ([], [])
+
+
+def test_only_the_sentence_left_out_of_a_summary_is_listed(left_out_proj, projects):
+    text = edit(
+        projects,
+        "to track revenue by region.",
+        "to track revenue. Used by [CHIFFRE ?] teams. Updated daily.",
+    )
+    _, left_out = left_out_proj(text)
+    assert [item.split(" : ", 1)[1] for item in left_out] == [
+        "« Used by [CHIFFRE ?] teams. »"
+    ]
+    # The French summary says the same: one line is enough for both.
+    text += (
+        "\n### meteo : Météo\n\n- Nom (FR) : Météo\n\n"
+        "**Résumé (FR) :** Suivi de [CHIFFRE ?] villes. Mis à jour.\n\n"
+        "**Résumé (EN) :** Follows [CHIFFRE ?] cities. Updated.\n"
+    )
+    _, left_out = left_out_proj(text)
+    assert left_out[1].endswith("« Suivi de [CHIFFRE ?] villes. »")
+    assert len(left_out) == 2
 
 
 def test_a_hidden_name_hides_the_entry_with_a_warning(read_exp, read_proj):

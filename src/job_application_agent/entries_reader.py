@@ -11,6 +11,8 @@ This module is the reverse of `entries_writer`. The rules shared with
   or in English, is left out in both languages;
 - in a project summary, only the sentence that holds `[CHIFFRE ?]` is left
   out;
+- what `[CHIFFRE ?]` leaves out is listed for the user, once for both
+  languages (#127);
 - `À ne pas citer` lists the words that no document may hold (#106). The line
   is optional and may be anywhere in the entry;
 - the full text is kept to check the facts of the texts written by the AI.
@@ -32,6 +34,7 @@ from job_application_agent.profile_reader import (
     HIDDEN,
     LABELS_FR,
     MISSING_FIGURE,
+    SENTENCE_LIMIT,
     Line,
     ReadError,
     ReadWarning,
@@ -209,6 +212,7 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
     this point. A version not filled in yet gives None.
     """
     points: dict[int, dict[str, str]] = {}
+    first_lines: dict[tuple[int, str], Line] = {}
     unnumbered: list[Line] = []
     current: tuple[int, str] | None = None
     for line in lines:
@@ -225,6 +229,7 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
             else:
                 versions[language] = match["text"]
                 current = (number, language)
+                first_lines[current] = line
         elif not line.text:
             current = None
         elif item:
@@ -236,6 +241,13 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
             points[number][language] += f" {line.text.strip()}"
         elif not is_empty(line.text):
             warnings.skipped(line)
+
+    for number, versions in points.items():
+        for language in ("fr", "en"):
+            if has_placeholder(versions.get(language, ""), [MISSING_FIGURE]):
+                line = first_lines[number, language]
+                warnings.missing_figure(versions[language], line)
+                break
 
     free = max(points, default=0) + 1
     for line in unnumbered:
@@ -259,6 +271,28 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
 def is_left_out(text: str) -> bool:
     """Whether one version of a point removes the point in both languages."""
     return has_placeholder(text, [MISSING_FIGURE, HIDDEN]) or is_hidden(text)
+
+
+def list_missing_figures(content: Content, warnings: Warnings) -> None:
+    """The sentences that `[CHIFFRE ?]` leaves out of a project summary.
+
+    Both languages say the same facts: the English ones are listed only when
+    the French summary has none.
+    """
+    for key in ("summary_fr", "summary_en"):
+        lines = content.blocks.get(key, [])
+        if any(has_placeholder(line.text, [HIDDEN]) for line in lines):
+            continue
+        found = [
+            (sentence, line)
+            for line in lines
+            for sentence in SENTENCE_LIMIT.split(line.text)
+            if has_placeholder(sentence, [MISSING_FIGURE])
+        ]
+        for sentence, line in found:
+            warnings.missing_figure(sentence, line)
+        if found:
+            return
 
 
 def read_stack(text: str) -> list[str]:
@@ -309,6 +343,7 @@ def read_project(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     project["do_not_cite"] = content.do_not_cite
     for key in PROJECT_BLOCKS:
         project[key] = read_block(content.blocks.get(key, []))
+    list_missing_figures(content, warnings)
     return project
 
 

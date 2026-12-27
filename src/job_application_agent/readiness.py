@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.paths import PROFIL_PATH
 from job_application_agent.profile_writer import LABELS_FR, TO_COMPLETE
 from job_application_agent.write_profile import MISSING_FIGURE, OUTPUTS
 
@@ -74,7 +75,8 @@ class Gap:
     file: str
     message: str
     advice: str
-    # The values left to complete, for the short version.
+    # The values left to complete, for the short version. `read-profile` lists
+    # the points and sentences left out on their own: they are not counted.
     values: int = 0
 
     def __str__(self) -> str:
@@ -141,7 +143,8 @@ def file_gaps(path: Path, name: str) -> list[Gap]:
         lines = [n for n in placeholder_lines(text, placeholder) if n != portrait]
         if lines:
             message = f"{len(lines)} {placeholder} ({lines_label(lines)})"
-            gaps.append(Gap(name, message, advice, len(lines)))
+            listed = placeholder == MISSING_FIGURE and path.name != PROFIL_PATH.name
+            gaps.append(Gap(name, message, advice, 0 if listed else len(lines)))
     if portrait is not None:
         message = f"portrait de style vide ({lines_label([portrait])})"
         gaps.append(Gap(name, message, ADVICE_PORTRAIT, 1))

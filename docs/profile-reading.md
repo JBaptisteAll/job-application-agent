@@ -27,6 +27,8 @@ The command never changes the three files. It is run again at the start of each 
 | `À ne pas citer : CTO ; budget` | Kept apart in `do_not_cite`, so that no document holds these details |
 | `[NE PAS AFFICHER]` as the name of a skill, certification, language, miscellaneous item, school, organization, company or project | The whole row or entry is left out |
 
+Whatever `[CHIFFRE ?]` leaves out of `experiences.md` and `projets.md` is named each time: `read-profile` ends with « Écarté de tes CV, car il manque un chiffre », then the file, the line and the text, for 5 of them at most. A point written in both languages is listed once. Each one needs the real figure, or a sentence without it. These figures are not counted a second time among the values to complete.
+
 Placeholders are recognised without their accents or capital letters, and without their brackets when they are the whole value. An answer to `Afficher` that is neither `oui` nor `non` hides the entry, with a warning: nothing the user meant to hide is ever shown.
 
 ## What the user can change
