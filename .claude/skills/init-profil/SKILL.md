@@ -125,7 +125,7 @@ Read `.claude/skills/shared/writing-rules.md` in full before writing, and apply 
 
 ### Part 2: experiences
 
-For each entry of `experiences` whose `description.value` is set, add an object under its `id`, with the fields of "Experience texts" in the writing rules. Skip the entries with no description: the user describes them.
+For **each** entry of `experiences`, add an object under its `id`, with the fields of "Experience texts" in the writing rules. An entry with no description (`description.value` is `null`) gets its title and its location, and no `bullets`: the user describes it.
 
 While reading each entry, add to `found_skills` the tools its title or description names that are not archive skills, as in "Found skills" in the writing rules.
 

@@ -72,7 +72,7 @@ None of them makes an AI call.
 | Problem | A missing skill, an invented number, a number of another experience, a detail marked `À ne pas citer`, an unknown identifier, a trap word | Nothing is created. The AI corrects. |
 | Alert | A forbidden expression of the user, a letter too long, a CV that Python cannot bring to one page without cutting a sentence | The AI corrects once. What remains is shown to the user. |
 | Points to shorten | A point of two lines, while Python removed content to fit on one page | The AI shortens it once, then Python fits the page again. |
-| Note | A number of years to check, a number that only the offer gives, a name that the profile does not hold, a title with a seniority level, a profile not reviewed yet | Shown to the user |
+| Note | A number of years to check, a number that only the offer gives, a name that the profile does not hold, a title with a seniority level, a position with no title in the language of the CV, a profile not reviewed yet | Shown to the user |
 
 ## The files
 
@@ -84,6 +84,7 @@ In `user_data/applications/<company>_<YYYY-MM-DD>/`, next to the analysis:
 | `LM_Camille_Martin_Data_Analyst.docx` and `.pdf` | The cover letter (« lettre de motivation ») |
 | `application_texts.json` | The texts of the last version, to start a later change from |
 
+- The properties of the files name the user as the author, with a title such as `CV Camille Martin, Data Analyst`, which many PDF readers show in their tab. Nothing of the template is left in them (#122).
 - A new generation ends with `_v2`, then `_v3`. Both documents always share their version.
 - The PDF files need LibreOffice. Without it, the user exports them from Word.
 - A PDF is no longer up to date once its Word file is edited: `export-pdf` creates it again from the edited file.

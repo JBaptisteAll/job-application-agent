@@ -93,6 +93,16 @@ def test_cover_letter_fits_on_one_page(letter_pdf):
     assert len(PdfReader(letter_pdf).pages) == 1
 
 
+@pytest.mark.parametrize(
+    ("document", "title"),
+    [("cv_pdf", "CV Camille Martin, "), ("letter_pdf", "Lettre de motivation ")],
+)
+def test_the_pdf_names_the_user(request, document, title):
+    metadata = PdfReader(request.getfixturevalue(document)).metadata
+    assert metadata.author == "Camille Martin"
+    assert metadata.title.startswith(title)
+
+
 def test_cv_text_follows_reading_order(cv_pdf, cv_content):
     titles = SECTION_TITLES["fr"]
     parts = [

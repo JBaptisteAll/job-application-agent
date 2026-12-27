@@ -37,15 +37,20 @@ TO_COMPLETE = "[À COMPLÉTER]"
 NONE = "aucun"
 PRESENT = "présent"
 
-# LinkedIn proficiency levels (Languages.csv) -> French label. The archive
-# gives the English label, which is kept for English documents.
-PROFICIENCY_FR = {
-    "elementary proficiency": "Notions",
-    "limited working proficiency": "Compétence professionnelle limitée",
-    "professional working proficiency": "Compétence professionnelle",
-    "full professional proficiency": "Capacité professionnelle complète",
-    "native or bilingual proficiency": "Bilingue ou langue natale",
+# LinkedIn proficiency levels (Languages.csv) -> the usual words of a CV, in
+# French and in English (issue #122).
+PROFICIENCY = {
+    "elementary proficiency": ("Notions", "Basic"),
+    "limited working proficiency": ("Intermédiaire", "Intermediate"),
+    "professional working proficiency": ("Avancé", "Advanced"),
+    "full professional proficiency": ("Courant", "Fluent"),
 }
+# LinkedIn has one level for a mother tongue and for a bilingual user. A single
+# language at this level is the mother tongue. With several, nothing tells which
+# one it is, so "bilingual" is written for all, and the user can correct it.
+NATIVE_LEVEL = "native or bilingual proficiency"
+NATIVE = ("Langue maternelle", "Native")
+BILINGUAL = ("Bilingue", "Bilingual")
 
 # LinkedIn volunteering causes (Volunteering.csv) -> French label. An unknown
 # cause is written as it is, so nothing is lost.
@@ -437,19 +442,29 @@ def cause_fr(cause: str | None) -> str | None:
     return CAUSES_FR.get(key, cause)
 
 
+def proficiency_labels(level: str | None, natives: int) -> tuple[str | None, ...]:
+    """The French and English words of a CV for a LinkedIn level.
+
+    `natives` is the number of languages at the highest level. An unknown level
+    is kept in English, and left for the user to write in French.
+    """
+    key = (level or "").strip().lower()
+    if key == NATIVE_LEVEL:
+        return NATIVE if natives == 1 else BILINGUAL
+    return PROFICIENCY.get(key, (None, level))
+
+
 def languages_section(profile: dict[str, Any]) -> list[str]:
-    """Section 9. The French level is translated by code, not by the AI."""
+    """Section 9. The level is written by code, not by the AI."""
     lines = [f"## {LABELS_FR['languages']}", ""]
     if not profile["languages"]:
         return [*lines, NONE]
     lines += header(["language", "proficiency_fr", "proficiency_en"])
-    for item in profile["languages"]:
-        level = item["proficiency"]["value"]
-        cells = [
-            cell(item["name"]["value"]),
-            cell(PROFICIENCY_FR.get((level or "").strip().lower())),
-            cell(level),
-        ]
+    levels = [item["proficiency"]["value"] for item in profile["languages"]]
+    natives = sum((level or "").strip().lower() == NATIVE_LEVEL for level in levels)
+    for item, level in zip(profile["languages"], levels, strict=True):
+        labels = proficiency_labels(level, natives)
+        cells = [cell(item["name"]["value"]), *(cell(label) for label in labels)]
         lines.append(row(cells, src_of(item["name"])))
     return lines
 

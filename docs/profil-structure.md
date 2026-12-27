@@ -188,7 +188,18 @@ Voir [`projets.md`](projets.md).
 
 ### 9. Langues
 
-A table with Langue, Niveau (FR) and Niveau (EN), from `Languages.csv`. The archive gives one of the five English levels of LinkedIn, kept as Niveau (EN). Niveau (FR) is translated by code, with a fixed table (no AI). An unknown level gives `[À COMPLÉTER]` in French.
+A table with Langue, Niveau (FR) and Niveau (EN), from `Languages.csv`. The archive gives one of the five levels of LinkedIn. Code replaces it with the usual words of a CV, with a fixed table (no AI, #122):
+
+| LinkedIn level | Niveau (FR) | Niveau (EN) |
+| --- | --- | --- |
+| Elementary proficiency | Notions | Basic |
+| Limited working proficiency | Intermédiaire | Intermediate |
+| Professional working proficiency | Avancé | Advanced |
+| Full professional proficiency | Courant | Fluent |
+| Native or bilingual proficiency, one language | Langue maternelle | Native |
+| Native or bilingual proficiency, several languages | Bilingue | Bilingual |
+
+LinkedIn does not tell a mother tongue from a bilingual level. With several languages at this level, the user corrects the table if one of them is their mother tongue. An unknown level is kept in English, and gives `[À COMPLÉTER]` in French.
 
 ### 10. Bénévolat
 

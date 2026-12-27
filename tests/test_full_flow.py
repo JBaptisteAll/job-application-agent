@@ -145,11 +145,17 @@ def test_the_flow_creates_the_word_files(flow):
     }
 
 
+def test_the_cv_uses_the_usual_language_levels(flow):
+    text = flow.text("CV_*.docx")
+    assert "Français (Langue maternelle), Anglais (Courant)" in text
+
+
 @needs_soffice
 @pytest.mark.parametrize("document", ["CV", "LM"])
 def test_each_pdf_is_one_page_with_the_contact_details(flow, document):
     (path,) = flow.folder.glob(f"{document}_*.pdf")
     assert len(PdfReader(path).pages) == 1
+    assert PdfReader(path).metadata.author == "Camille Exemple"
     assert PHONE in file_text(path)
     assert EMAIL in file_text(path)
 
@@ -212,6 +218,14 @@ def test_a_position_without_description_gets_no_invented_point(flow):
     )
     experiences = (flow.root / EXPERIENCES_PATH).read_text(encoding="utf-8")
     assert "- [À COMPLÉTER]" in experiences
+
+
+def test_a_position_without_description_keeps_its_title_and_location(flow):
+    experiences = (flow.root / EXPERIENCES_PATH).read_text(encoding="utf-8")
+    assert "- Poste (EN) : Data Assistant" in experiences
+    assert "- Lieu (EN) : [À COMPLÉTER]" not in experiences
+    # The CV shows the city and the country, never the region of LinkedIn.
+    assert "Auvergne" not in flow.text("CV_*.docx")
 
 
 def test_a_skill_named_twice_is_shown_once(flow):

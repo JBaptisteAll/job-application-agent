@@ -79,8 +79,31 @@ def test_project_without_archive_text_expects_nothing(profile, ai):
     assert check_texts(profile, ai) == []
 
 
-def test_experience_without_archive_text_expects_nothing(profile, ai):
+def test_position_without_description_expects_its_title_and_location(profile, ai):
+    entry = profile["experiences"][0]
+    entry["description"]["value"] = None
+    texts = ai["experiences"][entry["id"]]
+    del texts["bullets"]
+    assert check_texts(profile, ai) == []
+
+    del texts["title_en"], texts["location_fr"]
+    assert [p.field for p in check_texts(profile, ai)] == ["title_en", "location_fr"]
+
+    ai["experiences"] = {}
+    assert [p.where for p in check_texts(profile, ai)] == [entry["id"]]
+
+
+def test_position_without_description_must_have_no_point(profile, ai):
     profile["experiences"][0]["description"]["value"] = None
+    (problem,) = check_texts(profile, ai)
+    assert problem.field == "bullets"
+    assert "retire les points" in problem.message
+    assert not problem.blocking
+
+
+def test_position_with_nothing_to_translate_expects_nothing(profile, ai):
+    for key in ("description", "title", "location"):
+        profile["experiences"][0][key]["value"] = None
     ai["experiences"] = {}
     assert check_texts(profile, ai) == []
 

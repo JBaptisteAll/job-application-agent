@@ -27,7 +27,8 @@ Rules applied by the code:
   `src: linkedin`, a different one `src: ai`;
 - the French job title is always the archive title, never a translation;
 - the AI never fills a value missing from the archive: a missing title or
-  location stays `[À COMPLÉTER]`, and a position with no text gets no points;
+  location stays `[À COMPLÉTER]`, and a position with no text gets no points,
+  only an English title and a short location (issue #122);
 - bullet points are numbered `b1`, `b2`… by the code, in the order given;
 - a tool of the stack that is not a skill of the profile (archive skills
   and skills found in the archive texts, issue #75) is removed;

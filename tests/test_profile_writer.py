@@ -273,13 +273,37 @@ def test_featured_must_be_true_not_just_present(profile, ai):
 # --- Languages and volunteering -----------------------------------------------
 
 
-def test_language_level_is_translated_by_code(profile, answers, ai):
+def test_language_level_is_written_by_code(profile, answers, ai):
     text = render(profile, answers, ai)
     assert "| Langue | Niveau (FR) | Niveau (EN) |" in text
     assert (
-        "| Français | Bilingue ou langue natale | Native or bilingual proficiency "
+        "| Français | Langue maternelle | Native "
         "<!-- src: linkedin, Languages.csv --> |" in text
     )
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        ("Elementary proficiency", "| Notions | Basic "),
+        ("Limited working proficiency", "| Intermédiaire | Intermediate "),
+        ("Professional working proficiency", "| Avancé | Advanced "),
+        ("Full professional proficiency", "| Courant | Fluent "),
+        (None, "| [À COMPLÉTER] | [À COMPLÉTER] "),
+    ],
+)
+def test_language_level_uses_the_words_of_a_cv(profile, answers, ai, level, expected):
+    profile["languages"][1]["proficiency"]["value"] = level
+    assert f"| Anglais {expected}" in render(profile, answers, ai)
+
+
+def test_two_native_languages_are_bilingual(profile, answers, ai):
+    # Nothing in the archive tells which one is the mother tongue.
+    level = profile["languages"][0]["proficiency"]["value"]
+    profile["languages"][1]["proficiency"]["value"] = level
+    text = render(profile, answers, ai)
+    assert "| Français | Bilingue | Bilingual " in text
+    assert "| Anglais | Bilingue | Bilingual " in text
 
 
 def test_unknown_language_level_is_to_complete_in_french(profile, answers, ai):

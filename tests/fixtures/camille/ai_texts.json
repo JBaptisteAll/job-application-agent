@@ -32,6 +32,11 @@
         {"fr": "Formé 12 responsables de magasin à la lecture des tableaux de bord", "en": "Trained 12 store managers to read the dashboards"}
       ]
     },
+    "exemple-logistique-2022-09": {
+      "title_en": "Data Assistant",
+      "location_fr": "Lyon, France",
+      "location_en": "Lyon, France"
+    },
     "hotel-exemple-2019-05": {
       "title_en": "Receptionist",
       "location_fr": "Lyon, France",
