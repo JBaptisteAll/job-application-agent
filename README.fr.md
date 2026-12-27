@@ -89,6 +89,10 @@ Le modèle de CV est `src/job_application_agent/templates/cv_template.docx`. Il 
 
 Dans Claude Code, `/test-lecture public` lit trois fois chaque offre inventée et compare le résultat avec les réponses attendues. À lancer après un changement des consignes de lecture : voir [docs/offer-readings.md](docs/offer-readings.md) (en anglais).
 
+## Essayer l'agent avec un profil inventé
+
+`uv run fictional-archive` crée l'export LinkedIn de Camille Exemple, une personne inventée. Dans un autre clone du dépôt, vous pouvez ensuite lancer `/init-profil` et `/candidature` sans aucune vraie donnée : voir [docs/fictional-profile.md](docs/fictional-profile.md) (en anglais).
+
 ## Contribuer
 
 Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais) avant d'ouvrir une pull request, et [SECURITY.md](SECURITY.md) pour signaler une vulnérabilité.
