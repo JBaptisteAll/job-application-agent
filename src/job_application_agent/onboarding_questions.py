@@ -9,7 +9,8 @@ location of the CV. Python now prepares every message from
 - Question 3 proposes the city and the zone found in the archive, split by
   code: `Paris, Île-de-France, France` gives the city `Paris` and the zone
   `Île-de-France`.
-- Question 9 proposes the GitHub URL found in the archive, if any.
+- Questions 8 and 9 propose the LinkedIn and GitHub links found in the
+  archive, if any (issue #124, see `profile_links.py`).
 - Question 10 is asked once per education entry, and skipped without one.
 - Every message ends with its accepted answers, special answers included.
 
@@ -19,6 +20,7 @@ No AI is called here. Messages are in French for now (see #55).
 from typing import Any
 
 from job_application_agent.onboarding_answers import GITHUB_PREFIX, LINKEDIN_PREFIX
+from job_application_agent.profile_links import find_github, text_of
 
 TOTAL_QUESTIONS = 12
 
@@ -56,15 +58,6 @@ def split_location(location: str | None) -> dict[str, str] | None:
     return {"cv_location": parts[0], "zone": zone}
 
 
-def find_github(profile: dict[str, Any]) -> str | None:
-    """The first website of the archive that is a GitHub profile."""
-    for site in profile.get("identity", {}).get("websites") or []:
-        url = (site.get("url") or {}).get("value")
-        if isinstance(url, str) and url.startswith(GITHUB_PREFIX):
-            return url
-    return None
-
-
 def education_name(entry: dict[str, Any]) -> str | None:
     """`"Licence Statistiques, École Exemple"`, or the school alone."""
     school = (entry.get("school") or {}).get("value")
@@ -89,6 +82,7 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
     proposed_zone = split_location(
         (profile.get("identity", {}).get("location") or {}).get("value")
     )
+    linkedin = text_of(profile.get("identity", {}), "linkedin_url")
     github = find_github(profile)
 
     questions: list[dict[str, Any]] = []
@@ -156,16 +150,27 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
         "Y a-t-il des postes ou des entreprises que tu ne veux pas ?",
         "texte libre, ou `aucun`.",
     )
-    add(
-        "linkedin_url",
-        "Quelle est l'adresse de ton profil LinkedIn ?",
-        f"une URL qui commence par `{LINKEDIN_PREFIX}`, {HIDE_OR_SKIP}.",
-    )
+    if linkedin:
+        add(
+            "linkedin_url",
+            "Quelle est l'adresse de ton profil LinkedIn ? J'ai trouvé "
+            f"{linkedin} dans ton export : c'est bien la tienne ?",
+            f"`oui`, une autre URL qui commence par `{LINKEDIN_PREFIX}`, "
+            f"{HIDE_OR_SKIP}.",
+            proposed=linkedin,
+        )
+    else:
+        add(
+            "linkedin_url",
+            "Quelle est l'adresse de ton profil LinkedIn ?",
+            f"une URL qui commence par `{LINKEDIN_PREFIX}`, {HIDE_OR_SKIP}.",
+            proposed=None,
+        )
     if github:
         add(
             "github_url",
-            f"As-tu un profil GitHub ? J'ai trouvé {github} dans ton profil "
-            "LinkedIn : c'est bien le tien ?",
+            f"As-tu un profil GitHub ? D'après ton export, ce serait {github} : "
+            "c'est bien le tien ?",
             f"`oui`, une autre URL qui commence par `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
             proposed=github,
         )

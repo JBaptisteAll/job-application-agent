@@ -70,6 +70,7 @@ def imported_modules(path: Path) -> set[str]:
         "archive.py",
         "cleaning.py",
         "profile_data.py",
+        "profile_links.py",
         "init_profile.py",
         "onboarding_answers.py",
         "profile_writer.py",

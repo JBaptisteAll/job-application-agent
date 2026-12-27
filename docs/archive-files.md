@@ -18,7 +18,7 @@ These choices are made for usefulness, cost and reliability. The user processes 
 
 - **The LinkedIn data export** (`Complete_LinkedInDataExport_<MM-DD-YYYY>.zip`) is the main data source.
 - **Former cover letters** (PDF or DOCX) that the user may place in `user_data/cover_letters/`. They are optional, and only used to capture the writing style (see [`onboarding.md`](onboarding.md#writing-style)).
-- **The profile PDF** downloaded from LinkedIn is not read by the agent. It is used only as a reference in tests (#31). Comparing it with the export showed two gaps, the LinkedIn profile URL and the field of study, which the user fills in `profil.md`.
+- **The profile PDF** downloaded from LinkedIn is not read by the agent. It is used only as a reference in tests (#31). Comparing it with the export showed two gaps: the field of study, which the user gives during the onboarding, and the LinkedIn profile URL, which is only in `Invitations.csv` (#124).
 
 ## Allowed files and columns
 
@@ -35,8 +35,13 @@ These choices are made for usefulness, cost and reliability. The user processes 
 | `Languages.csv` | Name, Proficiency | Languages |
 | `Volunteering.csv` | Company Name, Role, Cause, Started On, Finished On, Description | Volunteering |
 | `Recommendations_Received.csv` | Status | Recommendations rule below |
+| `Invitations.csv` | Direction, inviterProfileUrl, inviteeProfileUrl | Address of the user's own LinkedIn profile. See the invitations rule below |
 
 **Recommendations rule:** if at least one recommendation has the status `VISIBLE`, the CV ends with "References available on request". The names and text of recommendations are never read, and recommendations are never mentioned in the cover letter.
+
+**Invitations rule (#124):** each row holds two addresses, the one of the user and the one of another person. `Direction` tells which one is the user's: the inviter of an invitation sent (`OUTGOING`), the invitee of an invitation received (`INCOMING`). Code keeps this one only, when it is the same on every row. The addresses of the other people are never written in a file and never sent to the AI. Their names and the messages are never read.
+
+**GitHub account (#124):** it has no column of its own. Code searches it in `Websites`, then in the `Url` and `Description` of the projects, then in a website such as `name.github.io`. The first place that names an account decides. When it names two different accounts, nothing is proposed.
 
 ### Files used only by optional features
 
@@ -71,6 +76,7 @@ The `Jobs/` folder, including `Job Seeker Preferences.csv`, was present in the 2
 | `PhoneNumbers.csv` | Extension | Not needed |
 | `Certifications.csv` | License Number | Not needed, and sometimes a copy of the URL |
 | `Recommendations_Received.csv` | All except Status | See the recommendations rule |
+| `Invitations.csv` | From, To, Sent At, Message | See the invitations rule |
 
 ## Files never read
 
@@ -135,7 +141,7 @@ Found in real exports. They are handled in two places.
 | --- | --- | --- |
 | `schema_version` | `1` | |
 | `archive_date` | `YYYY-MM-DD` | Read in the name of the `.zip`, `null` if absent |
-| `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`) | Primary email only. Every phone row is kept: duplicates are handled at profile generation. The commands save `email` and `phones` apart, in `archive_contact.json`, so that the AI never reads them (#103). |
+| `identity` | `first_name`, `last_name`, `headline`, `location`, `email`, `phones` (list), `websites` (list of `label` and `url`), `linkedin_url` | Primary email only. Every phone row is kept: duplicates are handled at profile generation. The commands save `email` and `phones` apart, in `archive_contact.json`, so that the AI never reads them (#103). |
 | `summary` | `V` | |
 | `experiences` | `id`, `company`, `title`, `location`, `start`, `end`, `description` | Most recent first. An empty end date means "present". `id` is a plain string, created from the company and the start date (see [`experience-project-files.md`](experience-project-files.md#identifiers)). |
 | `education` | `school`, `degree`, `start`, `end`, `notes`, `activities` | |
