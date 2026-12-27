@@ -169,6 +169,10 @@ def build_evidence(
         "experiences": [described(entry, "experience") for entry in matching],
         "months": len(months),
         "remote_wanted": profile["search"]["remote"],
+        "contracts_wanted": profile["search"]["contract_types"] or [],
+        "degrees": [
+            item["degree"] for item in profile.get("education") or [] if item["degree"]
+        ],
     }
 
 
@@ -317,6 +321,11 @@ def count_text(skills: list[dict[str, Any]], level: str) -> str | None:
     return f"{result} ({', '.join(details)})" if details else result
 
 
+def salary_of(facts: dict[str, Any]) -> str | None:
+    """The sentence of the offer that gives the salary, if any."""
+    return facts["quotes"].get("salary")
+
+
 def summary(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[str]:
     items = []
     score = analysis["score"]
@@ -334,10 +343,38 @@ def summary(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[s
             items.append(f"Expérience{field} : {duration(evidence['months'])}")
     if score:
         items += outside_items(score)
+    if salary_of(analysis["facts"]):
+        items.append(f"Salaire annoncé : {quoted(salary_of(analysis['facts']))}")
     points = len(analysis["alerts"])
     if points:
         items.append(f"Alertes : {points}")
     return listed(items)
+
+
+def contract_text(
+    facts: dict[str, Any], evidence: dict[str, Any] | None, reason: str | None
+) -> str:
+    wanted = (evidence or {}).get("contracts_wanted")
+    if not facts["contracts"] and wanted:
+        return f"tu cherches : {offered(wanted)}"
+    return reason or NOTHING
+
+
+def degree_text(
+    degree: dict[str, Any], evidence: dict[str, Any] | None, reason: str
+) -> str:
+    """What the user holds, and whether it is enough."""
+    if not degree["required"]:
+        return NOTHING
+    held = (evidence or {}).get("degrees")
+    if not held:
+        return reason
+    result = "niveau non atteint"
+    if degree["reached"]:
+        result = "niveau atteint"
+    elif degree["equivalence"]:
+        result = "équivalence acceptée"
+    return f"{result} : {', '.join(held)}"
 
 
 def offer_table(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[str]:
@@ -363,8 +400,14 @@ def offer_table(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> li
         [
             "Contrat",
             ", ".join(facts["contracts"]) or UNKNOWN,
-            outside.get("contract") or NOTHING,
+            contract_text(facts, evidence, outside.get("contract")),
             quoted(quotes["contracts"]),
+        ],
+        [
+            "Salaire",
+            "annoncé" if salary_of(facts) else UNKNOWN,
+            NOTHING,
+            quoted(salary_of(facts)),
         ],
         [
             "Expérience",
@@ -375,7 +418,7 @@ def offer_table(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> li
         [
             "Diplôme",
             facts["degree"]["required"] or "aucun exigé",
-            reasons["degree"] if facts["degree"]["required"] else NOTHING,
+            degree_text(facts["degree"], evidence, reasons["degree"]),
             quoted(quotes["degree"]),
         ],
         *(
@@ -411,6 +454,27 @@ def skill_table(skills: list[dict[str, Any]]) -> list[str]:
     return table(titles, rows) if rows else ["L'offre ne cite aucune compétence.", ""]
 
 
+def positions(evidence: dict[str, Any]) -> list[str]:
+    """The experiences that count for this offer, with the skills asked used there.
+
+    An offer that asks for no field in particular has no matching experience: the
+    ones where a skill asked was used are shown anyway.
+    """
+    found = {item["id"]: (item, []) for item in evidence["experiences"]}
+    for skill in evidence["skills"]:
+        for place in skill["places"]:
+            if place["kind"] == "experience":
+                used = found.setdefault(place["id"], (place, []))[1]
+                if skill["profile_skill"] not in used:
+                    used.append(skill["profile_skill"])
+    ordered = sorted(found.values(), key=lambda pair: latest_first(pair[0]))
+    return [
+        f"**{item['name']}** ({month(item['start'])} – {month(item['end'])})"
+        + (f" : {', '.join(used)}" if used else "")
+        for item, used in reversed(ordered)
+    ]
+
+
 def best_examples(skills: list[dict[str, Any]]) -> list[str]:
     """The few experiences and projects that cover the most skills asked.
 
@@ -444,20 +508,39 @@ def best_examples(skills: list[dict[str, Any]]) -> list[str]:
     return [f"**{place_text(place)}** : {', '.join(names)}" for place, names in chosen]
 
 
+def together(names: list[str]) -> str:
+    """`["Java", "C++"]` gives `"**Java** et **C++**"`."""
+    bold = [f"**{name}**" for name in names]
+    return " et ".join([*filter(None, [", ".join(bold[:-1])]), bold[-1]])
+
+
+def missing_text(names: list[str], level: str) -> str:
+    """One piece of advice for all the skills missing at this level."""
+    plural = "s" if len(names) > 1 else ""
+    # « requise », « fortement recommandée »: only the end changes.
+    return (
+        f"{together(names)} ({LEVELS[level]}{plural}), absente{plural} de ton profil : "
+        "dis-le simplement, cite ce que tu connais de plus proche, et comment tu "
+        f"comptes {'les ' if plural else "l'"}apprendre."
+    )
+
+
 def to_prepare(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[str]:
     """The points a recruiter may raise, from the facts only."""
     items = []
+    skills = evidence["skills"] if evidence else []
     important = ("required", "recommended")
-    for skill in evidence["skills"] if evidence else []:
-        name, level = offered(skill["names"]), LEVELS[skill["level"]]
-        if not skill["profile_skill"]:
-            if skill["level"] in important:
-                items.append(
-                    f"**{name}** ({level}), absente de ton profil : dis-le simplement, "
-                    "cite ce que tu connais de plus proche, et comment tu comptes "
-                    "l'apprendre."
-                )
-        elif skill["proof"] == "listed":
+    for level in important:
+        names = [
+            offered(skill["names"])
+            for skill in skills
+            if skill["level"] == level and not skill["profile_skill"]
+        ]
+        if names:
+            items.append(missing_text(names, level))
+    for skill in skills:
+        level = LEVELS[skill["level"]]
+        if skill["proof"] == "listed":
             items.append(
                 f"**{skill['profile_skill']}** ({level}), dans ton profil sans aucun "
                 "exemple : prépare un cas concret, ou dis ton vrai niveau."
@@ -483,6 +566,9 @@ def to_ask(facts: dict[str, Any]) -> list[str]:
         "le télétravail": facts["remote"],
         "le type de contrat": facts["contracts"],
     }
+    # An analysis made before #101 did not look for the salary.
+    if "salary" in facts["quotes"]:
+        missing["le salaire"] = facts["quotes"]["salary"]
     items += [
         f"L'annonce ne précise pas {name}."
         for name, value in missing.items()
@@ -535,20 +621,16 @@ def render_report(analysis: dict[str, Any]) -> str:
         section("Les compétences demandées", skill_table(evidence["skills"]))
         section(
             "Ton expérience pour ce poste",
-            listed(
-                [
-                    f"{item['name']} : {month(item['start'])} – {month(item['end'])}"
-                    for item in evidence["experiences"]
-                ]
-            ),
+            listed(positions(evidence)),
         )
         examples = best_examples(evidence["skills"])
         section("Tes exemples les plus utiles", listed(examples))
     strengths = [strength_text(item) for item in analysis["strengths"]]
     business = facts["business"]
-    if business["level"] in ("partial", "strong"):
+    if score and business["level"] in ("partial", "strong"):
+        reasons = {item["key"]: item["reason"] for item in score["components"]}
         strengths.append(
-            f"Atout métier : {business['reason']}, pour {quoted(business['quote'])}"
+            f"Atout métier : {reasons['business']}, pour {quoted(business['quote'])}"
         )
     section("Tes points forts", listed(strengths))
     section("Les écarts", listed([gap_text(gap) for gap in analysis["gaps"]]))

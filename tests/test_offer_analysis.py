@@ -96,6 +96,7 @@ FACTS = {
         "contracts": "CDI",
         "degree": "Bac+5 exigé",
         "career_change": None,
+        "salary": None,
     },
 }
 

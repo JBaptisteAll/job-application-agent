@@ -110,7 +110,7 @@ Only two cases stop the analysis. The offer gets no score, its folder is kept, a
 
 Everything else is an alert, with no effect on the score: a place outside the search zones (never for a full remote offer), a remote policy that differs from the user's choice, something the user does not want, an offer that contradicts itself (a header « Paris, remote » and a text « onsite, Lisbon »: the text wins).
 
-Two alerts show what the analysis may have forgotten: the offer names years of experience that are not counted, or a "Bac+N" that is not counted as mandatory. They are questions, because the analysis may be right ("Bac+5 apprécié").
+Three alerts show what the analysis may have forgotten: the offer names years of experience that are not counted, a "Bac+N" that is not counted as mandatory, or a salary that is not kept. They are questions, because the analysis may be right ("Bac+5 apprécié").
 
 ## Messages to an AI
 
@@ -153,9 +153,10 @@ The screen shows a short analysis, to decide quickly. `analyse.md` is the comple
 | Part | Content |
 | --- | --- |
 | Ta décision, En bref | The decision, the score, the number of skills held, used in a position or only in a project |
-| Ce que demande l'offre | Place, remote policy, contract, experience, degree and languages, with the sentence of the offer |
+| Ce que demande l'offre | Place, remote policy, contract, salary, experience, degree and languages, with the sentence of the offer |
 | Les compétences demandées | Every skill asked, its level, and where the user used it, the most recent first |
-| Ton expérience pour ce poste, Tes exemples les plus utiles | The positions that match, then at most 4 experiences or projects that together cover the most skills asked |
+| Ton expérience pour ce poste | The positions in the field asked, and the ones where a skill asked was used |
+| Tes exemples les plus utiles | At most 4 experiences or projects that together cover the most skills asked |
 | Tes points forts, Les écarts, Alertes | As on the screen |
 | À préparer avant l'entretien | Skills missing, never proven, or used in a project only |
 | À demander au recruteur | What the offer contradicts, or does not say |
@@ -165,6 +166,7 @@ The screen shows a short analysis, to decide quickly. `analyse.md` is the comple
 - It is written by `analyse-offer`, and updated by `decide-offer`. An analysis made before #101 gets one when a decision is written again, without the parts that need the profile.
 - **The notes are always kept.** When the user changed another part, their file stays and the next one is `analyse_v2.md`, with a copy of the notes. `report` in `analysis.json` holds the name of the file and the mark of its text, to know it.
 - A report that cannot be written never stops the analysis or the decision.
+- The salary is only a sentence of the offer (`quotes.salary`), copied word for word. It never changes the score.
 - The report states facts. It never says whether the user should apply, and never proposes to claim a skill.
 
 ### `analysis.json`

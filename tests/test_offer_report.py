@@ -17,7 +17,9 @@ from job_application_agent.offer_report import (
     entry_names,
     offered,
     places_text,
+    positions,
     render_report,
+    to_prepare,
 )
 from job_application_agent.paths import OFFER_FACTS_PATH, OFFER_PATH, PROFILE_PATH
 from job_application_agent.scoring import load_grid
@@ -111,6 +113,7 @@ def evidence():
         experience("old", company="Ancienne", end="2020-01", full_text="Python"),
         experience("now", company="Exemple", end="présent", full_text="Python"),
     ]
+    profile["experiences"].append(experience("other", company="Hôtel", end="2019"))
     profile["projects"] = [
         {"id": "p", "name_fr": "Ventes", "end": "2025-03", "stack": ["Python", "dbt"]},
         {"id": "q", "name_fr": "Météo", "end": "2024-03", "stack": ["Python"]},
@@ -149,6 +152,29 @@ def test_the_examples_cover_the_skills_asked(evidence):
         "**projet Ventes (2025)** : Python, dbt"
     ]
     assert best_examples([]) == []
+
+
+def test_the_positions_that_count_are_shown(evidence):
+    # « Hôtel » is not in the field asked, and shows no skill asked.
+    assert positions(evidence) == [
+        "**Exemple** (date inconnue – présent) : Python",
+        "**Ancienne** (date inconnue – 01/2020) : Python",
+    ]
+    evidence["skills"] = []
+    assert positions(evidence) == ["**Exemple** (date inconnue – présent)"]
+
+
+def test_the_missing_skills_share_one_advice(evidence):
+    (spark,) = [skill for skill in evidence["skills"] if skill["names"] == ["Spark"]]
+    analysis = {"gaps": []}
+    assert to_prepare(analysis, evidence)[0].startswith(
+        "**Spark** (requise), absente de ton profil"
+    )
+    assert "comment tu comptes l'apprendre." in to_prepare(analysis, evidence)[0]
+    evidence["skills"].append(spark | {"names": ["Java", "Scala"]})
+    advice = to_prepare(analysis, evidence)[0]
+    assert advice.startswith("**Spark** et **Java ou Scala** (requises), absentes de")
+    assert advice.endswith("comment tu comptes les apprendre.")
 
 
 # --- The report ---------------------------------------------------------------
@@ -194,6 +220,55 @@ def test_the_report_is_complete(work, capsys):
     assert "Grille de notation : version 2." in section("Le détail de la note")
     # The screen and the report never show an identifier.
     assert "suivi-des-ventes" not in text + capsys.readouterr().out
+
+
+def test_the_salary_is_shown_or_asked(work):
+    main([])
+    question = "L'annonce ne précise pas le salaire."
+    assert question in section("À demander au recruteur")
+    assert "| Salaire | non précisé | – | – |" in section("Ce que demande l'offre")
+    facts = copy.deepcopy(FACTS)
+    facts["quotes"]["salary"] = "Salaire : 40 à 45 k€"
+    write(OFFER_FACTS_PATH, facts)
+    change(OFFER_PATH, "SQL", "Salaire : 40 à 45 k€. SQL")
+    assert main(["--again"]) == 0
+    assert question not in REPORT.read_text(encoding="utf-8")
+    assert "Salaire annoncé : « Salaire : 40 à 45 k€ »" in section("En bref")
+
+
+def test_a_salary_not_kept_by_the_ai_is_an_alert(work):
+    change(OFFER_PATH, "SQL", "Salaire : 40 k€. SQL")
+    main([])
+    assert "l'analyse ne garde aucun salaire" in section("Alertes")
+
+
+@pytest.mark.parametrize(
+    ("degree", "expected"),
+    [
+        ({"reached": True}, "niveau atteint"),
+        ({"equivalence": True}, "équivalence acceptée"),
+        ({}, "niveau non atteint"),
+    ],
+)
+def test_the_degree_held_is_shown(work, degree, expected):
+    profile = copy.deepcopy(PROFILE)
+    profile["education"] = [{"degree": "Licence"}, {"degree": None}]
+    write(PROFILE_PATH, profile)
+    facts = copy.deepcopy(FACTS)
+    facts["degree"] |= degree
+    write(OFFER_FACTS_PATH, facts)
+    main([])
+    row = f"| Diplôme | Bac+5 | {expected} : Licence | « Bac+5 exigé » |"
+    assert row in section("Ce que demande l'offre")
+
+
+def test_the_contract_wanted_is_shown_when_the_offer_names_none(work):
+    facts = copy.deepcopy(FACTS)
+    facts["contracts"], facts["quotes"]["contracts"] = [], None
+    write(OFFER_FACTS_PATH, facts)
+    main([])
+    row = "| Contrat | non précisé | tu cherches : CDI | – |"
+    assert row in section("Ce que demande l'offre")
 
 
 def test_the_analysis_keeps_what_the_coach_needs(work):
