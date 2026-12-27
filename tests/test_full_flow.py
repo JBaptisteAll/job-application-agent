@@ -155,6 +155,7 @@ def test_the_cv_uses_the_usual_language_levels(flow):
 def test_each_pdf_is_one_page_with_the_contact_details(flow, document):
     (path,) = flow.folder.glob(f"{document}_*.pdf")
     assert len(PdfReader(path).pages) == 1
+    assert PdfReader(path).metadata.author == "Camille Exemple"
     assert PHONE in file_text(path)
     assert EMAIL in file_text(path)
 

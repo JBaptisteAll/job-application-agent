@@ -84,6 +84,7 @@ In `user_data/applications/<company>_<YYYY-MM-DD>/`, next to the analysis:
 | `LM_Camille_Martin_Data_Analyst.docx` and `.pdf` | The cover letter (« lettre de motivation ») |
 | `application_texts.json` | The texts of the last version, to start a later change from |
 
+- The properties of the files name the user as the author, with a title such as `CV Camille Martin, Data Analyst`, which many PDF readers show in their tab. Nothing of the template is left in them (#122).
 - A new generation ends with `_v2`, then `_v3`. Both documents always share their version.
 - The PDF files need LibreOffice. Without it, the user exports them from Word.
 - A PDF is no longer up to date once its Word file is edited: `export-pdf` creates it again from the edited file.

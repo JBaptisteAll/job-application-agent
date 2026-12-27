@@ -9,6 +9,8 @@ from typing import Any
 
 from docxtpl import DocxTemplate, RichText
 
+from job_application_agent.document_properties import set_properties
+
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "cv_template.docx"
 
 MAX_MISC_LINES = 2
@@ -93,6 +95,8 @@ def render_cv(
     }
     # autoescape keeps characters such as "&" and "<" in the document.
     template.render(context, autoescape=True)
+    author = content["nom"]
+    set_properties(template, author, f"CV {author}, {content['titre_cv']}")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     template.save(output_path)
     return output_path

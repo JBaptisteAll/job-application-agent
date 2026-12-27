@@ -12,12 +12,15 @@ from typing import Any
 
 from docxtpl import DocxTemplate
 
+from job_application_agent.document_properties import set_properties
+
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "cover_letter_template.docx"
 
 MAX_BODY_PARAGRAPHS = 3
 
 FIXED_TEXTS = {
     "fr": {
+        "type_document": "Lettre de motivation",
         "objet": "Objet :",
         "objet_prefixe": "Candidature au poste de",
         "recruteur_defaut": "Service recrutement",
@@ -29,6 +32,7 @@ FIXED_TEXTS = {
         ),
     },
     "en": {
+        "type_document": "Cover letter",
         "objet": "Subject:",
         "objet_prefixe": "Application for the position of",
         "recruteur_defaut": "Recruitment team",
@@ -138,6 +142,9 @@ def render_cover_letter(
     template = DocxTemplate(template_path)
     # autoescape keeps characters such as "&" and "<" in the document.
     template.render(context, autoescape=True)
+    author = content["nom"]
+    title = f"{texts['type_document']} {author}, {content['titre']}"
+    set_properties(template, author, title)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     template.save(output_path)
     return output_path
