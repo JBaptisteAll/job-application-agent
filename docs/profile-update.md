@@ -16,7 +16,7 @@ The user made their profile with `/init-profil`, then corrected it by hand. Mont
 | Change in the new archive | What the agent does |
 | --- | --- |
 | New experience or project | Added to `experiences.md` or `projets.md`, with its AI texts, before the next known entry or at the end of the file |
-| New skill | Row added at the end of the skills table, featured `non` or `no` |
+| New skill | Row added at the end of the skills table, featured `non` or `no`. Skipped and listed in the report when the table already has it, under its French or English name, whatever the capital letters or the plural (#139) |
 | Tool named in a new experience or project, absent from the skills | Row added at the end of the skills table, featured `non` or `no`, with the entries where it was found (#75). Skipped when the table already has it, under any of its names |
 | New certification | Row added at the end of the certifications table |
 | New education, language or volunteering | Listed in the report, for the user to add |

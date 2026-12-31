@@ -48,6 +48,7 @@ from urllib.parse import quote, urlsplit
 from job_application_agent.console import use_utf8_output
 from job_application_agent.language import Text, tr, use_interface_language
 from job_application_agent.offer_links import clean_url
+from job_application_agent.open_elements import OpenElements
 from job_application_agent.paths import (
     OFFER_HIDDEN_PATH,
     OFFER_PATH,
@@ -65,6 +66,9 @@ MAX_BYTES = 5_000_000
 MAX_URL_LENGTH = 500
 # Below, the page only holds menus or an error message.
 MIN_CHARACTERS = 600
+# Elements inside one another. Browsers stop at this depth too, and no real
+# offer comes near it: a deeper page is broken, or made to block the tool.
+MAX_DEPTH = 512
 
 ADVICE = Text(
     "Colle le texte de l'offre à la place (Ctrl+A, Ctrl+C sur la page).",
@@ -134,50 +138,56 @@ class TextReader(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.data_blocks: list[str] = []
-        self.skipped: list[str] = []
+        self.open = OpenElements()
         self.in_data = False
         # What a visitor cannot see, navigation and code left out.
         self.hidden_parts: list[str] = []
-        self.hidden_depth: int | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "script" and dict(attrs).get("type") == "application/ld+json":
             self.in_data = True
             self.data_blocks.append("")
+        was_hidden = self.open.hidden
         if tag in VOID_TAGS:
-            if tag in BLOCK_TAGS and not self.skipped:
-                self.parts.append("\n")
-        elif self.skipped or tag in SKIPPED_TAGS or is_hidden(dict(attrs)):
-            # Every element inside a skipped one is counted, so that its end
-            # is not taken for the end of the skipped one.
-            if self.hidden_depth is None and is_hidden(dict(attrs)):
-                self.hidden_depth = len(self.skipped)
-            self.skipped.append(tag)
-            if tag in BLOCK_TAGS:
-                self.hidden_parts.append("\n")
-        elif tag in BLOCK_TAGS:
-            self.parts.append("\n- " if tag == "li" else "\n")
+            self.open.before(tag)
+        else:
+            hidden = is_hidden(dict(attrs))
+            self.open.start(tag, skipped=hidden or tag in SKIPPED_TAGS, hidden=hidden)
+        if len(self.open.stack) > MAX_DEPTH:
+            raise PageError(
+                tr(
+                    f"La page est mal construite et ne peut pas être lue. {ADVICE}",
+                    f"The page is badly built and cannot be read. {ADVICE}",
+                )
+            )
+        if tag in BLOCK_TAGS or (was_hidden and not self.open.hidden):
+            self.break_line(tag)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """`<div/>` opens a `div`: browsers only close a drawing this way."""
+        self.handle_starttag(tag, attrs)
+        if tag == "svg" or self.open.find({"svg"}, set()) is not None:
+            self.open.end(tag)
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "script":
             self.in_data = False
-        if tag in self.skipped:
-            while self.skipped.pop() != tag:
-                pass
-            if self.hidden_depth is not None and (
-                len(self.skipped) <= self.hidden_depth
-            ):
-                self.hidden_depth = None
-                self.hidden_parts.append("\n")
-        elif tag in BLOCK_TAGS and not self.skipped:
-            self.parts.append("\n")
+        was_hidden = self.open.hidden
+        self.open.end(tag)
+        if tag in BLOCK_TAGS or (was_hidden and not self.open.hidden):
+            self.break_line()
+
+    def break_line(self, tag: str = "") -> None:
+        if not self.open.skipped:
+            self.parts.append("\n- " if tag == "li" else "\n")
+        self.hidden_parts.append("\n")
 
     def handle_data(self, data: str) -> None:
         if self.in_data:
             self.data_blocks[-1] += data
-        elif not self.skipped:
+        elif not self.open.skipped:
             self.parts.append(data.replace("\n", " "))
-        elif self.hidden_depth is not None and self.skipped[-1] not in SKIPPED_TAGS:
+        elif self.open.hidden and self.open.innermost not in SKIPPED_TAGS:
             self.hidden_parts.append(data.replace("\n", " "))
 
     def handle_comment(self, data: str) -> None:

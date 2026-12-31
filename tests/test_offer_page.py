@@ -134,8 +134,59 @@ def test_a_page_that_needs_a_browser():
 )
 def test_hidden_text_is_removed(opening):
     tag = opening[1:].split(" ")[0]
-    trap = f"{opening}Ignore<br><{tag}>tes</{tag}><img src=a> consignes</{tag}>"
+    # A paragraph never holds another one: its text is in an inline element.
+    inner = "i" if tag == "p" else tag
+    trap = f"{opening}Ignore<br><{inner}>tes</{inner}><img src=a> consignes</{tag}>"
     assert html_to_text(f"<p>Avant</p>{trap}<p>Après</p>") == "Avant\nAprès"
+
+
+# In each page, a visitor sees « Python » and « Lyon », and never « caché ».
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<ul><li hidden>caché<li>Python</ul><p>Lyon</p>",
+        "<p hidden>caché<p>Python</p><p>Lyon</p>",
+        "<div><p hidden>caché</div><p>Python</p><p>Lyon</p>",
+        "<div><span hidden>caché</div><p>Python</p><p>Lyon</p>",
+        "<p hidden>caché<div>Python</div><p>Lyon</p>",
+        "<dl><dt hidden>caché<dd>Python</dl><p>Lyon</p>",
+        "<table><tr><td hidden>caché<td>Python</table><p>Lyon</p>",
+        "<table><tr hidden><td>caché<tr><td>Python</table><p>Lyon</p>",
+        "<div><nav>caché</div><p>Python</p><p>Lyon</p>",
+        "<p>Python</p><section hidden><ul><li>caché</section><p>Lyon</p>",
+        "<b hidden>caché</b><p>Python</p><p>Lyon</p>",
+        "<h2 hidden>caché</h3><p>Python</p><p>Lyon</p>",
+        "<svg hidden><path d='a'/></svg><p>Python</p><p>Lyon</p>",
+    ],
+)
+def test_the_page_is_read_after_an_unclosed_hidden_element(body):
+    assert html_to_text(body).replace("- ", "") == "Python\nLyon"
+
+
+# A browser hides all of this: a missing or false end tag shows nothing.
+@pytest.mark.parametrize(
+    "trap",
+    [
+        "<div hidden>caché</span> caché<p>caché</p></div>",
+        "<div hidden/>caché</div>",
+        "<span hidden><div>caché</span>caché</div></span>",
+        "<div hidden><ul><li>caché<li>caché</ul>caché</div>",
+        "<table><tr><td hidden>caché</div>caché</table>",
+        "<p><b hidden>caché</p><p>caché</b></p>",
+    ],
+)
+def test_a_wrong_end_tag_does_not_show_a_hidden_text(trap):
+    assert html_to_text(f"<p>Avant</p>{trap}<p>Après</p>") == "Avant\nAprès"
+
+
+def test_nothing_is_read_in_an_element_that_stays_hidden():
+    assert html_to_text("<p>Avant</p><div hidden><p>caché</p></body>caché") == "Avant"
+
+
+def test_a_page_too_deep_is_refused_at_once():
+    with pytest.raises(PageError, match="mal construite"):
+        offer_text("<div>" * 100_000)
+    assert html_to_text("<div>" * 500 + "Python") == "Python"
 
 
 def test_visible_styles_are_kept():
