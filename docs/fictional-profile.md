@@ -116,10 +116,24 @@ The second trial showed one more defect: a bullet point that holds `[CHIFFRE ?]`
 
 One sentence of the letter was deduced from the profile (« Ces échanges m'ont appris à… »). The agent said so itself at the end, and asked the user to confirm it.
 
-The same flow was then tried with a real export: see [`real-export-trial.md`](real-export-trial.md).
+### In English
+
+One trial on 31 December 2026, for the English interface (#55), with the same versions. The user answered `English`, then the same kind of answers in English.
+
+| Check | Result |
+| --- | --- |
+| `/init-profil` | Language asked first. Every message, title and label in English |
+| `/candidature`, with the English offer `data-engineer` | 7 skills out of 7, with the right level. Score of 78/100, computed again by hand |
+| CV and letter | In English, one page each. No invented fact found when reading them. The two tools missing from the profile are in neither document |
+| `/update-profil`, with a newer export made for the trial | One position, two skills and one certification added. Three changes only listed. No former line changed, checked by comparing the files |
+| `/init-profil` again, answer `français` | The three files changed to French, with a copy of the former ones |
+
+The trial showed four defects of the English documents, which do not come from the interface: a space before the colons of the CV, "APIs" refused in the letter when the profile holds "API", a letter named `LM_`, and a degree written in one language only. The AI also tried once to change a file with a Python command, which the skill forbids: the command failed, and the AI used the right tool.
+
+The same flow was also tried with a real export: see [`real-export-trial.md`](real-export-trial.md).
 
 ## Known limits
 
-- Three trials show what can happen, not what always happens: the AI writes other texts each time.
-- The offer is in French. The English CV and letter are only covered by the tests.
+- Four trials show what can happen, not what always happens: the AI writes other texts each time.
+- The English interface, CV and letter were tried once.
 - The empty configuration keeps your Claude account, so its connectors can still appear.

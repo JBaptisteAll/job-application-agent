@@ -92,6 +92,15 @@ Measured again on 27 December 2026, after the salary (#101) and new examples in 
 
 The 6 points do not come from the skills read. In one reading out of three, a broad skill of the offer was linked to the profile ("code review" to GitHub, "AI and LLM principles" to artificial intelligence), and in the two others it was not. The target of 5 points is missed on these two offers. The rule was not changed: correcting it on offers already known would prove nothing.
 
+Measured again on 31 December 2026, after the English interface (#55). The rules now say in which language the AI writes its own words:
+
+| Offers | Result |
+| --- | --- |
+| 3 fictional offers | 10 out of 10, no difference between the scores |
+| The same 8 real offers | 9.7 out of 10. No difference on six of them, 4 points on one, 8 points on the last one |
+
+The 8 points are above the target of 5. On this offer, the business asset was read as `partial` twice and `missing` once, and one more skill was added in one reading. The change of #55 does not touch these levels, but three readings cannot prove that it plays no part. This offer scores between 15 and 23 out of 100, so the user would decide the same way. The rule was not changed, for the reason given above.
+
 ## Known limits
 
 - Three readings show a frequent problem, not a rare one. Two reports can differ by a few points with the same rules.
