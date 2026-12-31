@@ -5,7 +5,7 @@
 | Dossier ou fichier | Contenu | Qui le remplit |
 | --- | --- | --- |
 | `linkedin_export/` | Ton export LinkedIn (`.zip`) | Toi |
-| `cover_letters/` | 2 ou 3 anciennes lettres de motivation (optionnel) | Toi |
+| `cover_letters/` | Jusqu'à 5 anciennes lettres de motivation (optionnel) | Toi |
 | `profil.md`, `experiences.md`, `projets.md` | Ton profil, à relire et corriger | `/init-profil`, puis toi |
 | `regles_lettre.md` | Tes règles d'écriture pour les lettres de motivation, à modifier comme tu veux | L'agent le crée avant ta première lettre, puis toi |
 | `archive_snapshot.json` | Copie des données de l'archive utilisées pour ton profil : `/update-profil` s'en sert pour trouver ce qui a changé. Ne le supprime pas. | L'agent |
