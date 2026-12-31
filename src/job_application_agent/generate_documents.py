@@ -39,6 +39,8 @@ from job_application_agent.document_checks import (
     skill_names,
 )
 from job_application_agent.identifiers import file_part
+from job_application_agent.labels import colon
+from job_application_agent.language import tr, use_interface_language
 from job_application_agent.letter_content import build_letter, cited_experiences
 from job_application_agent.letter_rules import (
     RulesError,
@@ -103,15 +105,23 @@ def read_application(folder: Path) -> tuple[dict[str, Any], str]:
     inside = folder.resolve().parent == APPLICATIONS_FOLDER.resolve()
     if not inside or not path.is_file():
         raise GenerationError(
-            f"Aucune analyse dans {folder.as_posix()}. Donne un dossier de "
-            f"{APPLICATIONS_FOLDER.as_posix()}/."
+            tr(
+                f"Aucune analyse dans {folder.as_posix()}. Donne un dossier de "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+                f"No analysis in {folder.as_posix()}. Give a folder of "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+            )
         )
     analysis = read_json(path)
     decision = analysis["decision"]
     if not decision or decision["choice"] != "apply":
         raise GenerationError(
-            "Tu n'as pas encore décidé de postuler à cette offre. Lance d'abord "
-            f"« uv run decide-offer {folder.as_posix()} apply »."
+            tr(
+                "Tu n'as pas encore décidé de postuler à cette offre. Lance d'abord "
+                f"« uv run decide-offer {folder.as_posix()} apply ».",
+                "You have not decided to apply to this offer yet. Run first "
+                f'"uv run decide-offer {folder.as_posix()} apply".',
+            )
         )
     offer = (folder / OFFER_NAME).read_text(encoding="utf-8")
     return analysis, offer
@@ -122,8 +132,12 @@ def read_texts(folder: Path) -> dict[str, Any]:
     texts = read_json(APPLICATION_TEXTS_PATH)
     if texts.get("folder") != folder.resolve().name:
         raise GenerationError(
-            f"{APPLICATION_TEXTS_PATH.as_posix()} ne concerne pas cette offre : "
-            f"« folder » doit être « {folder.resolve().name} »."
+            tr(
+                f"{APPLICATION_TEXTS_PATH.as_posix()} ne concerne pas cette offre : "
+                f"« folder » doit être « {folder.resolve().name} ».",
+                f"{APPLICATION_TEXTS_PATH.as_posix()} is not about this offer: "
+                f'"folder" must be "{folder.resolve().name}".',
+            )
         )
     return texts
 
@@ -153,7 +167,7 @@ def build_documents(
         texts.get("letter"), cv.draft, profile, analysis, offer, rules
     )
     problems = [f"CV, {problem}" for problem in cv.problems]
-    problems += [f"Lettre, {problem}" for problem in letter.problems]
+    problems += [tr("Lettre, ", "Letter, ") + problem for problem in letter.problems]
     removed: list[str] = []
     to_shorten: list[str] = []
     long_points: list[str] = []
@@ -166,9 +180,13 @@ def build_documents(
         )
         if pages > 1:
             cv.notes.append(
-                f"Le CV fait {pages} pages, même raccourci au maximum. Masque une "
-                "expérience peu utile (« Visible : non » dans experiences.md), ou "
-                "raccourcis-le dans Word."
+                tr(
+                    f"Le CV fait {pages} pages, même raccourci au maximum. Masque une "
+                    "expérience peu utile (« Visible : non » dans experiences.md), ou "
+                    "raccourcis-le dans Word.",
+                    f"The CV takes {pages} pages, even at its shortest. Hide a position of "
+                    'little use ("Visible: no" in experiences.md), or shorten it in Word.',
+                )
             )
             to_shorten = texts_to_shorten(versions[-1][0])
         if removed:
@@ -178,19 +196,33 @@ def build_documents(
             letter = build_letter(
                 texts["letter"], content, profile, analysis, offer, rules
             )
-            problems = [f"Lettre, {problem}" for problem in letter.problems]
+            problems = [
+                tr("Lettre, ", "Letter, ") + problem for problem in letter.problems
+            ]
     if problems:
         listed = "\n".join(f"- {problem}" for problem in problems)
         raise GenerationError(
-            f"À corriger dans {APPLICATION_TEXTS_PATH.as_posix()} :\n{listed}"
+            tr(
+                f"À corriger dans {APPLICATION_TEXTS_PATH.as_posix()} :\n{listed}",
+                f"To correct in {APPLICATION_TEXTS_PATH.as_posix()}:\n{listed}",
+            )
         )
     if soffice:
         pages = count_pages(render_cover_letter, letter.content, language, soffice)
         if pages > 1:
-            letter.alerts.append(f"la lettre fait {pages} pages, une au maximum")
+            letter.alerts.append(
+                tr(
+                    f"la lettre fait {pages} pages, une au maximum",
+                    f"the letter takes {pages} pages, one at most",
+                )
+            )
     notes = [*cv.notes, *letter.notes]
     notes += [
-        f"Dans {LETTER_RULES_PATH.as_posix()}, {warning}." for warning in rules.warnings
+        tr(
+            f"Dans {LETTER_RULES_PATH.as_posix()}, {warning}.",
+            f"In {LETTER_RULES_PATH.as_posix()}, {warning}.",
+        )
+        for warning in rules.warnings
     ]
     return Documents(
         cv=cv.content,
@@ -236,14 +268,18 @@ def render_preview(documents: Documents) -> str:
     fixed = FIXED_TEXTS[documents.language]
     lines = ["# CV", "", cv["nom"], "", f"**{cv['titre_cv']}**", "", cv["profil"], ""]
     lines += [
-        f"- {group['categorie']} : {group['liste']}" for group in cv["competences"]
+        f"- {group['categorie']}{colon()}{group['liste']}"
+        for group in cv["competences"]
     ]
     for item in cv["experiences"]:
         place = f", {item['lieu']}" if item["lieu"] else ""
         lines += ["", f"## {item['intitule']}, {item['entreprise']}{place}"]
         lines += [item["dates"], "", *(f"- {point}" for point in item["points"])]
     for item in cv["projets"]:
-        lines += ["", f"## Projet : {item['nom']} ({item['stack']})"]
+        lines += [
+            "",
+            f"## {tr('Projet', 'Project')}{colon()}{item['nom']} ({item['stack']})",
+        ]
         lines += ["", item["synthese"]]
     lines.append("")
     lines += [
@@ -251,10 +287,16 @@ def render_preview(documents: Documents) -> str:
         for item in cv["formation"]
     ]
     if cv["certifications"]:
-        lines.append(f"- Certifications : {cv['certifications']}")
+        lines.append(f"- Certifications{colon()}{cv['certifications']}")
     lines.append(f"- {cv['langues']}")
-    lines += [f"- {line['libelle']} : {line['texte']}" for line in cv["divers"]]
-    lines += ["", "# Lettre", "", f"{fixed['objet_prefixe']} {letter['titre']}", ""]
+    lines += [f"- {line['libelle']}{colon()}{line['texte']}" for line in cv["divers"]]
+    lines += [
+        "",
+        tr("# Lettre", "# Letter"),
+        "",
+        f"{fixed['objet_prefixe']} {letter['titre']}",
+        "",
+    ]
     lines += [fixed["salutation"], ""]
     for paragraph in [*letter["corps"], fixed["conclusion"], fixed["formule"]]:
         lines += [paragraph, ""]
@@ -270,36 +312,66 @@ def render_summary(
     pdf_message: str | None,
 ) -> str:
     """The generation summary, shown to the user as it is."""
-    lines = [f"Documents créés dans {folder.as_posix()} :", ""]
+    lines = [
+        tr(
+            f"Documents créés dans {folder.as_posix()} :",
+            f"Documents created in {folder.as_posix()}:",
+        ),
+        "",
+    ]
     lines += [*(f"- {path.name}" for path in files), ""]
     if pdf_message:
         lines += [pdf_message, ""]
-    lines += bullets("Retiré du CV pour tenir sur une page", documents.removed)
     lines += bullets(
-        "Demandé par l'offre, absent de ton profil",
+        tr(
+            "Retiré du CV pour tenir sur une page",
+            "Removed from the CV to fit on one page",
+        ),
+        documents.removed,
+    )
+    lines += bullets(
+        tr(
+            "Demandé par l'offre, absent de ton profil",
+            "Asked by the offer, not in your profile",
+        ),
         [gap_text(gap) for gap in analysis["gaps"]],
     )
     lines += bullets(
-        "Demandé par l'offre, dans ton profil, mais absent de tes documents",
+        tr(
+            "Demandé par l'offre, dans ton profil, mais absent de tes documents",
+            "Asked by the offer, in your profile, but not in your documents",
+        ),
         skills_not_shown(documents, profile, analysis),
     )
-    lines += bullets("Règles de la lettre non respectées", documents.alerts)
-    lines += bullets("À vérifier", documents.notes)
-    model = (
+    lines += bullets(
+        tr("Règles de la lettre non respectées", "Rules of the letter not respected"),
+        documents.alerts,
+    )
+    lines += bullets(tr("À vérifier", "To check"), documents.notes)
+    model = tr(
         f"La lettre te plaît ? Copie-la dans {COVER_LETTERS_FOLDER.as_posix()}/ : "
-        "elle servira de modèle quand ton portrait de style sera refait."
+        "elle servira de modèle quand ton portrait de style sera refait.",
+        f"Do you like the letter? Copy it to {COVER_LETTERS_FOLDER.as_posix()}/: it "
+        "will be a model when your style portrait is written again.",
     )
     advice = [
-        "Relis les deux documents en entier : tu restes responsable de leur contenu.",
+        tr(
+            "Relis les deux documents en entier : tu restes responsable de leur contenu.",
+            "Read both documents in full: you remain responsible for their content.",
+        ),
         model,
     ]
     if any(path.suffix == ".pdf" for path in files):
         advice.insert(
             1,
-            "Si tu modifies un Word, son PDF n'est plus à jour. Recrée-le avec "
-            f'`uv run export-pdf "{folder.as_posix()}"`.',
+            tr(
+                "Si tu modifies un Word, son PDF n'est plus à jour. Recrée-le avec "
+                f'`uv run export-pdf "{folder.as_posix()}"`.',
+                "If you change a Word file, its PDF is out of date. Create it again with "
+                f'`uv run export-pdf "{folder.as_posix()}"`.',
+            ),
         )
-    lines += bullets("Avant d'envoyer", advice)
+    lines += bullets(tr("Avant d'envoyer", "Before you send"), advice)
     return "\n".join(lines).rstrip()
 
 
@@ -336,8 +408,12 @@ def write_documents(
     ]
     if soffice is None:
         return words, (
-            "LibreOffice n'est pas installé : vérifie que chaque document tient sur "
-            "une page, puis enregistre-le en PDF depuis Word."
+            tr(
+                "LibreOffice n'est pas installé : vérifie que chaque document tient "
+                "sur une page, puis enregistre-le en PDF depuis Word.",
+                "LibreOffice is not installed: check that each document fits on one "
+                "page, then save it as a PDF from Word.",
+            )
         )
     files = []
     message = None
@@ -347,7 +423,10 @@ def write_documents(
             convert_to_pdf(word, word.with_suffix(".pdf"), soffice)
             files.append(word.with_suffix(".pdf"))
         except PdfError as error:
-            message = f"{error} Enregistre-le en PDF depuis Word."
+            advice = tr(
+                "Enregistre-le en PDF depuis Word.", "Save it as a PDF from Word."
+            )
+            message = f"{error} {advice}"
     return files, message
 
 
@@ -365,10 +444,13 @@ def review_note(profile: dict[str, Any]) -> list[str]:
     ]
     if not unreviewed:
         return []
+    listed = ", ".join(unreviewed)
     return [
-        (
-            f"Ces documents viennent d'un profil pas encore relu ({', '.join(unreviewed)}) "
-            ": vérifie chaque fait avant l'envoi."
+        tr(
+            f"Ces documents viennent d'un profil pas encore relu ({listed}) : vérifie "
+            "chaque fait avant l'envoi.",
+            f"These documents come from a profile not reviewed yet ({listed}): check "
+            "each fact before you send them.",
         )
     ]
 
@@ -378,8 +460,11 @@ def generate(folder: Path, check: bool, day: date) -> str:
     for path in (PROFILE_PATH, CONTACT_PATH):
         if not path.is_file():
             raise GenerationError(
-                f"{path.as_posix()} introuvable : lance d'abord "
-                "« uv run read-profile »."
+                tr(
+                    f"{path.as_posix()} introuvable : lance d'abord "
+                    "« uv run read-profile ».",
+                    f'{path.as_posix()} not found: run "uv run read-profile" first.',
+                )
             )
     analysis, offer = read_application(folder)
     # The phone and the email are added here, once the AI has done its part.
@@ -390,22 +475,48 @@ def generate(folder: Path, check: bool, day: date) -> str:
     documents = build_documents(texts, profile, analysis, offer, soffice)
     if created:
         documents.notes.append(
-            f"{LETTER_RULES_PATH.as_posix()} vient d'être créé : il contient les "
-            "règles d'écriture de tes lettres, que tu peux modifier."
+            tr(
+                f"{LETTER_RULES_PATH.as_posix()} vient d'être créé : il contient les "
+                "règles d'écriture de tes lettres, que tu peux modifier.",
+                f"{LETTER_RULES_PATH.as_posix()} was just created: it holds the writing "
+                "rules of your letters, which you can change.",
+            )
         )
     documents.notes += review_note(profile)
     if check:
         PREVIEW_PATH.write_text(render_preview(documents), encoding="utf-8")
-        lines = [f"Textes vérifiés. Aperçu : {PREVIEW_PATH.as_posix()}", ""]
-        lines += bullets("Retiré du CV pour tenir sur une page", documents.removed)
+        lines = [
+            tr(
+                f"Textes vérifiés. Aperçu : {PREVIEW_PATH.as_posix()}",
+                f"Texts checked. Preview: {PREVIEW_PATH.as_posix()}",
+            ),
+            "",
+        ]
         lines += bullets(
-            "CV trop long, textes à raccourcir une fois", documents.to_shorten
+            tr(
+                "Retiré du CV pour tenir sur une page",
+                "Removed from the CV to fit on one page",
+            ),
+            documents.removed,
         )
         lines += bullets(
-            "Points à raccourcir une fois, pour garder plus de contenu",
+            tr(
+                "CV trop long, textes à raccourcir une fois",
+                "CV too long, texts to shorten once",
+            ),
+            documents.to_shorten,
+        )
+        lines += bullets(
+            tr(
+                "Points à raccourcir une fois, pour garder plus de contenu",
+                "Points to shorten once, to keep more content",
+            ),
             documents.long_points,
         )
-        lines += bullets("Règles de la lettre à corriger", documents.alerts)
+        lines += bullets(
+            tr("Règles de la lettre à corriger", "Rules of the letter to correct"),
+            documents.alerts,
+        )
         return "\n".join(lines).rstrip()
     files, pdf_message = write_documents(documents, folder, soffice, day)
     # Kept with the documents: a later change starts from these texts.
@@ -416,15 +527,26 @@ def generate(folder: Path, check: bool, day: date) -> str:
 def main(argv: list[str] | None = None) -> int:
     """Run `generate-documents` and return its exit code (0 or 1)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="generate-documents",
-        description="Crée le CV et la lettre d'une candidature, sans rien envoyer.",
+        description=tr(
+            "Crée le CV et la lettre d'une candidature, sans rien envoyer.",
+            "Creates the CV and the letter of an application, without sending anything.",
+        ),
     )
-    parser.add_argument("folder", type=Path, help="dossier de la candidature")
+    parser.add_argument(
+        "folder",
+        type=Path,
+        help=tr("dossier de la candidature", "folder of the application"),
+    )
     parser.add_argument(
         "--check",
         action="store_true",
-        help="vérifie les textes et écrit un aperçu, sans créer de document",
+        help=tr(
+            "vérifie les textes et écrit un aperçu, sans créer de document",
+            "checks the texts and writes a preview, without creating any document",
+        ),
     )
     args = parser.parse_args(argv)
     try:

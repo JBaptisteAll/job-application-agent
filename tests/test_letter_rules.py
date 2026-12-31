@@ -5,7 +5,7 @@ import json
 import pytest
 
 from job_application_agent.letter_rules import (
-    DEFAULT_RULES_PATH,
+    DEFAULT_RULES_PATHS,
     RulesError,
     check_rules,
     default_structure,
@@ -17,7 +17,7 @@ from job_application_agent.letter_rules import (
 )
 from job_application_agent.paths import LETTER_RULES_PATH, PROFILE_PATH, WORK
 
-DEFAULT_TEXT = DEFAULT_RULES_PATH.read_text(encoding="utf-8")
+DEFAULT_TEXT = DEFAULT_RULES_PATHS["fr"].read_text(encoding="utf-8")
 DEFAULT = parse_rules(DEFAULT_TEXT)
 CONCLUSION = "Je serais disponible pour un échange à votre convenance."
 NAMES = ["Exemple SA", "Data Analyst"]
@@ -38,7 +38,7 @@ def alerts(*body: str, language: str = "fr", rules=DEFAULT, names=NAMES) -> list
 def test_the_file_is_created_once_and_never_changed(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert ensure_rules_file() is True
-    assert LETTER_RULES_PATH.read_bytes() == DEFAULT_RULES_PATH.read_bytes()
+    assert LETTER_RULES_PATH.read_bytes() == DEFAULT_RULES_PATHS["fr"].read_bytes()
     LETTER_RULES_PATH.write_text("## 4. Moi\n- Reste simple", encoding="utf-8")
     assert ensure_rules_file() is False
     assert read_rules().own_rules == ["Reste simple"]

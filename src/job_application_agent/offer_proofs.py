@@ -22,6 +22,8 @@ import re
 import unicodedata
 from typing import Any
 
+from job_application_agent.language import tr
+
 _WORDS = {
     "un": 1,
     "une": 1,
@@ -116,13 +118,18 @@ def years_problem(years: float | None, quote: str | None) -> str | None:
             return None
         # "Une expérience préalable" was read as 1 year, then as nothing: the
         # same offer got two scores (#117). Without a number, nothing is counted.
-        return f"la citation ne donne aucun nombre d'années, écris null : « {quote} »"
+        return tr(
+            f"la citation ne donne aucun nombre d'années, écris null : « {quote} »",
+            f'the quote gives no number of years, write null: "{quote}"',
+        )
     if years in asked:
         return None
-    shown = " ou ".join(map(str, asked))
-    return (
+    shown = tr(" ou ", " or ").join(map(str, asked))
+    return tr(
         f"la citation demande {shown} an(s), pas {years:g} : « {quote} » "
-        "(pour une fourchette, garde le plus petit nombre)"
+        "(pour une fourchette, garde le plus petit nombre)",
+        f'the quote asks for {shown} year(s), not {years:g}: "{quote}" '
+        "(for a range, keep the lowest number)",
     )
 
 
@@ -133,15 +140,21 @@ def degree_problem(required: str | None, quote: str | None) -> str | None:
     kept, asked = bac_levels(required), bac_levels(quote)
     if not kept or not asked or kept <= asked:
         return None
-    shown = " ou ".join(f"Bac+{level}" for level in sorted(asked))
-    return f"la citation demande {shown}, pas {required} : « {quote} »"
+    shown = tr(" ou ", " or ").join(f"Bac+{level}" for level in sorted(asked))
+    return tr(
+        f"la citation demande {shown}, pas {required} : « {quote} »",
+        f'the quote asks for {shown}, not {required}: "{quote}"',
+    )
 
 
 def salary_problem(quote: str | None) -> str | None:
     """Why the quote gives no salary, or None: « Rémunération attractive »."""
     if not quote or re.search(r"\d", quote):
         return None
-    return f"la citation ne donne aucun montant, écris null : « {quote} »"
+    return tr(
+        f"la citation ne donne aucun montant, écris null : « {quote} »",
+        f'the quote gives no amount, write null: "{quote}"',
+    )
 
 
 def salary_given(offer: str) -> str | None:
@@ -177,21 +190,34 @@ def forgotten(facts: dict[str, Any], offer: str) -> list[str]:
         passage = experience_asked(offer)
         if passage:
             found.append(
-                f"l'offre dit « {passage} », mais l'analyse ne "
-                "compte aucune année demandée : à vérifier"
+                tr(
+                    f"l'offre dit « {passage} », mais l'analyse ne "
+                    "compte aucune année demandée : à vérifier",
+                    f'the offer says "{passage}", but the analysis counts no year '
+                    "asked: to check",
+                )
             )
     if facts["degree"]["required"] is None:
         match = _DEGREE.search(offer)
         if match:
+            passage = " ".join(match[0].split())
             found.append(
-                f"l'offre dit « {' '.join(match[0].split())} », mais l'analyse le "
-                "compte comme non obligatoire : à vérifier"
+                tr(
+                    f"l'offre dit « {passage} », mais l'analyse le compte comme non "
+                    "obligatoire : à vérifier",
+                    f'the offer says "{passage}", but the analysis counts it as not '
+                    "mandatory: to check",
+                )
             )
     if facts["quotes"]["salary"] is None:
         passage = salary_given(offer)
         if passage:
             found.append(
-                f"l'offre dit « {passage} », mais l'analyse ne garde aucun salaire : "
-                "à vérifier"
+                tr(
+                    f"l'offre dit « {passage} », mais l'analyse ne garde aucun salaire : "
+                    "à vérifier",
+                    f'the offer says "{passage}", but the analysis keeps no salary: '
+                    "to check",
+                )
             )
     return found

@@ -52,7 +52,7 @@ The weights are in [`scoring_grid.toml`](../src/job_application_agent/scoring_gr
 | Skills | 40 | The skills asked that are in section 6 of `profil.md`, weighted 3 (required), 2 (strongly recommended) or 1 (a plus), each one by its best proof (see below). When the offer gives a choice, one skill is enough, and Python takes the best proven one of the profile. A practice (CI/CD, software development lifecycle) is covered by a skill that puts it into practice; a tool is not covered by a similar tool, unless the offer only gives examples of a family ("BI tools such as Looker" is covered by Power BI), and a whole discipline (DataOps, data architecture) only when the profile names it. |
 | Experience | 20 | From the years missing, see below. Not counted when no number of years is asked or when juniors are accepted. |
 | Business asset | 10 | 10 when the offer names the sector or the function of an experience outside the technical field, 5 when it asks for a general business sense that the experience shows, 0 when it asks for a sector or a function that the profile does not have. Not counted when it asks for nothing of the kind. The AI must quote the offer and cite the experience. A personal quality never counts. |
-| Language | 5 | When every language asked is mastered at the level asked, otherwise 0. An offer written in another language than the one of the user asks for this language, even when it does not say so. Not counted when no other language is asked. |
+| Language | 5 | When every language asked is mastered at the level asked, otherwise 0. An offer written in English asks for English, even when it does not say so. French is not counted when the profile holds it, since the tool targets the French market. The interface language changes nothing here: the same offer gives the same score in French and in English (#55). Not counted when no other language is asked. |
 | Degree | 10 | When the user has the level, or when an equivalence is accepted. Otherwise 0, and 5 points off. Not counted when no degree is mandatory. |
 
 **Only what the offer asks for is counted.** The total is the points obtained out of the points of the components asked, brought back to 100. For example, 29 points for the skills and 5 for the language, in an offer that asks for nothing else, give 34 out of 45, so 76. It is never below 0. An offer that cites no skill gets no score.
@@ -163,6 +163,7 @@ The screen shows a short analysis, to decide quickly. `analyse.md` is the comple
 | Le détail de la note | The points, with the version of the grid |
 | Mes notes | Empty, for the user |
 
+- It is written in the interface language of the day of the analysis, and keeps it: a decision written after a change of language never mixes both (#55). The table above gives the French titles.
 - It is written by `analyse-offer`, and updated by `decide-offer`. An analysis made before #101 gets one when a decision is written again, without the parts that need the profile.
 - **The notes are always kept.** When the user changed another part, their file stays and the next one is `analyse_v2.md`, with a copy of the notes. `report` in `analysis.json` holds the name of the file and the mark of its text, to know it.
 - A report that cannot be written never stops the analysis or the decision.
@@ -174,6 +175,7 @@ The screen shows a short analysis, to decide quickly. `analyse.md` is the comple
 | Key of `analysis.json` | Content |
 | --- | --- |
 | `analysed_on`, `title`, `company`, `url` | Date of the analysis and identity of the offer |
+| `interface_language` | The language of every text of the analysis, missing before #55 (French) |
 | `stop` | `internal_only`, `ai_forbidden` or `null` |
 | `score` | `grid_version`; `total`, or `null` when the offer cites no skill; `components` with `key`, `points`, `maximum` (0 when the offer does not ask for it), `reason` and `malus`; `unproven`, the skills that nothing proves; `outside`, the contract and the wishes. `null` when the analysis stopped |
 | `strengths` | `text`, the identifier of the `entry` that proves it, and its `name` |

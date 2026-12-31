@@ -30,14 +30,18 @@ from typing import Any
 
 from job_application_agent.fact_checks import invented_numbers, normalize_number
 from job_application_agent.found_skills import mentions
+from job_application_agent.language import Text, tr
 from job_application_agent.profile_reader import normalized
 
 FORBIDDEN_SIGNS = [
-    (re.compile("—"), "tiret long « — »"),
-    (re.compile(r"  +"), "espaces en double"),
-    (re.compile(r"\*\*|__|(?<!\w)\*(?=\w)"), "marques de gras ou d'italique"),
-    (re.compile(r"\[[^\]]*\]"), "repère entre crochets"),
-    (re.compile(r"[\r\n]"), "retour à la ligne"),
+    (re.compile("—"), Text("tiret long « — »", 'em dash "—"')),
+    (re.compile(r"  +"), Text("espaces en double", "double spaces")),
+    (
+        re.compile(r"\*\*|__|(?<!\w)\*(?=\w)"),
+        Text("marques de gras ou d'italique", "bold or italic marks"),
+    ),
+    (re.compile(r"\[[^\]]*\]"), Text("repère entre crochets", "mark in brackets")),
+    (re.compile(r"[\r\n]"), Text("retour à la ligne", "line break")),
 ]
 # "6 ans d'expérience" is often the sum of several positions: no source holds
 # this number, so the user checks it instead of the AI removing it.
@@ -189,7 +193,10 @@ def linked_names(facts: dict[str, Any]) -> list[str]:
 def names_to_check(where: str, text: str, source: str) -> list[str]:
     """The notes shown to the user, one per name absent from their profile."""
     return [
-        f"« {name} », dans {where}, n'est pas dans ton profil : est-ce vrai ?"
+        tr(
+            f"« {name} », dans {where}, n'est pas dans ton profil : est-ce vrai ?",
+            f'"{name}", in {where}, is not in your profile: is it true?',
+        )
         for name in unknown_names(text, source)
     ]
 
@@ -218,7 +225,7 @@ def details_not_to_cite(text: str, profile: dict[str, Any]) -> list[str]:
 def check_signs(text: str) -> list[str]:
     """The forbidden signs of a written text."""
     return [
-        f"{label} interdit(s)"
+        tr(f"{label} interdit(s)", f"{label} not allowed")
         for pattern, label in FORBIDDEN_SIGNS
         if pattern.search(text)
     ]
@@ -270,11 +277,14 @@ def check_written(
     problems = check_signs(text)
     checked = without_durations(text) if allow_durations else text
     problems += [
-        f"le nombre {number} n'est pas dans la source"
+        tr(
+            f"le nombre {number} n'est pas dans la source",
+            f"the number {number} is not in the source",
+        )
         for number in invented_numbers(checked, source)
     ]
     problems += [
-        f"« {name} » n'est pas dans la source"
+        tr(f"« {name} » n'est pas dans la source", f'"{name}" is not in the source')
         for name in unknown_skills(text, source, names)
     ]
     return problems

@@ -53,6 +53,7 @@ from job_application_agent.document_checks import (
     trap_words_in,
 )
 from job_application_agent.labels import PRESENT
+from job_application_agent.language import Text, tr
 from job_application_agent.profile_reader import normalized
 
 # Lines of tools. The line of practices comes on top.
@@ -296,6 +297,17 @@ def profile_source(profile: dict[str, Any]) -> str:
 # --- Selected and written areas -------------------------------------------------------
 
 
+def trap_message(word: str) -> str:
+    return tr(
+        f"mot piège « {word} » : ne l'écris jamais",
+        f'trap word "{word}": never write it',
+    )
+
+
+def not_in_profile(name: Any) -> str:
+    return tr(f"« {name} » n'est pas dans le profil", f'"{name}" is not in the profile')
+
+
 class _Builder:
     """Reads the choices of the AI one area at a time, and lists the problems."""
 
@@ -326,10 +338,10 @@ class _Builder:
         self.problems: list[str] = []
         self.notes: list[str] = []
         if not isinstance(choices, dict):
-            self.problem("cv", "objet manquant")
+            self.problem("cv", tr("objet manquant", "missing object"))
 
     def problem(self, where: str, message: str) -> None:
-        self.problems.append(f"{where} : {message}")
+        self.problems.append(tr(f"{where} : {message}", f"{where}: {message}"))
 
     def items(self, key: str, kind: type, required: bool = True) -> list[Any]:
         """The list `key` of the AI, without the items of another type."""
@@ -337,22 +349,36 @@ class _Builder:
         if value is None and not required:
             return []
         if not isinstance(value, list):
-            self.problem(key, "liste attendue")
+            self.problem(key, tr("liste attendue", "list expected"))
             return []
         kept = [item for item in value if isinstance(item, kind)]
         if len(kept) < len(value):
-            expected = "des objets" if kind is dict else "des textes"
-            self.problem(key, f"la liste doit contenir seulement {expected}")
+            expected = Text("des textes", "texts")
+            if kind is dict:
+                expected = Text("des objets", "objects")
+            self.problem(
+                key,
+                tr(
+                    f"la liste doit contenir seulement {expected}",
+                    f"the list must only hold {expected}",
+                ),
+            )
         return kept
 
     def text(self, where: str, value: Any, limit: int) -> str | None:
         """A written text of the right type and length."""
         if not isinstance(value, str) or not value.strip():
-            self.problem(where, "texte manquant")
+            self.problem(where, tr("texte manquant", "missing text"))
             return None
         text = value.strip()
         if len(text) > limit:
-            self.problem(where, f"{len(text)} caractères, {limit} au maximum")
+            self.problem(
+                where,
+                tr(
+                    f"{len(text)} caractères, {limit} au maximum",
+                    f"{len(text)} characters, {limit} at most",
+                ),
+            )
         return text
 
     def written(
@@ -361,7 +387,7 @@ class _Builder:
         for message in check_written(text, source, self.names, allow_durations):
             self.problem(where, message)
         for word in trap_words_in(text, self.analysis):
-            self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
+            self.problem(where, trap_message(word))
 
     def pick(
         self, key: str, entries: list[dict[str, Any]]
@@ -373,9 +399,21 @@ class _Builder:
         for choice in self.items(key, dict, required=key == "projects"):
             identifier = choice.get("id")
             if not isinstance(identifier, str) or identifier not in known:
-                self.problem(key, f"identifiant inconnu « {identifier} »")
+                self.problem(
+                    key,
+                    tr(
+                        f"identifiant inconnu « {identifier} »",
+                        f'unknown identifier "{identifier}"',
+                    ),
+                )
             elif identifier in seen:
-                self.problem(key, f"« {identifier} » est choisi deux fois")
+                self.problem(
+                    key,
+                    tr(
+                        f"« {identifier} » est choisi deux fois",
+                        f'"{identifier}" is chosen twice',
+                    ),
+                )
             else:
                 seen.add(identifier)
                 picked.append((choice, known[identifier]))
@@ -388,10 +426,15 @@ class _Builder:
         source = profile_source(self.profile)
         self.written("profile", text, source, allow_durations=True)
         self.notes += [
-            f"Durée à vérifier dans le profil du CV : « {duration} »."
+            tr(
+                f"Durée à vérifier dans le profil du CV : « {duration} ».",
+                f'Duration to check in the profile of the CV: "{duration}".',
+            )
             for duration in durations_to_check(text, source)
         ]
-        self.notes += names_to_check("le profil du CV", text, self.known)
+        self.notes += names_to_check(
+            tr("le profil du CV", "the profile of the CV"), text, self.known
+        )
         return text
 
     def skills(self) -> list[dict[str, str]]:
@@ -406,7 +449,11 @@ class _Builder:
         practices = self.items("practices", str, required=False)
         if len(groups) > MAX_CATEGORIES:
             self.problem(
-                "skills", f"{len(groups)} catégories, {MAX_CATEGORIES} au maximum"
+                "skills",
+                tr(
+                    f"{len(groups)} catégories, {MAX_CATEGORIES} au maximum",
+                    f"{len(groups)} categories, {MAX_CATEGORIES} at most",
+                ),
             )
         result = []
         seen: set[str] = set()
@@ -419,9 +466,15 @@ class _Builder:
                     continue
                 skill = known.get(normalized(name)) if isinstance(name, str) else None
                 if skill is None:
-                    self.problem(where, f"« {name} » n'est pas dans le profil")
+                    self.problem(where, not_in_profile(name))
                 elif skill in seen:
-                    self.problem(where, f"« {skill} » est choisie deux fois")
+                    self.problem(
+                        where,
+                        tr(
+                            f"« {skill} » est choisie deux fois",
+                            f'"{skill}" is chosen twice',
+                        ),
+                    )
                 else:
                     seen.add(skill)
                     shown.append(skill)
@@ -434,7 +487,13 @@ class _Builder:
             if not isinstance(libraries, list) or not all(
                 isinstance(name, str) for name in libraries
             ):
-                self.problem(where, "« libraries » doit être une liste de textes")
+                self.problem(
+                    where,
+                    tr(
+                        "« libraries » doit être une liste de textes",
+                        '"libraries" must be a list of texts',
+                    ),
+                )
                 return language
             shown = shown_skills(where, libraries)
             if not language or not shown:
@@ -447,12 +506,24 @@ class _Builder:
             for message in check_signs(category or ""):
                 self.problem(where, message)
             for word in trap_words_in(category or "", self.analysis):
-                self.problem(where, f"mot piège « {word} » : ne l'écris jamais")
+                self.problem(where, trap_message(word))
             if normalized(category or "") in map(normalized, PRACTICES.values()):
-                self.problem(where, "écris les notions générales dans « practices »")
+                self.problem(
+                    where,
+                    tr(
+                        "écris les notions générales dans « practices »",
+                        'write the general notions in "practices"',
+                    ),
+                )
             names = group.get("skills")
             if not isinstance(names, list) or not names:
-                self.problem(where, "aucune compétence dans cette catégorie")
+                self.problem(
+                    where,
+                    tr(
+                        "aucune compétence dans cette catégorie",
+                        "no skill in this category",
+                    ),
+                )
                 continue
             shown = shown_skills(where, names)
             result.append({"categorie": category, "liste": ", ".join(shown)})
@@ -466,13 +537,19 @@ class _Builder:
                 if item[key]
             }
             if not names & self.asked:
-                self.problem("practices", f"« {skill} » n'est pas demandé par l'offre")
+                self.problem(
+                    "practices",
+                    tr(
+                        f"« {skill} » n'est pas demandé par l'offre",
+                        f'"{skill}" is not asked by the offer',
+                    ),
+                )
         if shown:
             result.append(
                 {"categorie": PRACTICES[self.language], "liste": ", ".join(shown)}
             )
         if known and not groups:
-            self.problem("skills", "aucune catégorie")
+            self.problem("skills", tr("aucune catégorie", "no category"))
         return result
 
     def certifications(self) -> str:
@@ -492,13 +569,17 @@ class _Builder:
             name, tool = choice.get("name"), choice.get("tool")
             item = known.get(normalized(name)) if isinstance(name, str) else None
             if item is None:
-                self.problem("certifications", f"« {name} » n'est pas dans le profil")
+                self.problem("certifications", not_in_profile(name))
                 continue
             if not isinstance(tool, str) or normalized(tool) not in self.asked:
                 self.problem(
                     "certifications",
-                    f"« {name} » : l'outil « {tool} » n'est pas demandé par l'offre, "
-                    "retire cette certification",
+                    tr(
+                        f"« {name} » : l'outil « {tool} » n'est pas demandé par l'offre, "
+                        "retire cette certification",
+                        f'"{name}": the tool "{tool}" is not asked by the offer, remove '
+                        "this certification",
+                    ),
                 )
                 continue
             text, issuer = item["certification"], item["authority"]
@@ -510,8 +591,12 @@ class _Builder:
         if len(line) > MAX_CERTIFICATIONS_LENGTH:
             self.problem(
                 "certifications",
-                f"{len(line)} caractères, {MAX_CERTIFICATIONS_LENGTH} au maximum : "
-                "garde les plus utiles à l'offre",
+                tr(
+                    f"{len(line)} caractères, {MAX_CERTIFICATIONS_LENGTH} au maximum : "
+                    "garde les plus utiles à l'offre",
+                    f"{len(line)} characters, {MAX_CERTIFICATIONS_LENGTH} at most: keep "
+                    "the most useful for the offer",
+                ),
             )
         return line
 
@@ -519,27 +604,50 @@ class _Builder:
         where = f"experiences, {entry['id']}"
         chosen = choice.get("bullets") or []
         if not isinstance(chosen, list):
-            self.problem(where, "« bullets » doit être une liste")
+            self.problem(
+                where, tr("« bullets » doit être une liste", '"bullets" must be a list')
+            )
             return []
         if len(chosen) > MAX_BULLETS:
-            self.problem(where, f"{len(chosen)} points, {MAX_BULLETS} au maximum")
+            self.problem(
+                where,
+                tr(
+                    f"{len(chosen)} points, {MAX_BULLETS} au maximum",
+                    f"{len(chosen)} points, {MAX_BULLETS} at most",
+                ),
+            )
         bank = {bullet["id"]: bullet for bullet in entry["bullets"]}
         texts = []
         seen = set()
         for bullet in chosen:
             identifier = bullet.get("id") if isinstance(bullet, dict) else None
             if not isinstance(identifier, str) or identifier not in bank:
-                self.problem(where, f"point inconnu « {identifier} »")
+                self.problem(
+                    where,
+                    tr(
+                        f"point inconnu « {identifier} »",
+                        f'unknown point "{identifier}"',
+                    ),
+                )
                 continue
             if identifier in seen:
-                self.problem(where, f"le point {identifier} est choisi deux fois")
+                self.problem(
+                    where,
+                    tr(
+                        f"le point {identifier} est choisi deux fois",
+                        f"the point {identifier} is chosen twice",
+                    ),
+                )
                 continue
             seen.add(identifier)
             original = bank[identifier][self.language]
             if not original:
                 self.problem(
                     where,
-                    f"le point {identifier} n'existe pas dans la langue de l'offre",
+                    tr(
+                        f"le point {identifier} n'existe pas dans la langue de l'offre",
+                        f"the point {identifier} does not exist in the language of the offer",
+                    ),
                 )
                 continue
             adjusted = bullet.get("text")
@@ -551,7 +659,12 @@ class _Builder:
             if text:
                 self.written(place, text, original)
                 self.notes += names_to_check(
-                    f"le point {identifier} de « {entry['id']} »", text, self.known
+                    tr(
+                        f"le point {identifier} de « {entry['id']} »",
+                        f'the point {identifier} of "{entry["id"]}"',
+                    ),
+                    text,
+                    self.known,
                 )
                 texts.append(text)
         return texts
@@ -567,25 +680,40 @@ class _Builder:
             title = in_language(entry, "job_title", self.language)
             if not title or not entry["company"]:
                 self.notes.append(
-                    f"Expérience « {entry['id']} » absente du CV : il manque son "
-                    "poste ou son entreprise dans experiences.md."
+                    tr(
+                        f"Expérience « {entry['id']} » absente du CV : il manque son "
+                        "poste ou son entreprise dans experiences.md.",
+                        f'Position "{entry["id"]}" not on the CV: its job title or its '
+                        "company is missing in experiences.md.",
+                    )
                 )
                 continue
             # The French title always comes from the archive.
             if self.language == "en" and not entry["job_title_en"]:
                 self.notes.append(
-                    f"Poste « {title} » non traduit sur ce CV en anglais : remplis "
-                    f"« Poste (EN) » de « {entry['id']} » dans experiences.md."
+                    tr(
+                        f"Poste « {title} » non traduit sur ce CV en anglais : remplis "
+                        f"« Poste (EN) » de « {entry['id']} » dans experiences.md.",
+                        f'Job title "{title}" not translated on this English CV: fill in '
+                        f'"Job title (EN)" of "{entry["id"]}" in experiences.md.',
+                    )
                 )
             if not any(bullet[self.language] for bullet in entry["bullets"]):
                 self.notes.append(
-                    f"Expérience « {entry['id']} » affichée sans point : elle n'en a "
-                    "aucun dans la langue de l'offre. Complète-la dans experiences.md."
+                    tr(
+                        f"Expérience « {entry['id']} » affichée sans point : elle n'en a "
+                        "aucun dans la langue de l'offre. Complète-la dans experiences.md.",
+                        f'Position "{entry["id"]}" shown without any point: it has none in '
+                        "the language of the offer. Complete it in experiences.md.",
+                    )
                 )
             elif entry["id"] not in with_points:
                 self.problem(
                     f"experiences, {entry['id']}",
-                    "choisis au moins un point, chaque poste affiché en garde un",
+                    tr(
+                        "choisis au moins un point, chaque poste affiché en garde un",
+                        "choose at least one point, each position shown keeps one",
+                    ),
                 )
             result.append(
                 {
@@ -610,19 +738,30 @@ class _Builder:
         picked = self.pick("projects", entries)
         minimum = min(MIN_PROJECTS, len(usable))
         if len(picked) < minimum:
-            self.problem("projects", f"{minimum} projet(s) au minimum")
+            self.problem(
+                "projects",
+                tr(f"{minimum} projet(s) au minimum", f"{minimum} project(s) at least"),
+            )
         result = []
         for choice, entry in picked:
             where = f"projects, {entry['id']}"
             if entry not in usable:
-                self.problem(where, "ce projet n'a aucun texte, choisis-en un autre")
+                self.problem(
+                    where,
+                    tr(
+                        "ce projet n'a aucun texte, choisis-en un autre",
+                        "this project has no text, choose another one",
+                    ),
+                )
                 continue
             text = self.text(where, choice.get("synthesis"), MAX_SYNTHESIS_LENGTH)
             names = [entry["name_fr"], entry["name_en"], entry["stack"]]
             if text:
                 self.written(where, text, all_texts([source_of(entry), names]))
                 self.notes += names_to_check(
-                    f"le projet « {entry['id']} »", text, self.known
+                    tr(f"le projet « {entry['id']} »", f'the project "{entry["id"]}"'),
+                    text,
+                    self.known,
                 )
             name = in_language(entry, "name", self.language) or ""
             result.append(
@@ -656,13 +795,19 @@ class _Builder:
         lines: dict[str, list[str]] = {}
         for name in self.items("misc", str, required=False):
             if normalized(name) not in known:
-                self.problem("misc", f"« {name} » n'est pas dans le profil")
+                self.problem("misc", not_in_profile(name))
                 continue
             label, text = known[normalized(name)]
             if text not in lines.setdefault(label, []):
                 lines[label].append(text)
         if len(lines) > MAX_MISC_LINES:
-            self.problem("misc", f"{len(lines)} lignes, {MAX_MISC_LINES} au maximum")
+            self.problem(
+                "misc",
+                tr(
+                    f"{len(lines)} lignes, {MAX_MISC_LINES} au maximum",
+                    f"{len(lines)} lines, {MAX_MISC_LINES} at most",
+                ),
+            )
         return [
             {"libelle": label, "texte": ", ".join(texts)}
             for label, texts in lines.items()
@@ -686,7 +831,11 @@ class _Builder:
         for where, texts in chosen:
             for detail in details_not_to_cite(all_texts(texts), self.profile):
                 self.problem(
-                    where, f"« {detail} » est marqué « Exclusions » : retire-le"
+                    where,
+                    tr(
+                        f"« {detail} » est marqué « Exclusions » : retire-le",
+                        f'"{detail}" is marked "Exclusions": remove it',
+                    ),
                 )
         copied = [
             content["formation"],
@@ -697,9 +846,14 @@ class _Builder:
         for detail in details_not_to_cite(all_texts(copied), self.profile):
             self.problem(
                 "profil",
-                f"« {detail} » est marqué « Exclusions », mais Python le copie "
-                "d'un titre, d'un nom ou d'une stack de ton profil : à toi de "
-                "changer l'un des deux dans tes fichiers",
+                tr(
+                    f"« {detail} » est marqué « Exclusions », mais Python le copie "
+                    "d'un titre, d'un nom ou d'une stack de ton profil : à toi de "
+                    "changer l'un des deux dans tes fichiers",
+                    f'"{detail}" is marked "Exclusions", but Python copies it from a '
+                    "title, a name or a stack of your profile: it is up to you to change "
+                    "one of them in your files",
+                ),
             )
 
     def volunteering_text(self, item: dict[str, Any]) -> str:
@@ -714,8 +868,12 @@ class _Builder:
         """What the user must know before sending, decided by nobody else."""
         if self.facts["zone"] is None:
             self.notes.append(
-                "L'offre ne correspond à aucune de tes zones de recherche : le CV "
-                "affiche la localisation de la première."
+                tr(
+                    "L'offre ne correspond à aucune de tes zones de recherche : le CV "
+                    "affiche la localisation de la première.",
+                    "The offer is in none of your search areas: the CV shows the location of "
+                    "the first one.",
+                )
             )
         identity = self.profile["identity"]
         links = (("LinkedIn", "linkedin_url"), ("GitHub", "github_url"))
@@ -725,18 +883,29 @@ class _Builder:
         ]
         if missing:
             self.notes.append(
-                f"Lien absent du CV : {', '.join(missing)}. Pour l'afficher, "
-                "remplis-le dans profil.md, section 1."
+                tr(
+                    f"Lien absent du CV : {', '.join(missing)}. Pour l'afficher, "
+                    "remplis-le dans profil.md, section 1.",
+                    f"Link not on the CV: {', '.join(missing)}. To show it, fill it in "
+                    "in profil.md, section 1.",
+                )
             )
         seniority = _SENIORITY.search(title)
         if seniority:
             self.notes.append(
-                f"Le titre du CV contient un niveau : « {seniority[0]} ». Vérifie "
-                "qu'il te correspond."
+                tr(
+                    f"Le titre du CV contient un niveau : « {seniority[0]} ». Vérifie "
+                    "qu'il te correspond.",
+                    f'The title of the CV holds a level: "{seniority[0]}". Check that it '
+                    "fits you.",
+                )
             )
         if not self.facts["context"]["target_role"]:
             self.notes.append(
-                "Le titre du CV ne correspond à aucun de tes postes visés."
+                tr(
+                    "Le titre du CV ne correspond à aucun de tes postes visés.",
+                    "The title of the CV matches none of your target roles.",
+                )
             )
 
 
@@ -756,7 +925,12 @@ def build_cv(
         part for part in (identity["first_name"], identity["last_name"]) if part
     )
     if not name:
-        builder.notes.append("Ton nom manque dans profil.md : complète-le.")
+        builder.notes.append(
+            tr(
+                "Ton nom manque dans profil.md : complète-le.",
+                "Your name is missing in profil.md: fill it in.",
+            )
+        )
     content = {
         "nom": name,
         "titre_cv": title,
@@ -778,8 +952,12 @@ def build_cv(
     if not problems:
         # Nobody wrote these words for the offer: they come from the profile.
         builder.notes += [
-            f"Ton CV contient « {word} », un mot que l'offre utilise comme piège "
-            "pour les IA. Il vient de ton profil : vérifie s'il faut le retirer."
+            tr(
+                f"Ton CV contient « {word} », un mot que l'offre utilise comme piège "
+                "pour les IA. Il vient de ton profil : vérifie s'il faut le retirer.",
+                f'Your CV holds "{word}", a word that the offer uses as a trap for AIs. It '
+                "comes from your profile: check whether to remove it.",
+            )
             for word in trap_words_in(all_texts(content), analysis)
         ]
     return CvResult(None if problems else content, problems, builder.notes, content)

@@ -17,6 +17,7 @@ SRC = Path(__file__).parents[1] / "src" / "job_application_agent"
 ALLOWED_IMPORTS = {
     "argparse",
     "collections",
+    "contextlib",
     "copy",
     "csv",
     "dataclasses",

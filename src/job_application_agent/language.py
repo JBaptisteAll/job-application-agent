@@ -17,6 +17,8 @@ is the one of `profil.md`. Before this file exists, it is the one given to
 
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +46,17 @@ def current_language() -> str:
 def set_language(language: object) -> None:
     """Choose the language of the next texts. An unknown one gives French."""
     _state["language"] = as_language(language) or FRENCH
+
+
+@contextmanager
+def in_language(language: object) -> Iterator[None]:
+    """Write some texts in another language, then come back to the current one."""
+    former = current_language()
+    set_language(language)
+    try:
+        yield
+    finally:
+        set_language(former)
 
 
 def tr(french: str, english: str) -> str:

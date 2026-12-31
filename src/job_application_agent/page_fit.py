@@ -36,6 +36,7 @@ from job_application_agent.cv_content import (
     POINT_LENGTH,
     PRACTICES,
 )
+from job_application_agent.language import tr
 
 MIN_RELATED_BULLETS = 2
 MIN_BULLETS = 1
@@ -88,9 +89,10 @@ def shorter_versions(
 
     while current["divers"]:
         line = current["divers"].pop()
-        keep(f"ligne « {line['libelle']} »")
+        keep(tr(f"ligne « {line['libelle']} »", f'line "{line["libelle"]}"'))
     while len(current["projets"]) > MIN_PROJECTS:
-        keep(f"projet « {current['projets'].pop()['nom']} »")
+        name = current["projets"].pop()["nom"]
+        keep(tr(f"projet « {name} »", f'project "{name}"'))
 
     related = related_experiences(current, facts)
 
@@ -98,7 +100,12 @@ def shorter_versions(
         for item in reversed(items):
             while len(item["points"]) > minimum:
                 point = item["points"].pop()
-                keep(f"point « {point} » ({item['entreprise']})")
+                keep(
+                    tr(
+                        f"point « {point} » ({item['entreprise']})",
+                        f'point "{point}" ({item["entreprise"]})',
+                    )
+                )
 
     # From the newest to the oldest, as on the CV.
     useful = [item for item in current["experiences"] if item["id"] in related]
@@ -110,22 +117,32 @@ def shorter_versions(
             break
         current["experiences"].pop()
         keep(
-            f"expérience {oldest['intitule']} chez {oldest['entreprise']}, terminée "
-            f"il y a plus de {OLD_YEARS} ans"
+            tr(
+                f"expérience {oldest['intitule']} chez {oldest['entreprise']}, terminée "
+                f"il y a plus de {OLD_YEARS} ans",
+                f"position {oldest['intitule']} at {oldest['entreprise']}, ended more "
+                f"than {OLD_YEARS} years ago",
+            )
         )
     cut_points(useful, MIN_RELATED_BULLETS)
     cut_points(useful[RECENT_RELATED:], MIN_BULLETS)
     skills = current["competences"]
     while len(skills) > MIN_SKILL_LINES:
         practices = skills[-1]["categorie"] in PRACTICES.values()
-        keep(f"compétences « {skills.pop(-2 if practices else -1)['categorie']} »")
+        name = skills.pop(-2 if practices else -1)["categorie"]
+        keep(tr(f"compétences « {name} »", f'skills "{name}"'))
     return versions
 
 
 def _too_long(where: str, text: str, limit: int) -> list[str]:
     if len(text) <= limit:
         return []
-    return [f"{where} : {len(text)} caractères, vise {limit}"]
+    return [
+        tr(
+            f"{where} : {len(text)} caractères, vise {limit}",
+            f"{where}: {len(text)} characters, aim at {limit}",
+        )
+    ]
 
 
 def points_to_shorten(content: dict[str, Any]) -> list[str]:
@@ -139,7 +156,12 @@ def points_to_shorten(content: dict[str, Any]) -> list[str]:
         for item in content["experiences"]
         for point in item["points"]
         for line in _too_long(
-            f"experiences, {item['id']}, « {point[:40]}… »", point, POINT_LENGTH
+            tr(
+                f"experiences, {item['id']}, « {point[:40]}… »",
+                f'experiences, {item["id"]}, "{point[:40]}…"',
+            ),
+            point,
+            POINT_LENGTH,
         )
     ]
 
@@ -156,7 +178,7 @@ def texts_to_shorten(shortest: dict[str, Any]) -> list[str]:
     found += points_to_shorten(shortest)
     for item in shortest["competences"]:
         found += _too_long(
-            f"skills, « {item['categorie']} »",
+            tr(f"skills, « {item['categorie']} »", f'skills, "{item["categorie"]}"'),
             f"{item['categorie']} : {item['liste']}",
             LINE_LENGTH,
         )

@@ -185,6 +185,22 @@ def test_a_choice_is_read_in_both_languages():
 
 # The modules whose texts exist in both languages. The other ones follow (#55).
 TRANSLATED = [
+    "cv_content.py",
+    "document_checks.py",
+    "generate_documents.py",
+    "letter_content.py",
+    "letter_rules.py",
+    "offer_analysis.py",
+    "offer_facts.py",
+    "offer_page.py",
+    "offer_proofs.py",
+    "offer_report.py",
+    "page_fit.py",
+    "pdf_export.py",
+    "read_profile.py",
+    "readiness.py",
+    "scoring.py",
+    "work_files.py",
     "entries_reader.py",
     "entries_writer.py",
     "fact_checks.py",
@@ -212,6 +228,23 @@ VALUES = {
     "Avancé",
     # The answer to question 11, saved with its French word.
     "les deux",
+    "indifférent",
+    "centre d'intérêt",
+    # The fixed words of a CV, which follow the language of the offer.
+    "présent",
+    "Bénévolat",
+    "Centres d'intérêt",
+    "Français",
+    "Néerlandais",
+    "Hébreu",
+    "Coréen",
+    "français",
+    # A word of the offer, and the signs around a quote.
+    "Télétravail complet",
+    "une",
+    "(?:ans?|années?|years?|yrs?)",
+    ' "«».…',
+    '«" ',
 }
 
 

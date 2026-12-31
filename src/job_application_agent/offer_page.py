@@ -30,8 +30,6 @@ Only one page is read, at the request of the user, and only if the
 LinkedIn and Indeed are never read: their terms of use forbid it. These pages, the ones that need a
 browser and the ones that refuse the download end with the same advice:
 paste the text.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
@@ -48,6 +46,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.language import Text, tr, use_interface_language
 from job_application_agent.offer_links import clean_url
 from job_application_agent.paths import (
     OFFER_HIDDEN_PATH,
@@ -67,7 +66,10 @@ MAX_URL_LENGTH = 500
 # Below, the page only holds menus or an error message.
 MIN_CHARACTERS = 600
 
-ADVICE = "Colle le texte de l'offre à la place (Ctrl+A, Ctrl+C sur la page)."
+ADVICE = Text(
+    "Colle le texte de l'offre à la place (Ctrl+A, Ctrl+C sur la page).",
+    "Paste the text of the offer instead (Ctrl+A, Ctrl+C on the page).",
+)
 
 SKIPPED_TAGS = {"script", "style", "noscript", "template", "svg", "nav", "footer"}
 BLOCK_TAGS = {
@@ -308,10 +310,20 @@ def check_url(url: str) -> str:
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     if parts.scheme not in ("http", "https") or not host:
-        raise PageError(f"Ce n'est pas un lien valide : {url}")
+        raise PageError(
+            tr(
+                f"Ce n'est pas un lien valide : {url}",
+                f"This is not a valid link: {url}",
+            )
+        )
     for site in FORBIDDEN_SITES:
         if host == site or host.endswith(f".{site}"):
-            raise PageError(f"{site} interdit la lecture automatique. {ADVICE}")
+            raise PageError(
+                tr(
+                    f"{site} interdit la lecture automatique. {ADVICE}",
+                    f"{site} forbids automatic reading. {ADVICE}",
+                )
+            )
     return quote(url, safe="%/:=&?~#+!$,;'@()*[]")
 
 
@@ -325,11 +337,20 @@ def offer_url(text: str) -> str:
         url = clean_url(text)
         ready = check_url(url)
     except ValueError:
-        raise PageError(f"Ce n'est pas un lien valide : {text.strip()}") from None
+        raise PageError(
+            tr(
+                f"Ce n'est pas un lien valide : {text.strip()}",
+                f"This is not a valid link: {text.strip()}",
+            )
+        ) from None
     if len(url) > MAX_URL_LENGTH:
         raise PageError(
-            f"Ce lien est trop long pour une offre ({len(url)} caractères, "
-            f"{MAX_URL_LENGTH} au plus) : il n'a pas été ouvert. {ADVICE}"
+            tr(
+                f"Ce lien est trop long pour une offre ({len(url)} caractères, "
+                f"{MAX_URL_LENGTH} au plus) : il n'a pas été ouvert. {ADVICE}",
+                f"This link is too long for an offer ({len(url)} characters, "
+                f"{MAX_URL_LENGTH} at most): it was not opened. {ADVICE}",
+            )
         )
     return ready
 
@@ -349,13 +370,27 @@ def check_robots(url: str) -> None:
     except urllib.error.HTTPError as error:
         if error.code < 500:
             return
-        raise PageError(f"Le site ne répond pas ({error}). {ADVICE}") from None
+        raise PageError(
+            tr(
+                f"Le site ne répond pas ({error}). {ADVICE}",
+                f"The site does not answer ({error}). {ADVICE}",
+            )
+        ) from None
     except (OSError, http.client.HTTPException, ValueError) as error:
-        raise PageError(f"Le site ne répond pas ({error}). {ADVICE}") from None
+        raise PageError(
+            tr(
+                f"Le site ne répond pas ({error}). {ADVICE}",
+                f"The site does not answer ({error}). {ADVICE}",
+            )
+        ) from None
     if not is_allowed(robots, PROGRAM, url):
         raise PageError(
-            f"{parts.hostname} interdit la lecture automatique de cette page "
-            f"(robots.txt). {ADVICE}"
+            tr(
+                f"{parts.hostname} interdit la lecture automatique de cette page "
+                f"(robots.txt). {ADVICE}",
+                f"{parts.hostname} forbids the automatic reading of this page "
+                f"(robots.txt). {ADVICE}",
+            )
         )
 
 
@@ -379,9 +414,19 @@ def download(url: str) -> str:
             kind = response.headers.get_content_type()
             charset = response.headers.get_content_charset()
     except (OSError, http.client.HTTPException, ValueError) as error:
-        raise PageError(f"La page n'a pas pu être lue ({error}). {ADVICE}") from None
+        raise PageError(
+            tr(
+                f"La page n'a pas pu être lue ({error}). {ADVICE}",
+                f"The page could not be read ({error}). {ADVICE}",
+            )
+        ) from None
     if kind not in ("text/html", "application/xhtml+xml"):
-        raise PageError(f"Ce lien n'est pas une page web ({kind}). {ADVICE}")
+        raise PageError(
+            tr(
+                f"Ce lien n'est pas une page web ({kind}). {ADVICE}",
+                f"This link is not a web page ({kind}). {ADVICE}",
+            )
+        )
     if charset is None:
         declared = re.search(rb"charset=[\"']?([\w-]+)", content[:2048])
         charset = declared[1].decode("ascii") if declared else "utf-8"
@@ -402,7 +447,10 @@ def offer_text(page: str) -> tuple[str, bool]:
     text = tidy(without_invisible("".join(reader.parts)))
     if len(text) < MIN_CHARACTERS:
         raise PageError(
-            f"La page ne contient pas le texte de l'offre sans navigateur. {ADVICE}"
+            tr(
+                f"La page ne contient pas le texte de l'offre sans navigateur. {ADVICE}",
+                f"The page does not hold the text of the offer without a browser. {ADVICE}",
+            )
         )
     return text, False
 
@@ -410,9 +458,13 @@ def offer_text(page: str) -> tuple[str, bool]:
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="fetch-offer",
-        description=f"Lit la page du lien écrit dans {OFFER_URL_PATH.as_posix()}.",
+        description=tr(
+            f"Lit la page du lien écrit dans {OFFER_URL_PATH.as_posix()}.",
+            f"Reads the page of the link written in {OFFER_URL_PATH.as_posix()}.",
+        ),
     )
     parser.parse_args(argv)
     # The text of another offer must never be used if this one fails.
@@ -420,7 +472,10 @@ def main(argv: list[str] | None = None) -> int:
     OFFER_HIDDEN_PATH.unlink(missing_ok=True)
     try:
         if not OFFER_URL_PATH.is_file():
-            raise PageError(f"Fichier introuvable : {OFFER_URL_PATH.as_posix()}")
+            path = OFFER_URL_PATH.as_posix()
+            raise PageError(
+                tr(f"Fichier introuvable : {path}", f"File not found: {path}")
+            )
         url = OFFER_URL_PATH.read_text(encoding="utf-8-sig")
         page = download(offer_url(url))
         text, alone = offer_text(page)
@@ -428,16 +483,27 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     OFFER_PATH.write_text(text + "\n", encoding="utf-8")
-    found = "Offre lue, seule" if alone else "Page entière lue, à trier"
-    print(f"{found} : {len(text)} caractères dans {OFFER_PATH.as_posix()}")
+    if alone:
+        found = tr("Offre lue, seule", "Offer read, alone")
+    else:
+        found = tr("Page entière lue, à trier", "Whole page read, to sort out")
+    path = OFFER_PATH.as_posix()
+    print(
+        tr(
+            f"{found} : {len(text)} caractères dans {path}",
+            f"{found}: {len(text)} characters in {path}",
+        )
+    )
     # The description of a `JobPosting` block is a page of its own.
     blocks = job_postings(read_html(page).data_blocks)
     sources = [page, *(html.unescape(block["description"]) for block in blocks)]
     messages = list(dict.fromkeys(m for item in sources for m in messages_to_ai(item)))
     if messages:
         OFFER_HIDDEN_PATH.write_text("\n".join(messages) + "\n", encoding="utf-8")
-        print("Message caché destiné aux IA :")
-        print("\n".join(f"- « {message} »" for message in messages))
+        print(tr("Message caché destiné aux IA :", "Hidden message for AIs:"))
+        print(
+            "\n".join(tr(f"- « {message} »", f'- "{message}"') for message in messages)
+        )
     return 0
 
 

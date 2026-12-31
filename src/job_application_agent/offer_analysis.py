@@ -22,8 +22,8 @@ link, the same company and title with almost the same words are the same offer.
 Without a decision, its
 folder is updated. With one, `--again` is needed to analyse it once more.
 
-No AI is called here. Messages are in French for now. English texts are
-tracked in #55.
+No AI is called here. The analysis keeps the interface language of its day
+(`interface_language`), so that its report is never written in two (#55).
 """
 
 import argparse
@@ -35,6 +35,11 @@ from typing import Any
 
 from job_application_agent.console import use_utf8_output
 from job_application_agent.init_profile import write_json
+from job_application_agent.language import (
+    current_language,
+    tr,
+    use_interface_language,
+)
 from job_application_agent.offer_facts import STOP_REASONS, alerts, check_offer_facts
 from job_application_agent.offer_links import clean_url, same_offer
 from job_application_agent.offer_report import (
@@ -74,7 +79,8 @@ from job_application_agent.write_profile import WriteError, read_json
 
 # 2: the score holds the version of its grid, `unproven` and `outside` (#117).
 # 3: `evidence`, `report`, and the name of the entry of each strength (#101).
-SCHEMA_VERSION = 3
+# 4: `interface_language`, the one of its texts (#55).
+SCHEMA_VERSION = 4
 # Two copies of one offer share almost every word; two offers of one company
 # share its presentation, but not their missions and requirements.
 SAME_OFFER_LIKENESS = 0.8
@@ -98,7 +104,7 @@ def find_gaps(
     gaps = [
         {
             "type": "skill",
-            "gap": " ou ".join(skill["names"]),
+            "gap": tr(" ou ", " or ").join(skill["names"]),
             "level": skill["level"],
             "profile": None,
         }
@@ -146,6 +152,7 @@ def build_analysis(
     return {
         "schema_version": SCHEMA_VERSION,
         "analysed_on": today.isoformat(),
+        "interface_language": current_language(),
         "title": facts["title"],
         "company": facts["company"],
         "url": facts["url"],
@@ -177,62 +184,106 @@ def build_analysis(
 
 def render_analysis(analysis: dict[str, Any], folder: Path) -> str:
     """The analysis in Markdown, shown by the skill as it is."""
-    company = analysis["company"] or "entreprise non précisée"
+    company = analysis["company"] or tr("entreprise non précisée", "company not given")
     lines = [f"## {analysis['title']} · {company}", ""]
     if analysis["stop"]:
         reason = STOP_REASONS[analysis["stop"]]
-        lines += [f"**Analyse arrêtée** : {reason}.", ""]
-        lines += ["Ni CV ni lettre ne seront générés pour cette offre.", ""]
+        lines += [
+            tr(f"**Analyse arrêtée** : {reason}.", f"**Analysis stopped**: {reason}."),
+            "",
+            tr(
+                "Ni CV ni lettre ne seront générés pour cette offre.",
+                "No CV and no letter will be created for this offer.",
+            ),
+            "",
+        ]
     else:
         score = analysis["score"]
         if score["total"] is None:
             lines += [
-                "**Correspondance avec l'offre : non calculée**",
+                tr(
+                    "**Correspondance avec l'offre : non calculée**",
+                    "**Match with the offer: not computed**",
+                ),
                 "",
-                "L'offre ne cite aucune compétence à comparer avec ton profil.",
+                tr(
+                    "L'offre ne cite aucune compétence à comparer avec ton profil.",
+                    "The offer names no skill to compare with your profile.",
+                ),
                 "",
             ]
         else:
             lines += [
-                f"**Correspondance avec l'offre : {score['total']}/100**",
+                tr(
+                    f"**Correspondance avec l'offre : {score['total']}/100**",
+                    f"**Match with the offer: {score['total']}/100**",
+                ),
                 "",
-                SCORE_MEANING,
+                str(SCORE_MEANING),
                 "",
             ]
         lines += score_table(score)
-        lines += bullets("Hors de la note", outside_items(score))
+        lines += bullets(
+            tr("Hors de la note", "Beside the score"), outside_items(score)
+        )
     lines += bullets(
-        "Points forts", [strength_text(item) for item in analysis["strengths"]]
+        tr("Points forts", "Strengths"),
+        [strength_text(item) for item in analysis["strengths"]],
     )
-    lines += bullets("Écarts", [gap_text(gap) for gap in analysis["gaps"]])
+    lines += bullets(tr("Écarts", "Gaps"), [gap_text(gap) for gap in analysis["gaps"]])
     if any(gap["type"] == "skill" for gap in analysis["gaps"]):
         lines += [
             (
-                "Tu as déjà l'une de ces compétences ? Ajoute-la dans la section 6 de "
-                "`user_data/profil.md`, puis relance l'analyse : elle comptera."
+                tr(
+                    "Tu as déjà l'une de ces compétences ? Ajoute-la dans la section 6 de "
+                    "`user_data/profil.md`, puis relance l'analyse : elle comptera.",
+                    "Do you already have one of these skills? Add it in section 6 of "
+                    "`user_data/profil.md`, then run the analysis again: it will count.",
+                )
             ),
             "",
         ]
     unproven = analysis["score"]["unproven"] if analysis["score"] else []
     if unproven:
-        lines += bullets("Compétences à prouver", unproven)
+        lines += bullets(tr("Compétences à prouver", "Skills to prove"), unproven)
         lines += [
             (
-                "Aucune expérience ni aucun projet n'en parle, donc elles comptent "
-                "moins. Si tu les as vraiment utilisées, écris où dans "
-                "`user_data/experiences.md` ou `user_data/projets.md`, puis relance "
-                "l'analyse."
+                tr(
+                    "Aucune expérience ni aucun projet n'en parle, donc elles comptent "
+                    "moins. Si tu les as vraiment utilisées, écris où dans "
+                    "`user_data/experiences.md` ou `user_data/projets.md`, puis relance "
+                    "l'analyse.",
+                    "No position and no project speaks about them, so they count less. If you "
+                    "really used them, write where in `user_data/experiences.md` or "
+                    "`user_data/projets.md`, then run the analysis again.",
+                )
             ),
             "",
         ]
-    lines += bullets("Alertes, sans effet sur la note", analysis["alerts"])
+    lines += bullets(
+        tr("Alertes, sans effet sur la note", "Alerts, with no effect on the score"),
+        analysis["alerts"],
+    )
     if analysis["message_to_ai"]:
-        lines += ["**L'offre contient un message pour les IA**", ""]
+        lines += [
+            tr(
+                "**L'offre contient un message pour les IA**",
+                "**The offer holds a message for AIs**",
+            ),
+            "",
+        ]
         lines += message_lines(analysis)
     if analysis.get("report"):
         report = (folder / analysis["report"]["file"]).as_posix()
-        lines += [f"Analyse complète, à relire avant un entretien : {report}", ""]
-    return "\n".join([*lines, f"Dossier : {folder.as_posix()}"])
+        lines += [
+            tr(
+                f"Analyse complète, à relire avant un entretien : {report}",
+                f"Full analysis, to read again before an interview: {report}",
+            ),
+            "",
+        ]
+    path = folder.as_posix()
+    return "\n".join([*lines, tr(f"Dossier : {path}", f"Folder: {path}")])
 
 
 # --- The folder of the application --------------------------------------------
@@ -313,9 +364,14 @@ def choose_folder(offer: str, facts: dict[str, Any], today: date, again: bool) -
     if again:
         return application_folder(facts["company"], today)
     raise AnalysisError(
-        f"Cette offre est déjà analysée dans {folder.as_posix()} (décision du "
-        f"{decision['date']} : {DECISIONS[decision['choice']]}). Pour l'analyser à "
-        "nouveau dans un autre dossier, ajoute --again."
+        tr(
+            f"Cette offre est déjà analysée dans {folder.as_posix()} (décision du "
+            f"{decision['date']} : {DECISIONS[decision['choice']]}). Pour l'analyser à "
+            "nouveau dans un autre dossier, ajoute --again.",
+            f"This offer is already analyzed in {folder.as_posix()} (decision of "
+            f"{decision['date']}: {DECISIONS[decision['choice']]}). To analyze it again in "
+            "another folder, add --again.",
+        )
     )
 
 
@@ -323,13 +379,26 @@ def read_offer(path: Path = OFFER_PATH) -> str:
     try:
         offer = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
-        raise AnalysisError(f"Fichier introuvable : {path.as_posix()}") from None
+        raise AnalysisError(
+            tr(
+                f"Fichier introuvable : {path.as_posix()}",
+                f"File not found: {path.as_posix()}",
+            )
+        ) from None
     except UnicodeDecodeError:
         raise AnalysisError(
-            f"{path.as_posix()} : fichier illisible. Enregistre-le en UTF-8."
+            tr(
+                f"{path.as_posix()} : fichier illisible. Enregistre-le en UTF-8.",
+                f"{path.as_posix()}: unreadable file. Save it in UTF-8.",
+            )
         ) from None
     if not offer.strip():
-        raise AnalysisError(f"Le texte de l'offre est vide : {path.as_posix()}")
+        raise AnalysisError(
+            tr(
+                f"Le texte de l'offre est vide : {path.as_posix()}",
+                f"The text of the offer is empty: {path.as_posix()}",
+            )
+        )
     return offer
 
 
@@ -337,8 +406,12 @@ def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
     """Check the facts, then write the folder of the application."""
     if not PROFILE_PATH.is_file():
         raise AnalysisError(
-            f"{PROFILE_PATH.as_posix()} introuvable : lance d'abord "
-            "« uv run read-profile »."
+            tr(
+                f"{PROFILE_PATH.as_posix()} introuvable : lance d'abord "
+                "« uv run read-profile ».",
+                f"{PROFILE_PATH.as_posix()} not found: run "
+                '"uv run read-profile" first.',
+            )
         )
     profile, offer = read_json(PROFILE_PATH), read_offer()
     facts = read_json(OFFER_FACTS_PATH)
@@ -349,7 +422,10 @@ def analyse(again: bool, today: date) -> tuple[dict[str, Any], Path]:
     if problems:
         listed = "\n".join(f"- {problem}" for problem in problems)
         raise AnalysisError(
-            f"Faits à corriger dans {OFFER_FACTS_PATH.as_posix()} :\n{listed}"
+            tr(
+                f"Faits à corriger dans {OFFER_FACTS_PATH.as_posix()} :\n{listed}",
+                f"Facts to correct in {OFFER_FACTS_PATH.as_posix()}:\n{listed}",
+            )
         )
     analysis = build_analysis(facts, profile, offer, load_grid(), today)
     folder = choose_folder(offer, facts, today, again)
@@ -372,7 +448,11 @@ def save_analysis(analysis: dict[str, Any], folder: Path) -> None:
     try:
         report = save_report(analysis, folder, analysis.get("report"))
     except (OSError, UnicodeDecodeError) as error:
-        print(f"Analyse complète non mise à jour : {error}", file=sys.stderr)
+        message = tr(
+            f"Analyse complète non mise à jour : {error}",
+            f"Full analysis not updated: {error}",
+        )
+        print(message, file=sys.stderr)
         return
     write_json(analysis | {"report": report}, path)
 
@@ -386,17 +466,29 @@ def decide(folder: Path, choice: str, reason: str | None, today: date) -> None:
     inside = folder.resolve().parent == APPLICATIONS_FOLDER.resolve()
     if not inside or not path.is_file():
         raise AnalysisError(
-            f"Aucune analyse dans {folder.as_posix()}. Donne un dossier de "
-            f"{APPLICATIONS_FOLDER.as_posix()}/."
+            tr(
+                f"Aucune analyse dans {folder.as_posix()}. Donne un dossier de "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+                f"No analysis in {folder.as_posix()}. Give a folder of "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+            )
         )
     analysis = read_json(path)
     if choice == "apply":
         if analysis["stop"]:
             raise AnalysisError(
-                f"Impossible de postuler : {STOP_REASONS[analysis['stop']]}."
+                tr(
+                    f"Impossible de postuler : {STOP_REASONS[analysis['stop']]}.",
+                    f"You cannot apply: {STOP_REASONS[analysis['stop']]}.",
+                )
             )
         if reason:
-            raise AnalysisError("--reason ne sert que pour écarter une offre.")
+            raise AnalysisError(
+                tr(
+                    "--reason ne sert que pour écarter une offre.",
+                    "--reason is only used to discard an offer.",
+                )
+            )
     analysis["decision"] = {
         "choice": choice,
         "date": today.isoformat(),
@@ -415,14 +507,21 @@ def today_here() -> date:
 def main(argv: list[str] | None = None) -> int:
     """Run `analyse-offer` and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="analyse-offer",
-        description="Note une offre et crée son dossier de candidature.",
+        description=tr(
+            "Note une offre et crée son dossier de candidature.",
+            "Scores an offer and creates the folder of its application.",
+        ),
     )
     parser.add_argument(
         "--again",
         action="store_true",
-        help="analyse à nouveau une offre déjà décidée, dans un autre dossier",
+        help=tr(
+            "analyse à nouveau une offre déjà décidée, dans un autre dossier",
+            "analyzes again an offer already decided, in another folder",
+        ),
     )
     args = parser.parse_args(argv)
     try:
@@ -437,18 +536,31 @@ def main(argv: list[str] | None = None) -> int:
 def main_decide(argv: list[str] | None = None) -> int:
     """Run `decide-offer` and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="decide-offer",
-        description="Note ta décision dans l'analyse d'une offre.",
+        description=tr(
+            "Note ta décision dans l'analyse d'une offre.",
+            "Writes your decision in the analysis of an offer.",
+        ),
     )
-    parser.add_argument("folder", type=Path, help="dossier de la candidature")
     parser.add_argument(
-        "choice", choices=list(DECISIONS), help="apply : postuler ; discard : écarter"
+        "folder",
+        type=Path,
+        help=tr("dossier de la candidature", "folder of the application"),
+    )
+    parser.add_argument(
+        "choice",
+        choices=list(DECISIONS),
+        help=tr("apply : postuler ; discard : écarter", "apply or discard"),
     )
     parser.add_argument(
         "--reason",
         choices=list(DISCARD_REASONS),
-        help="raison pour écarter l'offre (facultative)",
+        help=tr(
+            "raison pour écarter l'offre (facultative)",
+            "reason to discard the offer (optional)",
+        ),
     )
     args = parser.parse_args(argv)
     try:
@@ -458,8 +570,12 @@ def main_decide(argv: list[str] | None = None) -> int:
         return 1
     reason = f" ({DISCARD_REASONS[args.reason]})" if args.reason else ""
     print(
-        f"Décision notée : {DECISIONS[args.choice]}{reason}. "
-        f"Dossier : {args.folder.as_posix()}"
+        tr(
+            f"Décision notée : {DECISIONS[args.choice]}{reason}. "
+            f"Dossier : {args.folder.as_posix()}",
+            f"Decision saved: {DECISIONS[args.choice]}{reason}. "
+            f"Folder: {args.folder.as_posix()}",
+        )
     )
     return 0
 

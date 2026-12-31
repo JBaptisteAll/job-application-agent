@@ -10,9 +10,9 @@ from test_cv_content import ANALYSIS, CHOICES, PROFILE
 from job_application_agent.cover_letter import render_cover_letter
 from job_application_agent.cv_content import build_cv
 from job_application_agent.letter_content import build_letter, date_place
-from job_application_agent.letter_rules import DEFAULT_RULES_PATH, parse_rules
+from job_application_agent.letter_rules import DEFAULT_RULES_PATHS, parse_rules
 
-RULES = parse_rules(DEFAULT_RULES_PATH.read_text(encoding="utf-8"))
+RULES = parse_rules(DEFAULT_RULES_PATHS["fr"].read_text(encoding="utf-8"))
 OFFER = """\
 Data Analyst (H/F) - Exemple Voyages, Villeurbanne
 Nos 25 agences suivent leurs ventes en SQL et Snowflake.
@@ -292,7 +292,8 @@ def test_the_names_of_the_application_are_not_questions():
 
 def test_an_own_rule_does_not_make_a_tool_known():
     rules = parse_rules(
-        DEFAULT_RULES_PATH.read_text(encoding="utf-8") + "\n- Ne parle pas de Kafka.\n"
+        DEFAULT_RULES_PATHS["fr"].read_text(encoding="utf-8")
+        + "\n- Ne parle pas de Kafka.\n"
     )
     result = build({"body": ["Mes ventes passent par Kafka."]}, rules=rules)
     assert "« Kafka »" in result.notes[0]
