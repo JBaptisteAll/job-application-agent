@@ -12,8 +12,8 @@ This repository is public. Nothing about a real person is published, except what
    uv run find-personal-data --repository
    ```
 
-   It searches your name, email, phone, LinkedIn and portfolio links, companies, schools and projects. It runs on your computer, without AI, and shows only the kind of the values found, never the values.
-2. **Run the hooks on every file:** `uvx pre-commit run --all-files`. They look for secrets and refuse the files below.
+   It searches your name, email, phone, LinkedIn and portfolio links, companies, schools and projects. It runs on your computer, without AI, and shows only the kind of the values found, never the values. It cannot read images: open the ones it lists.
+2. **Run the hooks on every file:** `uvx pre-commit run --all-files`. They look for secrets and refuse the files below. On `main`, « Forbid commits on main » fails: this is normal, nothing is being committed.
 3. **Read again what a command cannot judge** in the examples of the documentation, the comments and the tests: a sentence copied from a real offer, the name of a company you applied to, the name of another person.
 4. **Read again the issues and the pull requests** written since the last release. They are public, with their former versions: a name removed later stays visible in the history of the text.
 
@@ -47,6 +47,13 @@ Every other person, company, school, offer and project is invented. Use the ones
 | Short sentences of real offers, and names of companies | Replaced |
 
 **The history was not rewritten.** What was replaced in the files was already public, on the profile of its owner or in job offers, and GitHub keeps the commits of the pull requests anyway. Rewriting would break every link without hiding anything.
+
+## Search of 31 December 2026, for version 1.0.0
+
+| Searched | Result |
+| --- | --- |
+| The 192 files of the repository, with the real profile of the author | Nothing found |
+| The 4 images of `docs/images/`, opened one by one | Only Camille Exemple |
 
 ## If something personal was published
 

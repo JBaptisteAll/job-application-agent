@@ -48,7 +48,7 @@ wheels = [
 
 [[package]]
 name = "job-application-agent"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "docxtpl" },

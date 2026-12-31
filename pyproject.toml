@@ -1,6 +1,6 @@
 [project]
 name = "job-application-agent"
-version = "0.1.0"
+version = "1.0.0"
 description = "Generates CVs and cover letters tailored to each job offer from a LinkedIn archive, with human review."
 readme = "README.md"
 license = "MIT"
