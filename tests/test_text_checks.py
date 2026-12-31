@@ -464,3 +464,58 @@ def test_check_texts_reads_the_style_sources(tmp_path, monkeypatch, capsys):
     (WORK / "style_sources.json").write_text(json.dumps(STYLE), encoding="utf-8")
     assert main(["--final"]) == 0
     assert "style_portrait : rubrique(s) manquante(s)" in capsys.readouterr().out
+
+
+# --- The education (issue #136) -----------------------------------------------
+
+
+ANSWERS = {"education_fields": [{"school": "École Exemple", "field": "Statistiques"}]}
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({}, []),
+        ({"degree_en": ""}, ["- École Exemple · degree_en : texte manquant"]),
+        ({"field_fr": None}, ["- École Exemple · field_fr : texte manquant"]),
+        (
+            {"degree_fr": "Licence de statistiques"},
+            [
+                (
+                    "- École Exemple · degree : une des deux versions doit être "
+                    "« Licence Statistiques », sans changement"
+                )
+            ],
+        ),
+        # A level that the archive does not give.
+        (
+            {"degree_en": "Bachelor's Degree, EQF level 6 (Licence Statistiques)"},
+            ["- École Exemple · degree_en : chiffres absents de l'archive : 6"],
+        ),
+    ],
+)
+def test_the_degree_and_the_field_have_two_versions(profile, ai, change, expected):
+    ai["education"][0] |= change
+    assert messages(check_texts(profile, ai, answers=ANSWERS)) == expected
+
+
+@pytest.mark.parametrize("field", ["[INVISIBLE]", "[INCOMPLETE]"])
+def test_a_field_not_given_expects_no_translation(profile, ai, field):
+    ai["education"][0] |= {"field_fr": None, "field_en": None}
+    answers = {"education_fields": [{"school": "École Exemple", "field": field}]}
+    assert messages(check_texts(profile, ai, answers=answers)) == []
+
+
+@pytest.mark.parametrize(
+    "education",
+    [
+        "Licence",
+        ["Licence"],
+        [{"school": "École Exemple", "degree": "Master"}],
+        [{"school": "École Exemple", "degree": "Licence Statistiques", "field_en": 3}],
+    ],
+)
+def test_a_wrong_education_is_blocking(profile, ai, education):
+    ai["education"] = education
+    problems = check_texts(profile, ai, answers=ANSWERS)
+    assert problems and all(problem.blocking for problem in problems)

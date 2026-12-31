@@ -51,6 +51,12 @@ def test_only_the_missing_and_the_changed_pdf_are_created(folder, capsys):
     assert capsys.readouterr().out == "LM_Camille_Martin.pdf créé.\n"
 
 
+def test_a_letter_in_english_is_found(folder, capsys):
+    (folder / "Cover_Letter_Camille_Martin.docx").write_bytes(b"word")
+    assert main([str(folder)]) == 0
+    assert "Cover_Letter_Camille_Martin.pdf créé." in capsys.readouterr().out
+
+
 def test_a_document_of_several_pages_is_flagged(folder, capsys, monkeypatch):
     monkeypatch.setattr(pdf_export.subprocess, "run", fake_soffice(pages=2))
     main([str(folder)])

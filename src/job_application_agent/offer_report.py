@@ -191,9 +191,17 @@ def build_evidence(
         "remote_wanted": profile["search"]["remote"],
         "contracts_wanted": profile["search"]["contract_types"] or [],
         "degrees": [
-            item["degree"] for item in profile.get("education") or [] if item["degree"]
+            degree
+            for item in profile.get("education") or []
+            if (degree := degree_name(item))
         ],
     }
+
+
+def degree_name(entry: dict[str, Any]) -> str | None:
+    """The degree in the interface language, or the version that exists."""
+    keys = [f"degree_{current_language()}", "degree_fr", "degree_en"]
+    return next((entry[key] for key in keys if entry.get(key)), None)
 
 
 # --- Text helpers, shared with the screen -------------------------------------

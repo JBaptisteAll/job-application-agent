@@ -30,7 +30,7 @@ KNOWN_PLACES = [
     Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
     Path("/Applications/LibreOffice.app/Contents/MacOS/soffice"),
 ]
-DOCUMENTS = ("CV_*.docx", "LM_*.docx")
+DOCUMENTS = ("CV_*.docx", "LM_*.docx", "Cover_Letter_*.docx")
 
 
 class PdfError(Exception):

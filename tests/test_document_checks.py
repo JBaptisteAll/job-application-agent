@@ -142,3 +142,38 @@ def test_all_texts_reads_lists_and_objects():
     assert all_texts({"a": "un", "b": ["deux", {"c": "trois"}, None, 4]}) == (
         "un\ndeux\ntrois"
     )
+
+
+@pytest.mark.parametrize(
+    ("offer", "text"),
+    [
+        (["APIs", "webhooks"], "I connect systems with APIs"),
+        (["APIs"], "I connect systems with APIs"),
+        (["API"], "I call an API"),
+        # The profile holds the plural.
+        (["Data Pipeline"], "I built a data pipeline"),
+    ],
+)
+def test_a_plural_is_the_same_skill(offer, text):
+    skills = [
+        {"skill_fr": "API", "skill_en": "API"},
+        {"skill_fr": "Pipelines de données", "skill_en": "Data Pipelines"},
+    ]
+    facts = {"skills": [{"names": offer, "profile_skill": None}]}
+    source = "Un script appelle une API. Data Pipelines."
+    assert unknown_skills(text, source, skill_names({"skills": skills}, facts)) == []
+
+
+def test_another_skill_of_the_choice_is_still_unknown():
+    profile = {"skills": [{"skill_fr": "API", "skill_en": "API"}]}
+    facts = {"skills": [{"names": ["APIs", "webhooks"], "profile_skill": "API"}]}
+    names = skill_names(profile, facts)
+    assert unknown_skills("APIs and webhooks", "une API", names) == ["webhooks"]
+
+
+@pytest.mark.parametrize("names", [("SAS", "SA"), ("JS", "J"), ("AWS", "AW")])
+def test_a_short_name_is_never_a_plural(names):
+    held, asked = names
+    profile = {"skills": [{"skill_fr": held, "skill_en": held}]}
+    facts = {"skills": [{"names": [asked], "profile_skill": None}]}
+    assert list(skill_names(profile, facts)) == [held, asked]

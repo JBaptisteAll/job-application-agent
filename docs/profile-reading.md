@@ -83,7 +83,7 @@ Every key is always there: a missing value is `null`, a missing list is `[]`. Da
 | `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url`, and `hidden_links`: the list of these three links marked `[INVISIBLE]`, so that a choice of the user is not taken for a missing value (#123) |
 | `search` | `target_roles` and `contract_types` (lists), `remote`, `availability`, `long_term_ambition`, `not_wanted`, `search_zones` (list of `zone`, `cv_location`) |
 | `positioning` | `summary`, `strengths_fr`, `strengths_en` |
-| `education` | List of `school`, `degree`, `field`, `start`, `end`, `details` |
+| `education` | List of `school`, `degree_fr`, `degree_en`, `field_fr`, `field_en`, `start`, `end`, `details` |
 | `skills` | List of `skill_fr`, `skill_en`, `featured` (`true`, `false`, or `null` when not understood) |
 | `certifications` | List of `certification`, `authority`, `certification_date`, `url` |
 | `languages` | List of `language`, `proficiency_fr`, `proficiency_en` |

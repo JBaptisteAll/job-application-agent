@@ -149,10 +149,13 @@ Voir [`experiences.md`](experiences.md).
 
 | Field | Source | Notes |
 | --- | --- | --- |
-| École, Diplôme | `Education.csv` | |
-| Domaine | user | Not in the archive |
+| École | `Education.csv` | |
+| Diplôme (FR), Diplôme (EN) | `Education.csv`, or ai | One of them is the archive name, unchanged. The AI writes the other one, and the English version of a French degree keeps its French name in brackets (#136) |
+| Domaine (FR), Domaine (EN) | user, or ai | Not in the archive: the answer to question 10, and its translation by the AI |
 | Début, Fin | `Education.csv` | Often missing in the archive |
 | Détails | `Education.csv` (Notes, Activities) | Optional |
+
+A profile written before #136 has one line only, `Diplôme` and `Domaine`. It is read as the French version. An English CV then shows this version, and the summary asks the user to add the line `Diplôme (EN)`.
 
 ### 6. Compétences
 

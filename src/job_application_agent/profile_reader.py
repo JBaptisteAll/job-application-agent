@@ -106,7 +106,16 @@ SEARCH_FIELDS = [
 LIST_FIELDS = ["target_roles", "contract_types"]
 ZONE_COLUMNS = ["zone", "cv_location"]
 POSITIONING_BLOCKS = ["summary", "strengths_fr", "strengths_en"]
-EDUCATION_FIELDS = ["school", "degree", "field", "start", "end", "details"]
+EDUCATION_FIELDS = [
+    "school",
+    "degree_fr",
+    "degree_en",
+    "field_fr",
+    "field_en",
+    "start",
+    "end",
+    "details",
+]
 VOLUNTEERING_FIELDS = [
     "organization",
     "role",

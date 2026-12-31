@@ -42,9 +42,10 @@ from job_application_agent.language import (
     FRENCH,
     Text,
     as_language,
+    current_language,
     tr,
 )
-from job_application_agent.markers import NONE, TO_COMPLETE, is_none
+from job_application_agent.markers import NONE, TO_COMPLETE, is_empty, is_none
 
 SCHEMA_VERSION = 1
 
@@ -195,6 +196,32 @@ def block(key: str, text: Any, source: str, level: str = "###") -> list[str]:
 # --- Sections -----------------------------------------------------------------
 
 
+def bilingual(
+    archive_value: str | None, archive_source: str, ai_fr: Any, ai_en: Any
+) -> list[tuple[str, str]]:
+    """The French and English versions of a value, each with its source.
+
+    A version identical to the archive is marked as coming from the archive,
+    a different one as written by the AI. When the archive has no value, the
+    AI is not trusted to provide one: both versions are `[INCOMPLETE]`. When
+    the AI gives nothing, the archive value is kept in French and the English
+    version is `[INCOMPLETE]`.
+    """
+    if archive_value is None:
+        return [(TO_COMPLETE, archive_source), (TO_COMPLETE, archive_source)]
+    if not ai_fr and not ai_en:
+        return [(archive_value, archive_source), (TO_COMPLETE, SRC_AI)]
+    versions = []
+    for text in (ai_fr, ai_en):
+        if not text:
+            versions.append((TO_COMPLETE, SRC_AI))
+        elif text == archive_value:
+            versions.append((text, archive_source))
+        else:
+            versions.append((text, SRC_AI))
+    return versions
+
+
 def front_matter(
     profile: dict[str, Any], answers: dict[str, Any], generated_on: str
 ) -> list[str]:
@@ -299,7 +326,34 @@ def reference_section(key: str, file_name: str) -> list[str]:
     return [f"## {label(key)}", "", see_file(file_name)]
 
 
-def education_section(profile: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+def education_texts(entry: dict[str, Any], ai: dict[str, Any]) -> dict[str, Any]:
+    """The texts of the AI for one education entry, found by its archive names."""
+    names = (entry["school"]["value"], entry["degree"]["value"])
+    for texts in ai.get("education") or []:
+        if isinstance(texts, dict) and (texts.get("school"), texts.get("degree")) == (
+            names
+        ):
+            return texts
+    return {}
+
+
+def field_versions(answer: Any, texts: dict[str, Any]) -> list[tuple[str, str]]:
+    """The field of study in French and in English, from the user's answer.
+
+    The user answers in the interface language. Without the translation of the AI,
+    the answer stays in this language, and the other one is `[INCOMPLETE]`.
+    """
+    if not isinstance(answer, str) or is_empty(answer):
+        return [(or_placeholder(answer), SRC_USER)] * 2
+    if not texts.get("field_fr") and not texts.get("field_en"):
+        versions = [(answer, SRC_USER), (TO_COMPLETE, SRC_AI)]
+        return versions if current_language() == FRENCH else versions[::-1]
+    return bilingual(answer, SRC_USER, texts.get("field_fr"), texts.get("field_en"))
+
+
+def education_section(
+    profile: dict[str, Any], answers: dict[str, Any], ai: dict[str, Any]
+) -> list[str]:
     lines = [f"## {label('education')}"]
     fields = {
         entry["school"]: entry["field"]
@@ -311,6 +365,14 @@ def education_section(profile: dict[str, Any], answers: dict[str, Any]) -> list[
     for entry in profile["education"]:
         school = entry["school"]
         source = src_of(school)
+        texts = education_texts(entry, ai)
+        degree_fr, degree_en = bilingual(
+            entry["degree"]["value"],
+            source,
+            texts.get("degree_fr"),
+            texts.get("degree_en"),
+        )
+        field_fr, field_en = field_versions(fields.get(school["value"]), texts)
         details = [
             text
             for text in (entry["notes"]["value"], entry["activities"]["value"])
@@ -321,8 +383,10 @@ def education_section(profile: dict[str, Any], answers: dict[str, Any]) -> list[
             f"### {or_placeholder(school['value'])}",
             "",
             line("school", school["value"], source),
-            line("degree", entry["degree"]["value"], source),
-            line("field", fields.get(school["value"]), SRC_USER),
+            line("degree_fr", *degree_fr),
+            line("degree_en", *degree_en),
+            line("field_fr", *field_fr),
+            line("field_en", *field_en),
             line("start", entry["start"]["value"], source),
             line("end", entry["end"]["value"], source),
             line("details", " ".join(details), source, placeholder=NONE),
@@ -538,7 +602,7 @@ def render_profil(
         search_section(answers),
         positioning_section(profile, ai),
         reference_section("experiences", "experiences.md"),
-        education_section(profile, answers),
+        education_section(profile, answers, ai),
         skills_section(profile, ai),
         certifications_section(profile),
         reference_section("projects", "projets.md"),

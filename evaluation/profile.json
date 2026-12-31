@@ -58,8 +58,10 @@
   "education": [
     {
       "school": "École Exemple",
-      "degree": "Licence professionnelle",
-      "field": "Statistiques",
+      "degree_fr": "Licence professionnelle",
+      "degree_en": "Professional Bachelor's Degree (Licence professionnelle)",
+      "field_fr": "Statistiques",
+      "field_en": "Statistics",
       "start": "2021",
       "end": "2022",
       "details": null

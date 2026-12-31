@@ -43,8 +43,10 @@ PROFILE = {
     "education": [
         {
             "school": "École Exemple",
-            "degree": "Titre RNCP Niveau 6",
-            "field": "Data Analyst",
+            "degree_fr": "Titre RNCP Niveau 6",
+            "degree_en": None,
+            "field_fr": "Data Analyst",
+            "field_en": None,
             "start": "2024",
             "end": "2025",
             "details": None,
@@ -750,3 +752,66 @@ def test_an_incomplete_experience_is_left_out_and_listed():
     result = build_cv(CHOICES, profile, ANALYSIS)
     assert [item["id"] for item in result.content["experiences"]] == ["exemple-2025-03"]
     assert "« hotel-2019-01 » absente du CV" in "\n".join(result.notes)
+
+
+# --- The documents in English (issue #136) --------------------------------------------
+
+
+ENGLISH_CHOICES = {
+    "profile": "Data Analyst, SQL and dbt.",
+    "experiences": experience({"id": "b1"}),
+    "projects": [
+        {"id": "meteo", "synthesis": "Forecasts for 12 cities."},
+        {"id": "ventes", "synthesis": "Pipeline on 500,000 sales."},
+    ],
+    "misc": ["Escalade", "Association Exemple"],
+}
+
+
+def with_education(**texts) -> dict:
+    profile = copy.deepcopy(PROFILE)
+    profile["education"][0] |= texts
+    return profile
+
+
+def cv_of(profile: dict, language: str):
+    analysis = copy.deepcopy(ANALYSIS)
+    analysis["facts"]["language"] = language
+    choices = CHOICES | (ENGLISH_CHOICES if language == "en" else {})
+    return build_cv(choices, profile, analysis)
+
+
+def test_the_degree_is_in_the_language_of_the_offer():
+    profile = with_education(
+        degree_en="RNCP Level 6 Certification", field_en="Data Analysis"
+    )
+    english, french = cv_of(profile, "en"), cv_of(profile, "fr")
+    shown = english.content["formation"][0]["diplome"]
+    assert shown == "RNCP Level 6 Certification, Data Analysis"
+    shown = french.content["formation"][0]["diplome"]
+    assert shown == "Titre RNCP Niveau 6, Data Analyst"
+    for result in (english, french):
+        assert "n'est pas traduit" not in "\n".join(result.notes)
+
+
+def test_a_degree_with_one_version_is_shown_with_a_note():
+    result = cv_of(PROFILE, "en")
+    shown = result.content["formation"][0]["diplome"]
+    assert shown == "Titre RNCP Niveau 6, Data Analyst"
+    notes = "\n".join(result.notes)
+    assert "« Titre RNCP Niveau 6 » n'est pas traduit sur ce CV" in notes
+    assert "« Diplôme (EN) » de « École Exemple »" in notes
+    assert "« Domaine (EN) » de « École Exemple »" in notes
+    assert "n'est pas traduit" not in "\n".join(cv_of(PROFILE, "fr").notes)
+
+
+@pytest.mark.parametrize(
+    ("language", "shown", "unwanted"),
+    [("fr", "Langues : Français", "Langues: "), ("en", "Languages: French", " : ")],
+)
+def test_the_colons_follow_the_language(tmp_path, language, shown, unwanted):
+    result = cv_of(PROFILE, language)
+    path = render_cv(result.content, tmp_path / "cv.docx", language)
+    text = "\n".join(paragraph.text for paragraph in Document(path).paragraphs)
+    assert shown in text
+    assert unwanted not in text

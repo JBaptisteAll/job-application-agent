@@ -253,7 +253,7 @@ def test_a_salary_not_kept_by_the_ai_is_an_alert(work):
 )
 def test_the_degree_held_is_shown(work, degree, expected):
     profile = copy.deepcopy(PROFILE)
-    profile["education"] = [{"degree": "Licence"}, {"degree": None}]
+    profile["education"] = [{"degree_fr": "Licence"}, {"degree_fr": None}]
     write(PROFILE_PATH, profile)
     facts = copy.deepcopy(FACTS)
     facts["degree"] |= degree

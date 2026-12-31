@@ -3,6 +3,16 @@
   "title_en": "Data Analyst | SQL · Python · Power BI",
   "strengths_fr": "Transforme des données brutes en tableaux de bord utilisés chaque semaine par les équipes commerciales.",
   "strengths_en": "Turns raw data into dashboards used every week by sales teams.",
+  "education": [
+    {
+      "school": "École Exemple",
+      "degree": "Licence Statistiques",
+      "degree_fr": "Licence Statistiques",
+      "degree_en": "Bachelor's Degree in Statistics (Licence Statistiques)",
+      "field_fr": "Statistiques",
+      "field_en": "Statistics"
+    }
+  ],
   "skills": [
     {
       "name": "SQL",

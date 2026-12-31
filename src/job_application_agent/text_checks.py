@@ -56,12 +56,15 @@ from job_application_agent.fact_checks import check_facts
 from job_application_agent.found_skills import sort_found_skills
 from job_application_agent.labels import colon
 from job_application_agent.language import Text, tr, use_interface_language
+from job_application_agent.markers import is_empty
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
+    ANSWERS_PATH,
     PROFILE_DATA_PATH,
     STYLE_SOURCES_PATH,
     UPDATE_CHANGES_PATH,
 )
+from job_application_agent.profile_writer import education_texts
 
 MIN_BULLETS, MAX_BULLETS = 3, 8
 # A suggestion only covers what changed in a description: one added sentence
@@ -186,6 +189,35 @@ def check_skills_structure(skills: Any) -> list[Problem]:
     return problems
 
 
+EDUCATION_TEXTS = ["degree_fr", "degree_en", "field_fr", "field_en"]
+
+
+def check_education_structure(profile: dict[str, Any], education: Any) -> list[Problem]:
+    """A list of objects, each one named by a school and a degree of the archive."""
+    if education is None:
+        return []
+    if not isinstance(education, list):
+        return [wrong_type(FILE_LABEL, "education", LIST)]
+    known = [
+        (item["school"]["value"], item["degree"]["value"])
+        for item in profile["education"]
+    ]
+    problems = []
+    for number, texts in enumerate(education, start=1):
+        where = f"education[{number}]"
+        if not isinstance(texts, dict):
+            problems.append(wrong_type(where, "education", OBJECT))
+            continue
+        problems += check_optional_text(texts, EDUCATION_TEXTS, where)
+        if (texts.get("school"), texts.get("degree")) not in known:
+            message = tr(
+                "« school » et « degree » doivent être copiés de l'archive",
+                '"school" and "degree" must be copied from the archive',
+            )
+            problems.append(Problem(where, "school", message, True))
+    return problems
+
+
 def check_bullets_structure(bullets: Any, where: str) -> list[Problem]:
     if bullets is None:
         return []
@@ -286,6 +318,7 @@ def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem
         *check_text_list(ai.get("misc_fr"), FILE_LABEL, "misc_fr"),
         *check_text_list(ai.get("misc_en"), FILE_LABEL, "misc_en"),
         *check_skills_structure(ai.get("skills")),
+        *check_education_structure(profile, ai.get("education")),
         *check_found_skills_structure(
             ai.get("found_skills"), [*experience_ids, *project_ids]
         ),
@@ -307,6 +340,41 @@ def missing(where: str, field: str) -> Problem:
 
 def check_main_texts(ai: dict[str, Any]) -> list[Problem]:
     return [missing(FILE_LABEL, key) for key in MAIN_TEXTS if is_missing(ai.get(key))]
+
+
+def check_education(
+    profile: dict[str, Any], ai: dict[str, Any], answers: dict[str, Any]
+) -> list[Problem]:
+    """Each degree and field of study has two versions, and one is the original.
+
+    A degree is an official name: a translation never replaces it (issue #136).
+    """
+    fields = {
+        entry["school"]: entry["field"]
+        for entry in answers.get("education_fields") or []
+        if isinstance(entry, dict)
+    }
+    problems = []
+    for item in profile["education"]:
+        school, texts = item["school"]["value"], education_texts(item, ai)
+        originals = {"degree": item["degree"]["value"], "field": fields.get(school)}
+        for key, original in originals.items():
+            if not isinstance(original, str) or is_empty(original):
+                continue
+            versions = [texts.get(f"{key}_{language}") for language in ("fr", "en")]
+            where = str(school)
+            problems += [
+                missing(where, f"{key}_{language}")
+                for language, version in zip(("fr", "en"), versions, strict=True)
+                if is_missing(version)
+            ]
+            if not any(map(is_missing, versions)) and original not in versions:
+                message = tr(
+                    f"une des deux versions doit être « {original} », sans changement",
+                    f'one of the two versions must be "{original}", unchanged',
+                )
+                problems.append(Problem(where, key, message))
+    return problems
 
 
 def check_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
@@ -585,7 +653,10 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
 
 
 def check_texts(
-    profile: dict[str, Any], ai: dict[str, Any], style: dict[str, Any] | None = None
+    profile: dict[str, Any],
+    ai: dict[str, Any],
+    style: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
 ) -> list[Problem]:
     """Every problem of `ai_texts.json`.
 
@@ -597,6 +668,7 @@ def check_texts(
         return blocking
     return [
         *check_main_texts(ai),
+        *check_education(profile, ai, answers or {}),
         *check_skills(profile, ai),
         *check_found_skills(profile, ai),
         *check_experiences(profile, ai),
@@ -784,9 +856,9 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def read_style_sources(path: Path = STYLE_SOURCES_PATH) -> dict[str, Any]:
-    """The sources of the style portrait. Absent or unreadable: no portrait
-    to check, since `style-sources` never blocks."""
+def read_optional(path: Path) -> dict[str, Any]:
+    """A work file that only serves one check. Absent or unreadable: no check, such
+    as the sources of the style portrait, since `style-sources` never blocks."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
@@ -850,7 +922,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.update:
         problems = check_update_texts(profile, ai, plan)
     else:
-        problems = check_texts(profile, ai, read_style_sources())
+        problems = check_texts(
+            profile, ai, read_optional(STYLE_SOURCES_PATH), read_optional(ANSWERS_PATH)
+        )
     next_step = "update-profil --apply" if args.update else "write-profile"
     blocking = [problem for problem in problems if problem.blocking]
     alerts = [problem for problem in problems if problem.alert]

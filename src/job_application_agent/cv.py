@@ -26,6 +26,8 @@ SECTION_TITLES = {
         "langues": "LANGUES & DIVERS",
         "langues_label": "Langues",
         "references": "Références disponibles sur demande",
+        # French puts a space before a colon, English does not (issue #136).
+        "colon": " : ",
     },
     "en": {
         "profil": "PROFILE",
@@ -37,6 +39,7 @@ SECTION_TITLES = {
         "langues": "LANGUAGES & MISCELLANEOUS",
         "langues_label": "Languages",
         "references": "References available on request",
+        "colon": ": ",
     },
 }
 

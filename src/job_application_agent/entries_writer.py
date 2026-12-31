@@ -45,6 +45,7 @@ from job_application_agent.markers import NONE, TO_COMPLETE
 from job_application_agent.profile_writer import (
     SRC_AI,
     SRC_USER,
+    bilingual,
     front_matter,
     or_placeholder,
     skills_rows,
@@ -133,32 +134,6 @@ def without_emojis(text: str | None) -> str | None:
         if unicodedata.category(char) not in ("So", "Cs") and char not in "️‍"
     )
     return " ".join(kept.split()) or None
-
-
-def bilingual(
-    archive_value: str | None, archive_source: str, ai_fr: Any, ai_en: Any
-) -> list[tuple[str, str]]:
-    """The French and English versions of a value, each with its source.
-
-    A version identical to the archive is marked as coming from the archive,
-    a different one as written by the AI. When the archive has no value, the
-    AI is not trusted to provide one: both versions are `[INCOMPLETE]`. When
-    the AI gives nothing, the archive value is kept in French and the English
-    version is `[INCOMPLETE]`.
-    """
-    if archive_value is None:
-        return [(TO_COMPLETE, archive_source), (TO_COMPLETE, archive_source)]
-    if not ai_fr and not ai_en:
-        return [(archive_value, archive_source), (TO_COMPLETE, SRC_AI)]
-    versions = []
-    for text in (ai_fr, ai_en):
-        if not text:
-            versions.append((TO_COMPLETE, SRC_AI))
-        elif text == archive_value:
-            versions.append((text, archive_source))
-        else:
-            versions.append((text, SRC_AI))
-    return versions
 
 
 def labelled(key: str, text: str, source: str) -> str:

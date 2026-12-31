@@ -378,14 +378,18 @@ def render_summary(
 # --- Writing --------------------------------------------------------------------------
 
 
-def document_names(cv: dict[str, Any], folder: Path) -> tuple[str, str]:
+# « Lettre de motivation » says nothing to an English-speaking recruiter (#136).
+LETTER_NAMES = {"fr": "LM", "en": "Cover_Letter"}
+
+
+def document_names(cv: dict[str, Any], folder: Path, language: str) -> tuple[str, str]:
     """`CV_Camille_Martin_Data_Analyst` and its letter, with a free version."""
     parts = [file_part(cv["nom"]), file_part(cv["titre_cv"])]
     base = "_".join(part for part in parts if part) or "Candidature"
     number = 1
     while True:
         suffix = "" if number == 1 else f"_v{number}"
-        names = (f"CV_{base}{suffix}", f"LM_{base}{suffix}")
+        names = (f"CV_{base}{suffix}", f"{LETTER_NAMES[language]}_{base}{suffix}")
         taken = [folder / f"{n}{ext}" for n in names for ext in (".docx", ".pdf")]
         if not any(path.exists() for path in taken):
             return names
@@ -396,7 +400,7 @@ def write_documents(
     documents: Documents, folder: Path, soffice: str | None, day: date
 ) -> tuple[list[Path], str | None]:
     """Write the files. The Word files are kept even when a PDF fails."""
-    cv_name, letter_name = document_names(documents.cv, folder)
+    cv_name, letter_name = document_names(documents.cv, folder, documents.language)
     words = [
         render_cv(documents.cv, folder / f"{cv_name}.docx", documents.language),
         render_cover_letter(

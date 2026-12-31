@@ -56,8 +56,10 @@ LABELS: dict[str, Text] = {
     "strengths_en": Text("Points forts (EN)", "Strengths (EN)"),
     # Sections 5, 7, 9 and 10
     "school": Text("École", "School"),
-    "degree": Text("Diplôme", "Degree"),
-    "field": Text("Domaine", "Field of study"),
+    "degree_fr": Text("Diplôme (FR)", "Degree (FR)"),
+    "degree_en": Text("Diplôme (EN)", "Degree (EN)"),
+    "field_fr": Text("Domaine (FR)", "Field of study (FR)"),
+    "field_en": Text("Domaine (EN)", "Field of study (EN)"),
     "start": Text("Début", "Start"),
     "end": Text("Fin", "End"),
     "details": Text("Détails", "Details"),
@@ -106,8 +108,14 @@ LABELS: dict[str, Text] = {
     "no": Text("non", "no"),
 }
 
-# Labels written before #55, still read.
-FORMER_LABELS = {"show": ["Afficher"], "do_not_cite": ["À ne pas citer"]}
+# Labels written before #55 and #136, still read. The degree and the field of study
+# had one line only: it is read as the French version.
+FORMER_LABELS = {
+    "show": ["Afficher"],
+    "do_not_cite": ["À ne pas citer"],
+    "degree_fr": ["Diplôme", "Degree"],
+    "field_fr": ["Domaine", "Field of study"],
+}
 
 # Every way to write a label, ready to be compared.
 LABEL_FORMS: dict[str, set[str]] = {
