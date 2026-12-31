@@ -22,6 +22,7 @@ from job_application_agent.language import set_language
 from job_application_agent.language_switch import (
     PROFILE_PATHS,
     SwitchError,
+    split_comment,
     switch_language,
 )
 from job_application_agent.markers import FORMS
@@ -280,3 +281,22 @@ def test_init_profil_shows_the_error_and_stops(root, capsys):
     save(root, texts)
     assert init_profile.main(["--language", "en"]) == 1
     assert "No file was changed." in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("line", "text", "comment"),
+    [
+        ("Lyon <!-- src: user -->", "Lyon", " <!-- src: user -->"),
+        ("Lyon <!-- src: ai -->  ", "Lyon", " <!-- src: ai -->  "),
+        ("<!-- src: ai -->", "", "<!-- src: ai -->"),
+        ("Lyon", "Lyon", ""),
+        ("", "", ""),
+        # Not a comment at the end of the line: nothing is cut.
+        ("<!-- src: ai --> Lyon", "<!-- src: ai --> Lyon", ""),
+        ("Lyon <!-- src: ai", "Lyon <!-- src: ai", ""),
+        ("Bronze --> silver -->", "Bronze --> silver -->", ""),
+        ("Lyon <!-->", "Lyon <!-->", ""),
+    ],
+)
+def test_a_line_is_cut_at_the_comment_of_its_end(line, text, comment):
+    assert split_comment(line) == (text, comment)

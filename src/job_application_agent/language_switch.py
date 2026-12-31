@@ -74,7 +74,6 @@ from job_application_agent.profile_reader import ReadError, read_profil
 PROFILE_PATHS = [PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH]
 ABOUT_TITLE = Text("À propos de ce fichier", "About this file")
 
-_COMMENT = re.compile(r"\s*<!--.*?-->\s*$")
 _FIELD = re.compile(
     r"(?P<start>\s*[-*+]\s+)(?P<label>[^:]+?)\s*:(?P<space>\s*)(?P<value>.*)"
 )
@@ -110,6 +109,15 @@ class SwitchError(Exception):
 # --- One value --------------------------------------------------------------------------
 
 
+def split_comment(text: str) -> tuple[str, str]:
+    """A line in two parts: its text, and the `<!-- src: ... -->` at its end."""
+    start, end = text.find("<!--"), len(text.rstrip()) - len("-->")
+    if start < 0 or not text.startswith("-->", end) or end < start + len("<!--"):
+        return text, ""
+    start = len(text[:start].rstrip())
+    return text[:start], text[start:]
+
+
 def new_marks(text: str) -> str:
     """The marks written before #55 replaced by the common ones."""
     for mark in PLACEHOLDERS:
@@ -120,9 +128,7 @@ def new_marks(text: str) -> str:
 
 def new_value(key: str, value: str) -> str:
     """A value in the current language, when it is a word of the tool."""
-    comment = _COMMENT.search(value)
-    end = comment[0] if comment else ""
-    text = value[: len(value) - len(end)] if end else value
+    text, end = split_comment(value)
     bare = text.strip()
     new = new_marks(bare)
     if bare and is_none(bare):
@@ -223,7 +229,7 @@ def switch_profil(lines: list[str]) -> Iterator[str]:
     seen: set[str] = set()
     for line in lines:
         if line.startswith("## "):
-            section = profile_reader.section_key(_COMMENT.sub("", line[3:])) or ""
+            section = profile_reader.section_key(split_comment(line[3:])[0]) or ""
             in_text, order, seen = False, [], set()
             yield new_title(line, [section] if section else []) or line
             continue
@@ -288,7 +294,7 @@ def switch_entries(
             yield f"### {entry['id']}{colon()}{entry['name']}"
             continue
         user_line = new_field(line, ["show", "do_not_cite"])
-        title = BLOCK_TITLE.fullmatch(_COMMENT.sub("", line))
+        title = BLOCK_TITLE.fullmatch(split_comment(line)[0])
         key = label_key(title["label"], blocks) if title else None
         bullet = _BULLET.fullmatch(line)
         if key and key not in seen:
