@@ -19,11 +19,11 @@ from job_application_agent.read_profile import main
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-# The point b3 of the fictional file, written with `[CHIFFRE ?]`.
+# The point b3 of the fictional file, written with `[XX ?]`.
 LEFT_OUT = (
     "Écarté de tes CV, car il manque un chiffre :\n"
     "- user_data/experiences.md, ligne 42 : « Réduction du reporting manuel de "
-    "[CHIFFRE ?] heures par semaine »\n"
+    "[XX ?] heures par semaine »\n"
     "Mets le vrai chiffre, ou réécris la phrase sans lui."
 )
 
@@ -96,19 +96,17 @@ def test_the_three_files_are_written_in_one_result(folder, capsys):
 
 def test_a_long_list_of_points_left_out_is_cut(folder, capsys):
     text = EXPERIENCES_PATH.read_text(encoding="utf-8")
-    points = [
-        f"- `b{n}` FR : Aide de [CHIFFRE ?] équipes ({n})\n" for n in range(4, 10)
-    ]
+    points = [f"- `b{n}` FR : Aide de [XX ?] équipes ({n})\n" for n in range(4, 10)]
     EXPERIENCES_PATH.write_text(text + "".join(points), encoding="utf-8")
     assert main([]) == 0
     out = capsys.readouterr().out
-    assert out.count("[CHIFFRE ?]") == 5
+    assert out.count("[XX ?]") == 5
     assert "- et 2 autres : `uv run check-ready`\nMets le vrai chiffre" in out
 
 
 def test_no_point_left_out_gives_no_message(folder, capsys):
     text = EXPERIENCES_PATH.read_text(encoding="utf-8")
-    EXPERIENCES_PATH.write_text(text.replace("[CHIFFRE ?]", "4"), encoding="utf-8")
+    EXPERIENCES_PATH.write_text(text.replace("[XX ?]", "4"), encoding="utf-8")
     assert main([]) == 0
     assert "Écarté" not in capsys.readouterr().out
 

@@ -22,10 +22,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.labels import PRESENT
 from job_application_agent.offer_facts import STOP_REASONS
 from job_application_agent.paths import OFFER_NAME, REPORT_STEM
 from job_application_agent.profile_reader import normalized
-from job_application_agent.profile_writer import PRESENT
 from job_application_agent.scoring import (
     COMPONENTS,
     LEVELS,

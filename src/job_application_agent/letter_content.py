@@ -20,7 +20,7 @@ checks the body:
 - a sentence that names an experience or a project is compared with this entry:
   a number of another entry is a problem, a skill of another entry is shown to
   the user (#106);
-- a detail that the user marked `À ne pas citer` is a problem (#106);
+- a detail that the user marked `Exclusions` is a problem (#106);
 - a number that only the offer gives is shown to the user: "vos 25 agences" is
   right, "j'ai géré 25 agences" is not, and code cannot tell them apart;
 - a name that the profile does not hold is shown to the user (#106);
@@ -296,7 +296,7 @@ def build_letter(
             for word in trap_words_in(text, analysis)
         ]
         messages += [
-            f"« {detail} » est marqué « À ne pas citer » : retire-le"
+            f"« {detail} » est marqué « Exclusions » : retire-le"
             for detail in details_not_to_cite(text, profile)
         ]
         messages += [

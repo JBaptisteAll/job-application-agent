@@ -144,9 +144,9 @@ def test_the_file_of_write_profile_is_read_with_no_warning(read, text):
 
 
 def test_no_comment_and_no_placeholder_in_the_result(read):
-    """Without the AI texts, the file is full of `[À COMPLÉTER]`."""
+    """Without the AI texts, the file is full of `[INCOMPLETE]`."""
     text = fictional_profil(ai={})
-    assert "[À COMPLÉTER]" in text.split("## 1. ")[1]
+    assert "[INCOMPLETE]" in text.split("## 1. ")[1]
     profil, warnings = read(text)
     assert warnings == []
     strings = every_string(profil)
@@ -266,18 +266,18 @@ def test_an_entry_added_by_the_user(read, text):
 @pytest.mark.parametrize(
     "value",
     [
-        "[À COMPLÉTER]",
-        "[NE PAS AFFICHER]",
+        "[INCOMPLETE]",
+        "[INVISIBLE]",
         "[ne pas afficher]",
         "NE PAS AFFICHER",
-        "`[NE PAS AFFICHER]`",
+        "`[INVISIBLE]`",
         "[A COMPLETER]",
         "aucun",
         "Aucun.",
         "",
         "  ",
-        "Data Analyst chez [À COMPLÉTER]",
-        "[CHIFFRE ?] clients",
+        "Data Analyst chez [INCOMPLETE]",
+        "[XX ?] clients",
         "[CHIFFRE?] clients",
     ],
 )
@@ -288,8 +288,8 @@ def test_values_never_shown(value):
 def test_a_hidden_link_is_not_a_link_to_complete(read, text):
     link = "https://www.linkedin.com/in/camille-martin"
     for value, hidden in [
-        ("[NE PAS AFFICHER]", ["linkedin_url", "github_url"]),
-        ("[À COMPLÉTER]", ["github_url"]),
+        ("[INVISIBLE]", ["linkedin_url", "github_url"]),
+        ("[INCOMPLETE]", ["github_url"]),
     ]:
         profil, warnings = read(edit(text, link, value))
         assert warnings == []
@@ -298,7 +298,7 @@ def test_a_hidden_link_is_not_a_link_to_complete(read, text):
 
 
 def test_a_hidden_phone_is_not_in_the_result(read, text):
-    text = edit(text, "Téléphone : +33 6 00 00 00 00", "Téléphone : [NE PAS AFFICHER]")
+    text = edit(text, "Téléphone : +33 6 00 00 00 00", "Téléphone : [INVISIBLE]")
     profil, warnings = read(text)
     assert warnings == []
     assert profil["identity"]["phone"] is None
@@ -308,13 +308,13 @@ def test_a_hidden_phone_is_not_in_the_result(read, text):
     ("value", "expected"),
     [
         ("Un texte.\n\nUn autre.", "Un texte.\n\nUn autre."),
-        ("Gain de temps. Aide [CHIFFRE ?] équipes. Écoute.", "Gain de temps. Écoute."),
-        ("Aide env. [CHIFFRE ?] équipes. Écoute.", "Écoute."),
-        ("- Aide [CHIFFRE ?] équipes\n- Écoute", "- Écoute"),
-        ("Aide [CHIFFRE ?]\néquipes. Écoute.", "Écoute."),
-        ("Aide [CHIFFRE ?] équipes.", None),
+        ("Gain de temps. Aide [XX ?] équipes. Écoute.", "Gain de temps. Écoute."),
+        ("Aide env. [XX ?] équipes. Écoute.", "Écoute."),
+        ("- Aide [XX ?] équipes\n- Écoute", "- Écoute"),
+        ("Aide [XX ?]\néquipes. Écoute.", "Écoute."),
+        ("Aide [XX ?] équipes.", None),
         # The user hid the text without deleting it.
-        ("[NE PAS AFFICHER]\nAncien texte. Suite.", None),
+        ("[INVISIBLE]\nAncien texte. Suite.", None),
     ],
 )
 def test_long_texts_lose_only_the_sentences_to_leave_out(value, expected):
@@ -325,14 +325,14 @@ def test_a_hidden_description_hides_all_its_lines(read, text):
     text = edit(
         text,
         "- Description : Analyse",
-        "- Description : [NE PAS AFFICHER]\nAncien texte.\nAnalyse",
+        "- Description : [INVISIBLE]\nAncien texte.\nAnalyse",
     )
     assert read(text)[0]["volunteering"][0]["description"] is None
 
 
 def test_a_hidden_name_hides_the_whole_row_or_entry(read, text):
-    text = edit(text, "| Docker | Docker |", "| [NE PAS AFFICHER] | Docker |")
-    text = edit(text, "- École : École Exemple", "- École : [NE PAS AFFICHER]")
+    text = edit(text, "| Docker | Docker |", "| [INVISIBLE] | Docker |")
+    text = edit(text, "- École : École Exemple", "- École : [INVISIBLE]")
     profil, warnings = read(text)
     assert warnings == []
     assert "Docker" not in every_string(profil["skills"])
@@ -340,7 +340,7 @@ def test_a_hidden_name_hides_the_whole_row_or_entry(read, text):
 
 
 def test_a_zone_with_no_location_to_show_is_kept(read, text):
-    text = edit(text, "| Lyon <!--", "| [NE PAS AFFICHER] <!--")
+    text = edit(text, "| Lyon <!--", "| [INVISIBLE] <!--")
     zones = read(text)[0]["search"]["search_zones"]
     assert zones[0] == {"zone": "Lyon et alentours", "cv_location": None}
 

@@ -158,7 +158,7 @@ def test_report_lists_missing_entries_without_deleting(in_tmp):
     assert main([]) == 0
     missing = report().split("## 🗑️")[1]
     assert "Projet : suivi-des-ventes" in missing
-    assert "« Afficher : non »" in missing
+    assert "« Visible : non »" in missing
 
 
 def test_case_of_a_skill_is_not_reported(in_tmp):
@@ -268,7 +268,7 @@ def written(tmp_path, monkeypatch):
     # The user reviews and corrects the three files.
     for path in (PROFIL_PATH, EXPERIENCES_PATH, PROJECTS_PATH):
         text = path.read_text("utf-8").replace("reviewed: false", "reviewed: true")
-        path.write_text(text.replace("[À COMPLÉTER]", "ma correction"), "utf-8")
+        path.write_text(text.replace("[INCOMPLETE]", "ma correction"), "utf-8")
     make_archive(ARCHIVE_FOLDER / NEW_NAME, NEW_FILES)
     assert main([]) == 0
     AI_TEXTS_PATH.write_text(json.dumps(NEW_AI_TEXTS, ensure_ascii=False), "utf-8")
@@ -280,7 +280,7 @@ def written(tmp_path, monkeypatch):
 
 FRONT_MATTER_KEYS = ("archive_date:", "reviewed:")
 EMPTY_LINES = {
-    "aucun",
+    "N/A",
     "Aucune expérience dans l'archive.",
     "Aucun projet dans l'archive.",
 }
@@ -325,7 +325,7 @@ def test_apply_adds_skill_and_certification_rows(written):
     assert main(["--apply"]) == 0
     text = PROFIL_PATH.read_text("utf-8")
     assert "| dbt | dbt | non <!-- src: linkedin, Skills.csv --> |" in text
-    assert "| Azure Fundamentals | Microsoft | 2027-02 | aucun" in text
+    assert "| Azure Fundamentals | Microsoft | 2027-02 | N/A" in text
 
 
 def test_apply_updates_the_front_matter(written):

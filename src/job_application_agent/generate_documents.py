@@ -167,7 +167,7 @@ def build_documents(
         if pages > 1:
             cv.notes.append(
                 f"Le CV fait {pages} pages, même raccourci au maximum. Masque une "
-                "expérience peu utile (« Afficher : non » dans experiences.md), ou "
+                "expérience peu utile (« Visible : non » dans experiences.md), ou "
                 "raccourcis-le dans Word."
             )
             to_shorten = texts_to_shorten(versions[-1][0])

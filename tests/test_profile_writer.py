@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from job_application_agent.profile_writer import (
-    cause_fr,
+    cause_label,
     render_profil,
     skills_rows,
 )
@@ -60,7 +60,7 @@ def test_file_starts_with_the_front_matter(profile, answers, ai):
 
 
 def test_unknown_archive_date_stays_valid_yaml(profile, answers, ai):
-    # `[À COMPLÉTER]` would be read as a list by YAML: `null` is used instead.
+    # `[INCOMPLETE]` would be read as a list by YAML: `null` is used instead.
     profile["archive_date"] = None
     assert "archive_date: null" in front_matter(render(profile, answers, ai))
 
@@ -121,34 +121,34 @@ def test_table_source_is_inside_the_last_cell(profile, answers, ai):
 def test_missing_archive_value_is_to_complete(profile, answers, ai):
     profile["identity"]["email"]["value"] = None
     text = render(profile, answers, ai)
-    assert "- Email : [À COMPLÉTER] <!-- src: linkedin, Email Addresses.csv -->" in text
+    assert "- Email : [INCOMPLETE] <!-- src: linkedin, Email Addresses.csv -->" in text
 
 
 def test_missing_ai_texts_are_to_complete(profile, answers):
     text = render(profile, answers, {})
-    assert "- Titre (FR) : [À COMPLÉTER] <!-- src: ai -->" in text
-    assert "### Points forts (EN) <!-- src: ai -->\n\n[À COMPLÉTER]" in text
-    assert "| SQL | [À COMPLÉTER] | non <!-- src: linkedin, Skills.csv --> |" in text
+    assert "- Titre (FR) : [INCOMPLETE] <!-- src: ai -->" in text
+    assert "### Points forts (EN) <!-- src: ai -->\n\n[INCOMPLETE]" in text
+    assert "| SQL | [INCOMPLETE] | non <!-- src: linkedin, Skills.csv --> |" in text
 
 
 def test_hidden_answer_is_kept(profile, answers, ai):
     text = render(profile, answers, ai)
-    assert "- GitHub : [NE PAS AFFICHER] <!-- src: user -->" in text
+    assert "- GitHub : [INVISIBLE] <!-- src: user -->" in text
 
 
 def test_skipped_required_answers_are_to_complete(profile, answers, ai):
-    answers["target_roles"] = "[À COMPLÉTER]"
-    answers["search_zones"] = "[À COMPLÉTER]"
+    answers["target_roles"] = "[INCOMPLETE]"
+    answers["search_zones"] = "[INCOMPLETE]"
     text = render(profile, answers, ai)
-    assert "- Postes visés : [À COMPLÉTER] <!-- src: user -->" in text
-    assert "| [À COMPLÉTER] | [À COMPLÉTER] <!-- src: user --> |" in text
+    assert "- Postes visés : [INCOMPLETE] <!-- src: user -->" in text
+    assert "| [INCOMPLETE] | [INCOMPLETE] <!-- src: user --> |" in text
 
 
 def test_missing_optional_details_are_none(profile, answers, ai):
     text = render(profile, answers, ai)
-    assert "- Ce que je ne veux pas : aucun <!-- src: user -->" in text
-    assert "- Cause : aucun <!-- src: linkedin, Volunteering.csv -->" in text
-    assert "| 2025-06 | aucun <!-- src: linkedin, Certifications.csv --> |" in text
+    assert "- Ce que je ne veux pas : N/A <!-- src: user -->" in text
+    assert "- Cause : N/A <!-- src: linkedin, Volunteering.csv -->" in text
+    assert "| 2025-06 | N/A <!-- src: linkedin, Certifications.csv --> |" in text
 
 
 def test_empty_volunteering_end_date_is_present(profile, answers, ai):
@@ -168,7 +168,7 @@ def test_empty_sections_say_none(profile, answers, ai):
         "## 10. Bénévolat",
         "## 13. Divers",
     ]:
-        assert f"{title}\n\naucun" in text
+        assert f"{title}\n\nN/A" in text
 
 
 # --- Identity -----------------------------------------------------------------
@@ -182,7 +182,7 @@ def test_phone_duplicates_are_removed(profile, answers, ai):
 def test_no_phone_is_to_complete(profile, answers, ai):
     profile["identity"]["phones"] = []
     text = render(profile, answers, ai)
-    assert "- Téléphone : [À COMPLÉTER] <!-- src: user -->" in text
+    assert "- Téléphone : [INCOMPLETE] <!-- src: user -->" in text
 
 
 def test_portfolio_comes_from_the_portfolio_website(profile, answers, ai):
@@ -197,7 +197,7 @@ def test_no_portfolio_website_is_to_complete(profile, answers, ai):
     for site in profile["identity"]["websites"]:
         site["label"]["value"] = "BLOG"
     text = render(profile, answers, ai)
-    assert "- Portfolio : [À COMPLÉTER] <!-- src: user -->" in text
+    assert "- Portfolio : [INCOMPLETE] <!-- src: user -->" in text
 
 
 # --- Education ----------------------------------------------------------------
@@ -211,7 +211,7 @@ def test_field_of_study_comes_from_the_answers(profile, answers, ai):
 def test_field_of_study_without_answer_is_to_complete(profile, answers, ai):
     answers["education_fields"] = []
     text = render(profile, answers, ai)
-    assert "- Domaine : [À COMPLÉTER] <!-- src: user -->" in text
+    assert "- Domaine : [INCOMPLETE] <!-- src: user -->" in text
 
 
 # --- Skills -------------------------------------------------------------------
@@ -289,7 +289,7 @@ def test_language_level_is_written_by_code(profile, answers, ai):
         ("Limited working proficiency", "| Intermédiaire | Intermediate "),
         ("Professional working proficiency", "| Avancé | Advanced "),
         ("Full professional proficiency", "| Courant | Fluent "),
-        (None, "| [À COMPLÉTER] | [À COMPLÉTER] "),
+        (None, "| [INCOMPLETE] | [INCOMPLETE] "),
     ],
 )
 def test_language_level_uses_the_words_of_a_cv(profile, answers, ai, level, expected):
@@ -309,7 +309,7 @@ def test_two_native_languages_are_bilingual(profile, answers, ai):
 def test_unknown_language_level_is_to_complete_in_french(profile, answers, ai):
     profile["languages"][0]["proficiency"]["value"] = "Very good"
     text = render(profile, answers, ai)
-    assert "| Français | [À COMPLÉTER] | Very good" in text
+    assert "| Français | [INCOMPLETE] | Very good" in text
 
 
 @pytest.mark.parametrize(
@@ -321,8 +321,8 @@ def test_unknown_language_level_is_to_complete_in_french(profile, answers, ai):
         (None, None),
     ],
 )
-def test_cause_fr(cause, expected):
-    assert cause_fr(cause) == expected
+def test_cause_label(cause, expected):
+    assert cause_label(cause) == expected
 
 
 # --- Writing style and miscellaneous items ------------------------------------
@@ -346,7 +346,7 @@ def test_missing_misc_translation_is_to_complete(profile, answers, ai):
     ai["misc_en"] = ["Climbing and hiking"]
     text = render(profile, answers, ai)
     assert (
-        "| concours | Advent of Code 2025, 30 étoiles | [À COMPLÉTER] <!-- src: ai --> |"
+        "| concours | Advent of Code 2025, 30 étoiles | [INCOMPLETE] <!-- src: ai --> |"
         in text
     )
 

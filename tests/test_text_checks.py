@@ -59,7 +59,7 @@ def messages(problems) -> list[str]:
     [
         ("L'équipe suit 12 indicateurs.", 4),
         ("Tableau-de-bord Power BI", 3),
-        ("Cut reporting by [CHIFFRE ?] hours", 5),
+        ("Cut reporting by [XX ?] hours", 5),
         ("", 0),
     ],
 )
@@ -412,7 +412,7 @@ def test_a_portrait_too_short_or_too_long_is_to_review(repeat):
     portrait = PORTRAIT.replace(SECTION_TEXT, " ".join(["Ton direct."] * repeat))
     problems = portrait_problems(portrait)
     assert len(problems) == 1
-    assert problems[0].endswith("mots (attendu : 120 à 250)")
+    assert problems[0].endswith("mots (attendu 120 à 250)")
 
 
 def test_a_missing_section_is_to_review():

@@ -1,6 +1,6 @@
 # `profil.md` structure
 
-> Status: phase 1 specification. Related issues: #14 (this document), #15 (archive files), #16 (onboarding), #24 (profile update), #25 (condensed texts and translations), #55 (English interface texts), #57 (experience and project files), #18 (CV template).
+> Status: phase 1 specification. Related issues: #14 (this document), #15 (archive files), #16 (onboarding), #24 (profile update), #25 (condensed texts and translations), #55 (English interface), #57 (experience and project files), #18 (CV template).
 
 `profil.md` is the main profile file of the user. Every later step reads it: CV, cover letter and offer scoring. Experiences and projects are stored in two companion files, `experiences.md` and `projets.md` (see [`experience-project-files.md`](experience-project-files.md)). The three files live in `user_data/`, with every other personal file (#81). This document defines its layout, its sections and fields, the source of each value, and how missing or hidden values are handled.
 
@@ -10,7 +10,7 @@
 2. **Pre-filled, then corrected by the user.** The agent fills everything it can from the LinkedIn archive (see [`archive-files.md`](archive-files.md)). The user corrects `profil.md` itself, never a generated CV or cover letter, so every later document stays consistent.
 3. **Every value records its source.** The user knows what to review (`src: ai`), and the agent knows where each value comes from. A newer archive never rewrites a value: see [`profile-update.md`](profile-update.md) (#24).
 4. **Facts once, texts in two languages.** Names, dates, links and contact details are written once. Texts used in documents have a French and an English version. The agent picks the version that matches the language of the job offer.
-5. **Labels in the interface language.** Section titles, field labels and the "About this file" text are written in the interface language chosen at onboarding (`interface_language`, see [`onboarding.md`](onboarding.md)). Code never relies on a label: every field has a fixed internal key, mapped to its label in each language. Only French labels exist for now; English labels are tracked in #55.
+5. **Labels in the interface language.** Section titles, field labels and the "About this file" text are written in the interface language chosen at onboarding (`interface_language`, see [`onboarding.md`](onboarding.md)). Code never relies on a label: every field has a fixed internal key, mapped to its label in each language. A file is read with the labels of both languages, whatever the interface language (#55).
 6. **No real data in the repository.** The real `profil.md` is never committed. This document only contains a fictional example.
 
 ## File layout
@@ -41,8 +41,8 @@ This exact text follows the front matter (French version):
 > `profil.md` est la **source unique** de toutes tes candidatures : chaque CV et chaque lettre de motivation est généré à partir de ce fichier. Pour corriger une information (email, intitulé de poste, compétence…), corrige-la **ici**, jamais dans un CV ou une lettre déjà générés : la correction s'appliquera à tous les documents suivants.
 >
 > **Ce qu'il faut faire**
-> - Remplace chaque `[À COMPLÉTER]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
-> - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[NE PAS AFFICHER]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
+> - Remplace chaque `[INCOMPLETE]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
+> - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[INVISIBLE]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
 > - Relis les textes en français **et** en anglais.
 > - Tes expériences et tes projets sont dans `experiences.md` et `projets.md` : relis-les aussi.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
@@ -75,14 +75,14 @@ Each value is followed by an HTML comment giving its source. HTML comments are h
 
 | Value | Meaning | Agent behaviour |
 | --- | --- | --- |
-| `[À COMPLÉTER]` | Not answered yet | Never shown in a document: the value is left out, and the gap is listed with an advice (`uv run check-ready`) |
-| `[NE PAS AFFICHER]` | The user chose not to show it | Leaves the value out of every document. As the name of a skill, school, certification, language or organization, it hides the whole row or entry (see [`profile-reading.md`](profile-reading.md), #27). `/update-profil` never rewrites it. |
-| `aucun` | Optional field with nothing to say (for example no long-term ambition) | Never blocks generation. Written when an optional onboarding question is skipped. |
+| `[INCOMPLETE]` | Not answered yet | Never shown in a document: the value is left out, and the gap is listed with an advice (`uv run check-ready`) |
+| `[INVISIBLE]` | The user chose not to show it | Leaves the value out of every document. As the name of a skill, school, certification, language or organization, it hides the whole row or entry (see [`profile-reading.md`](profile-reading.md), #27). `/update-profil` never rewrites it. |
+| `N/A` | Optional field with nothing to say (for example no long-term ambition) | Never blocks generation. Written when an optional onboarding question is skipped. |
 
 - **Required minimum:** first name, last name, and at least one contact method among email, phone and LinkedIn. If all three contact methods are hidden, the agent explains why it cannot generate a CV.
 - Every other value is optional.
 - A section with no entry is left out of the CV.
-- A deleted line is not a valid way to hide a value: the agent cannot tell a choice from an oversight, so it writes `[À COMPLÉTER]` again.
+- A deleted line is not a valid way to hide a value: the agent cannot tell a choice from an oversight, so it writes `[INCOMPLETE]` again.
 
 ## Dates
 
@@ -114,8 +114,8 @@ All fields come from the user, through the onboarding questions (see [`onboardin
 | Type de contrat | `CDI`, `CDD`, `freelance`, `alternance`, `stage` | CDI |
 | Télétravail | `sur site`, `hybride`, `full remote`, `indifférent` | hybride |
 | Disponibilité | `immédiate`, `préavis` | préavis |
-| Ambition à long terme | Free text, or `aucun` | Data Engineer |
-| Ce que je ne veux pas | Free text, or `aucun` | Postes sans stack technique moderne |
+| Ambition à long terme | Free text, or `N/A` | Data Engineer |
+| Ce que je ne veux pas | Free text, or `N/A` | Postes sans stack technique moderne |
 
 #### Zones de recherche
 
@@ -164,7 +164,7 @@ A table with one row per skill.
 | Compétence (EN) | `Skills.csv`, or ai | The archive mixes French and English names: the AI writes the missing version |
 | Mise en avant | ai suggestion, then user | `oui` or `non`, chosen from the target roles. The order of `Skills.csv` is not used: it does not follow the "Top skills" of the profile. |
 
-The AI only chooses among the names of the archive for these rows: it never adds a skill. A skill it forgets is still written under its archive name, with `[À COMPLÉTER]` for the missing values.
+The AI only chooses among the names of the archive for these rows: it never adds a skill. A skill it forgets is still written under its archive name, with `[INCOMPLETE]` for the missing values.
 
 **Skills found in the texts** (issue #75): a tool named in the title or description of an experience or a project, but absent from `Skills.csv`, gets a row after the archive skills. The AI proposes it, and the code keeps it only when its name appears as a whole word in the text of that entry (case ignored). The row is never featured, and its source names the entries: `<!-- src: ai, trouvée dans exemple-sa-2024-03 -->`. A rejected name is listed by `check-texts`.
 
@@ -199,7 +199,7 @@ A table with Langue, Niveau (FR) and Niveau (EN), from `Languages.csv`. The arch
 | Native or bilingual proficiency, one language | Langue maternelle | Native |
 | Native or bilingual proficiency, several languages | Bilingue | Bilingual |
 
-LinkedIn does not tell a mother tongue from a bilingual level. With several languages at this level, the user corrects the table if one of them is their mother tongue. An unknown level is kept in English, and gives `[À COMPLÉTER]` in French.
+LinkedIn does not tell a mother tongue from a bilingual level. With several languages at this level, the user corrects the table if one of them is their mother tongue. An unknown level is kept in English, and gives `[INCOMPLETE]` in French.
 
 ### 10. Bénévolat
 
@@ -222,7 +222,7 @@ Optional. Left out when the user answered `aucun` to the style question. How the
 
 ### 13. Divers
 
-Optional. Items the LinkedIn archive does not contain, given by the user through an optional onboarding question (see [`onboarding.md`](onboarding.md)). Written `aucun` when the user skips the question. A CV can show them as miscellaneous lines of the "Langues & divers" section, as defined in [`editable-areas.md`](editable-areas.md).
+Optional. Items the LinkedIn archive does not contain, given by the user through an optional onboarding question (see [`onboarding.md`](onboarding.md)). Written `N/A` when the user skips the question. A CV can show them as miscellaneous lines of the "Langues & divers" section, as defined in [`editable-areas.md`](editable-areas.md).
 
 A table with one row per item.
 
@@ -269,19 +269,19 @@ reviewed: false
 - Titre (FR) : Data Analyst | SQL · Python · Power BI <!-- src: ai -->
 - Titre (EN) : Data Analyst | SQL · Python · Power BI <!-- src: ai -->
 - Email : camille.martin@example.com <!-- src: linkedin, Email Addresses.csv -->
-- Téléphone : [NE PAS AFFICHER] <!-- src: user -->
-- LinkedIn : [À COMPLÉTER] <!-- src: user -->
+- Téléphone : [INVISIBLE] <!-- src: user -->
+- LinkedIn : [INCOMPLETE] <!-- src: user -->
 - Portfolio : https://example.com/camille <!-- src: linkedin, Profile.csv -->
-- GitHub : [À COMPLÉTER] <!-- src: user -->
+- GitHub : [INCOMPLETE] <!-- src: user -->
 
 ## 2. Recherche
 
 - Postes visés : Data Analyst, Analytics Engineer <!-- src: user -->
 - Type de contrat : CDI <!-- src: user -->
 - Télétravail : hybride <!-- src: user -->
-- Disponibilité : [À COMPLÉTER] <!-- src: user -->
-- Ambition à long terme : aucun <!-- src: user -->
-- Ce que je ne veux pas : aucun <!-- src: user -->
+- Disponibilité : [INCOMPLETE] <!-- src: user -->
+- Ambition à long terme : N/A <!-- src: user -->
+- Ce que je ne veux pas : N/A <!-- src: user -->
 
 ### Zones de recherche
 

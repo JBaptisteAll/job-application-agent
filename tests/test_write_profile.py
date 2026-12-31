@@ -47,8 +47,8 @@ def test_main_writes_the_three_files(in_tmp):
 def test_main_counts_placeholders_outside_the_about_text(in_tmp, capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
-    assert "profil.md écrit : 0 [À COMPLÉTER], 0 [CHIFFRE ?]." in out
-    assert "experiences.md écrit : 0 [À COMPLÉTER], 2 [CHIFFRE ?]." in out
+    assert "profil.md écrit : 0 [INCOMPLETE], 0 [XX ?]." in out
+    assert "experiences.md écrit : 0 [INCOMPLETE], 2 [XX ?]." in out
     assert "Relis les trois fichiers" in out
 
 

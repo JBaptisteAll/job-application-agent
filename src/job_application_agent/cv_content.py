@@ -52,8 +52,8 @@ from job_application_agent.document_checks import (
     skill_names,
     trap_words_in,
 )
+from job_application_agent.labels import PRESENT
 from job_application_agent.profile_reader import normalized
-from job_application_agent.profile_writer import PRESENT
 
 # Lines of tools. The line of practices comes on top.
 MAX_CATEGORIES = 5
@@ -669,7 +669,7 @@ class _Builder:
         ]
 
     def details_not_to_cite(self, content: dict[str, Any]) -> None:
-        """Refuse what the user marked `À ne pas citer`, in the whole CV.
+        """Refuse what the user marked `Exclusions`, in the whole CV.
 
         The title comes from the offer, and the contact details are not facts
         about an entry.
@@ -686,7 +686,7 @@ class _Builder:
         for where, texts in chosen:
             for detail in details_not_to_cite(all_texts(texts), self.profile):
                 self.problem(
-                    where, f"« {detail} » est marqué « À ne pas citer » : retire-le"
+                    where, f"« {detail} » est marqué « Exclusions » : retire-le"
                 )
         copied = [
             content["formation"],
@@ -697,7 +697,7 @@ class _Builder:
         for detail in details_not_to_cite(all_texts(copied), self.profile):
             self.problem(
                 "profil",
-                f"« {detail} » est marqué « À ne pas citer », mais Python le copie "
+                f"« {detail} » est marqué « Exclusions », mais Python le copie "
                 "d'un titre, d'un nom ou d'une stack de ton profil : à toi de "
                 "changer l'un des deux dans tes fichiers",
             )

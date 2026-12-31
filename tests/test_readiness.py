@@ -14,7 +14,7 @@ from job_application_agent.readiness import (
 
 ABOUT = (
     "> **À propos de ce fichier**\n"
-    "> - Remplace chaque `[À COMPLÉTER]` et chaque `[CHIFFRE ?]`.\n"
+    "> - Remplace chaque `[INCOMPLETE]` et chaque `[XX ?]`.\n"
 )
 
 
@@ -57,9 +57,9 @@ def test_is_reviewed(text, expected):
 
 
 def test_placeholders_of_the_about_text_are_skipped():
-    text = profile_file(body="- Téléphone : [À COMPLÉTER]\n")
-    assert placeholder_lines(text, "[À COMPLÉTER]") == [9]
-    assert placeholder_lines(text, "[CHIFFRE ?]") == []
+    text = profile_file(body="- Téléphone : [INCOMPLETE]\n")
+    assert placeholder_lines(text, "[INCOMPLETE]") == [9]
+    assert placeholder_lines(text, "[XX ?]") == []
 
 
 @pytest.mark.parametrize(
@@ -89,20 +89,20 @@ def test_missing_files_are_listed(folder):
 
 
 def test_every_gap_is_listed_with_its_lines(folder):
-    body = "- LinkedIn : [À COMPLÉTER]\n- GitHub : [À COMPLÉTER]\n"
+    body = "- LinkedIn : [INCOMPLETE]\n- GitHub : [INCOMPLETE]\n"
     (folder / "profil.md").write_text(profile_file("false", body), encoding="utf-8")
-    body = "- Gain de [CHIFFRE ?] heures par semaine\n"
+    body = "- Gain de [XX ?] heures par semaine\n"
     (folder / "experiences.md").write_text(profile_file(body=body), encoding="utf-8")
     assert messages(find_gaps(folder.parent)) == [
         ("user_data/profil.md", "pas encore relu"),
-        ("user_data/profil.md", "2 [À COMPLÉTER] (lignes 9, 10)"),
-        ("user_data/experiences.md", "1 [CHIFFRE ?] (ligne 9)"),
+        ("user_data/profil.md", "2 [INCOMPLETE] (lignes 9, 10)"),
+        ("user_data/experiences.md", "1 [XX ?] (ligne 9)"),
     ]
 
 
 def test_every_gap_comes_with_an_advice(folder):
     (folder / "profil.md").write_text(
-        profile_file("false", "[À COMPLÉTER] [CHIFFRE ?]\n"), encoding="utf-8"
+        profile_file("false", "[INCOMPLETE] [XX ?]\n"), encoding="utf-8"
     )
     (folder / "projets.md").unlink()
     gaps = find_gaps(folder.parent)
@@ -126,15 +126,15 @@ def test_a_file_saved_with_an_invisible_mark_is_read(folder):
             "Profil pas encore relu : profil.md. ",
         ),
         (
-            ("false", "- Ville : [À COMPLÉTER]\n"),
-            ("false", "- Gain : [CHIFFRE ?]\n"),
+            ("false", "- Ville : [INCOMPLETE]\n"),
+            ("false", "- Gain : [XX ?]\n"),
             (
                 "Profil pas encore relu : profil.md, projets.md. Il reste aussi 1 valeur "
                 "à compléter. "
             ),
         ),
         (
-            ("true", "- Ville : [À COMPLÉTER]\n"),
+            ("true", "- Ville : [INCOMPLETE]\n"),
             ("true", "Texte.\n"),
             "Il reste 1 valeur à compléter dans ton profil. ",
         ),
@@ -158,14 +158,14 @@ def test_main_without_gap(folder, capsys):
 
 def test_main_lists_the_gaps_and_never_blocks(folder, capsys):
     (folder / "profil.md").write_text(
-        profile_file("false", "- Téléphone : [À COMPLÉTER]\n"), encoding="utf-8"
+        profile_file("false", "- Téléphone : [INCOMPLETE]\n"), encoding="utf-8"
     )
     (folder / "projets.md").unlink()
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "Il manque des fichiers de profil" in out
     assert "user_data/profil.md : pas encore relu" in out
-    assert "user_data/profil.md : 1 [À COMPLÉTER] (ligne 9)" in out
+    assert "user_data/profil.md : 1 [INCOMPLETE] (ligne 9)" in out
     assert "user_data/projets.md : fichier absent" in out
     assert "→ Lance /init-profil" in out
 
@@ -190,7 +190,7 @@ PORTRAIT_EMPTY = (
     "## 12. Style d'écriture\n\n"
     "- **Sources** : lettres <!-- src: user -->\n\n"
     "### Portrait <!-- src: ai -->\n\n"
-    "[À COMPLÉTER]\n"
+    "[INCOMPLETE]\n"
 )
 
 
@@ -205,15 +205,15 @@ def test_an_empty_portrait_is_listed_with_its_own_advice(folder):
 
 
 def test_an_empty_portrait_is_not_counted_twice(folder):
-    body = "Ville : [À COMPLÉTER]\n\n" + PORTRAIT_EMPTY
+    body = "Ville : [INCOMPLETE]\n\n" + PORTRAIT_EMPTY
     (folder / "profil.md").write_text(profile_file(body=body), encoding="utf-8")
     assert [gap.message.split(" (")[0] for gap in find_gaps()] == [
-        "1 [À COMPLÉTER]",
+        "1 [INCOMPLETE]",
         "portrait de style vide",
     ]
 
 
 def test_a_written_portrait_is_not_a_gap(folder):
-    body = PORTRAIT_EMPTY.replace("[À COMPLÉTER]", "Ton direct, phrases courtes.")
+    body = PORTRAIT_EMPTY.replace("[INCOMPLETE]", "Ton direct, phrases courtes.")
     (folder / "profil.md").write_text(profile_file(body=body), encoding="utf-8")
     assert find_gaps() == []

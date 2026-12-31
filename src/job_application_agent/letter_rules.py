@@ -44,7 +44,7 @@ DEFAULT_SETTINGS = {"min_words": 300, "max_words": 400, "max_first_person": 1}
 _FIRST_PERSON = re.compile(r"(?:je\s|j'|i\s|i')")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PORTRAIT_STRUCTURE = re.compile(
-    r"\*\*\s*Structure d['’]une lettre\s*\*\*\s*:\s*(.+?)\s*(?=\n\s*-?\s*\*\*|\Z)",
+    r"\*\*\s*(?:Structure d['’]une lettre|Structure of a letter)\s*\*\*\s*:\s*(.+?)\s*(?=\n\s*-?\s*\*\*|\Z)",
     re.IGNORECASE | re.DOTALL,
 )
 

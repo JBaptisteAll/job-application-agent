@@ -130,7 +130,7 @@ def test_translation_that_adds_a_number_is_flagged():
 
 
 def test_placeholders_are_not_numbers():
-    text = "Gain de [CHIFFRE ?] heures pour [À COMPLÉTER]."
+    text = "Gain de [XX ?] heures pour [INCOMPLETE]."
     assert extract_numbers(text) == set()
 
 

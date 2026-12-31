@@ -6,7 +6,7 @@ The user made their profile with `/init-profil`, then corrected it by hand. Mont
 
 ## Principles
 
-1. **Never rewrite, only insert.** Every existing line of `profil.md`, `experiences.md` and `projets.md` stays as it is, in the same order. Only three kinds of lines may change: `archive_date` and `reviewed` in the front matter, and a line that only says there is nothing yet (`aucun`, "Aucune expérience dans l'archive.").
+1. **Never rewrite, only insert.** Every existing line of `profil.md`, `experiences.md` and `projets.md` stays as it is, in the same order. Only three kinds of lines may change: `archive_date` and `reviewed` in the front matter, and a line that only says there is nothing yet (`N/A`, "Aucune expérience dans l'archive.").
 2. **Compare archives, never the user's files.** The new archive is compared with the copy of the previous one (`user_data/archive_snapshot.json`, saved by `write-profile`). The user's corrections play no part: they cannot be lost, and they are never questioned.
 3. **Add what is new, report what changed.** The user decides, as with every text of the agent.
 4. **Each change is reported once.** After the update, the copy is replaced by the new archive.

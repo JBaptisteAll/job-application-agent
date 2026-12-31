@@ -10,7 +10,7 @@ content is only inserted: whole entries before an existing entry, table rows
 after the last row of a table. Three kinds of lines may change:
 
 - `archive_date` and `reviewed` in the front matter;
-- a line that only says there is nothing yet (`aucun`, or the
+- a line that only says there is nothing yet (`N/A`, or the
   "Aucune expérience dans l'archive." line), replaced by the new content.
 
 When the place to insert is not found, because the user renamed a section
@@ -18,7 +18,8 @@ title, nothing is inserted at random: the caller lists the entry in the
 report, for the user to add.
 """
 
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
 
 FRONT_MATTER_LIMIT = "---"
 
@@ -59,9 +60,9 @@ def set_front_matter(text: str, archive_date: str | None, unreviewed: bool) -> s
 
 def heading_index(lines: list[str], entry_id: str) -> int:
     """Index of the `### <id> : ...` line of an entry, or -1."""
-    prefix = f"### {entry_id} :"
+    title = re.compile(rf"### {re.escape(entry_id)}\s*:")
     for index, line in enumerate(lines):
-        if line.startswith(prefix):
+        if title.match(line):
             return index
     return -1
 
@@ -132,11 +133,15 @@ def table_names(text: str, title: str, columns: int = 2) -> set[str]:
 
 
 def append_rows(
-    text: str, title: str, header: list[str], rows: list[str], empty_line: str
+    text: str,
+    title: str,
+    header: list[str],
+    rows: list[str],
+    is_nothing: Callable[[str], bool],
 ) -> str | None:
     """Add rows at the end of the table of a section of `profil.md`.
 
-    A section that only holds `empty_line` gets the header and the rows in
+    A section with a line that says `N/A` (`is_nothing`) gets the header and the rows in
     place of that line. Returns None when the section, or a place for the
     rows, is not found: nothing is then inserted.
     """
@@ -152,6 +157,6 @@ def append_rows(
         last = table[-1]
         return join_lines(lines[: last + 1] + rows + lines[last + 1 :])
     for index in range(start + 1, end):
-        if lines[index] == empty_line:
+        if is_nothing(lines[index]):
             return join_lines(lines[:index] + header + rows + lines[index + 1 :])
     return None

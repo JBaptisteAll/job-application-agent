@@ -185,7 +185,7 @@ def test_a_detail_not_to_cite_is_refused():
     texts = {"body": ["Chez Exemple Data, je travaille avec le cto."]}
     result = build_letter(texts, cv, profile, analysis, OFFER, RULES)
     assert result.problems == [
-        "body[1] : « CTO » est marqué « À ne pas citer » : retire-le"
+        "body[1] : « CTO » est marqué « Exclusions » : retire-le"
     ]
 
 

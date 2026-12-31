@@ -15,7 +15,7 @@ run is then deleted, so that the next steps never use an outdated profile.
 
 A profile that is not reviewed, or that has values to complete, gives one line
 that never blocks (issue #107). `check-ready` gives the details. The points and
-sentences left out of every CV because of `[CHIFFRE ?]` are named (issue #127).
+sentences left out of every CV because of `[XX ?]` are named (issue #127).
 
 `--new-application` also clears the work files of the previous application, and
 `--resume <folder>` puts back those of an application already analysed (issue
@@ -95,7 +95,7 @@ def counted(number: int, singular: str) -> str:
 
 
 def left_out_message(left_out: list[ReadWarning]) -> str:
-    """What `[CHIFFRE ?]` keeps out of every CV, and what to do about it."""
+    """What `[XX ?]` keeps out of every CV, and what to do about it."""
     lines = ["Écarté de tes CV, car il manque un chiffre :"]
     lines += [f"- {warning}" for warning in left_out[:MAX_LEFT_OUT_SHOWN]]
     others = len(left_out) - MAX_LEFT_OUT_SHOWN

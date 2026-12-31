@@ -6,7 +6,7 @@ where it comes from:
 
     {"value": "Data Analyst", "source": {"file": "Positions.csv", "column": "Title"}}
 
-A missing value is `None`, which the init command writes as `[À COMPLÉTER]`.
+A missing value is `None`, which the init command writes as `[INCOMPLETE]`.
 Experiences and projects also get an `id` (a plain string, with no source),
 created by code so that the AI can attach its texts to the right entry.
 The output only holds dictionaries, lists, strings, booleans and None, so it

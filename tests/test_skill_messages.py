@@ -86,13 +86,13 @@ def test_the_file_of_the_letter_rules_is_named_at_the_end():
 
 
 def test_a_missing_figure_never_costs_a_point_that_stands_without_it():
-    assert "**`[CHIFFRE ?]` is rare.**" in WRITING
+    assert "**`[XX ?]` is rare.**" in WRITING
     # One example of each case: the amount of a result, and a simple count.
-    assert "« Réduit le temps de reporting de `[CHIFFRE ?]` heures" in WRITING
-    assert "never « Contrôlé la qualité de `[CHIFFRE ?]` fichiers »" in WRITING
+    assert "« Réduit le temps de reporting de `[XX ?]` heures" in WRITING
+    assert "never « Contrôlé la qualité de `[XX ?]` fichiers »" in WRITING
     # The former rules asked for it as soon as a figure could help.
-    assert "stronger but is missing, write `[CHIFFRE ?]`" not in WRITING
-    assert "or add `[CHIFFRE ?]`" not in WRITING
+    assert "stronger but is missing, write `[XX ?]`" not in WRITING
+    assert "or add `[XX ?]`" not in WRITING
 
 
 def test_the_onboarding_ends_with_the_useful_figures():

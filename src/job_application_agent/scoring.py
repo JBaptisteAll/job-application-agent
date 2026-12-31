@@ -56,8 +56,8 @@ from typing import Any
 
 from job_application_agent.document_checks import all_texts, names_skill
 from job_application_agent.found_skills import mentions
+from job_application_agent.labels import PRESENT
 from job_application_agent.profile_reader import normalized
-from job_application_agent.profile_writer import PRESENT
 
 GRID_PATH = Path(__file__).parent / "scoring_grid.toml"
 

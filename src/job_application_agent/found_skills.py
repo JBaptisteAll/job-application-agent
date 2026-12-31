@@ -30,6 +30,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from job_application_agent.language import tr
+
 
 @dataclass
 class FoundSkills:
@@ -107,19 +109,25 @@ def sort_found_skills(
         found_in = []
         for entry_id in skill.get("found_in") or []:
             if entry_id not in texts:
-                result.rejected.append(
-                    (where, f"« {entry_id} » n'est pas une nouvelle entrée, retiré")
+                message = tr(
+                    f"« {entry_id} » n'est pas une nouvelle entrée, retiré",
+                    f'"{entry_id}" is not a new entry, removed',
                 )
+                result.rejected.append((where, message))
             elif mentions(name, texts[entry_id]):
                 found_in.append(entry_id)
             else:
-                result.rejected.append(
-                    (where, f"« {name} » absent du texte de {entry_id}, retiré")
+                message = tr(
+                    f"« {name} » absent du texte de {entry_id}, retiré",
+                    f'"{name}" is not in the text of {entry_id}, removed',
                 )
+                result.rejected.append((where, message))
         if not found_in:
-            result.rejected.append(
-                (where, f"« {name} » absent des textes de l'archive, ignoré")
+            message = tr(
+                f"« {name} » absent des textes de l'archive, ignoré",
+                f'"{name}" is not in the texts of the archive, ignored',
             )
+            result.rejected.append((where, message))
             continue
         known = by_name.get(name.lower())
         if known:

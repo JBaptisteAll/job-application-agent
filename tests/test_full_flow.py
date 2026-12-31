@@ -63,7 +63,7 @@ TEXTS = ROOT / "tests" / "fixtures" / "camille"
 OFFER = ROOT / "evaluation" / "offers" / "data-analyst" / "offer.txt"
 PHONE = "+33 6 39 98 00 01"
 EMAIL = "camille.exemple@example.com"
-PLACEHOLDERS = ["[À COMPLÉTER]", "[CHIFFRE ?]", "[NE PAS AFFICHER]", "{{", "{%"]
+PLACEHOLDERS = ["[INCOMPLETE]", "[XX ?]", "[INVISIBLE]", "{{", "{%"]
 
 needs_soffice = pytest.mark.skipif(
     find_soffice() is None, reason="needs LibreOffice, installed in the CI"
@@ -229,7 +229,7 @@ def test_the_same_phone_is_shown_once(flow):
 
 def test_the_missing_start_date_is_left_to_the_user(flow):
     profil = (flow.root / PROFIL_PATH).read_text(encoding="utf-8")
-    assert "- Début : [À COMPLÉTER]" in profil
+    assert "- Début : [INCOMPLETE]" in profil
 
 
 def test_a_position_without_description_gets_no_invented_point(flow):
@@ -242,13 +242,13 @@ def test_a_position_without_description_gets_no_invented_point(flow):
         in flow.shown["generate-documents"]
     )
     experiences = (flow.root / EXPERIENCES_PATH).read_text(encoding="utf-8")
-    assert "- [À COMPLÉTER]" in experiences
+    assert "- [INCOMPLETE]" in experiences
 
 
 def test_a_position_without_description_keeps_its_title_and_location(flow):
     experiences = (flow.root / EXPERIENCES_PATH).read_text(encoding="utf-8")
     assert "- Poste (EN) : Data Assistant" in experiences
-    assert "- Lieu (EN) : [À COMPLÉTER]" not in experiences
+    assert "- Lieu (EN) : [INCOMPLETE]" not in experiences
     # The CV shows the city and the country, never the region of LinkedIn.
     assert "Auvergne" not in flow.text("CV_*.docx")
 

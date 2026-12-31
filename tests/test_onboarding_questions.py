@@ -85,7 +85,7 @@ def test_education_name(entry, expected):
 
 def test_questions_are_in_order_with_their_numbers(profile):
     questions = build_questions(profile)
-    assert questions["intro"] == INTRO
+    assert questions["intro"] == INTRO.fr
     assert [(item["number"], item["key"]) for item in questions["questions"]] == [
         (1, "target_roles"),
         (2, "contract_types"),

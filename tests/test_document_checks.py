@@ -78,7 +78,7 @@ def test_a_short_name_is_not_found_in_a_common_word(name, text, expected):
         ("Deux  espaces", "espaces en double"),
         ("Un mot **important**", "gras"),
         ("Un mot *important*", "italique"),
-        ("Gain de [CHIFFRE ?] heures", "repère"),
+        ("Gain de [XX ?] heures", "repère"),
         ("Une ligne\nde trop", "retour à la ligne"),
         ("12 tableaux", "le nombre 12"),
         ("Orchestré avec Airflow", "« Airflow »"),

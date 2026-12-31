@@ -5,10 +5,12 @@ from pathlib import Path
 
 import pytest
 
+from job_application_agent.language import set_language
 from job_application_agent.onboarding_answers import (
     ANSWERS_PATH,
     FIELDS,
     HIDDEN,
+    NO_STYLE,
     NONE,
     TO_COMPLETE,
     check_answers,
@@ -23,7 +25,7 @@ VALID_ANSWERS = {
     "remote": "hybride",
     "availability": "préavis",
     "long_term_ambition": "Data Engineer",
-    "not_wanted": "aucun",
+    "not_wanted": "N/A",
     "linkedin_url": "https://www.linkedin.com/in/camille-martin",
     "github_url": "https://github.com/camille-martin",
     "education_fields": [{"school": "École Exemple", "field": "Statistiques"}],
@@ -49,10 +51,12 @@ def test_valid_answers_are_kept():
         assert answers[key] == value
 
 
-def test_interface_language_is_always_french_for_now():
-    # English texts are tracked in #55.
+def test_the_interface_language_comes_from_the_command_not_from_the_ai():
     answers, _ = check_answers(answers_with(interface_language="en"))
     assert answers["interface_language"] == "fr"
+    set_language("en")
+    answers, _ = check_answers(answers_with(interface_language="fr"))
+    assert answers["interface_language"] == "en"
     assert answers["schema_version"] == 1
 
 
@@ -102,7 +106,7 @@ def test_skipped_required_question_gives_to_complete(key, skip):
 def test_skipped_optional_question_gives_none(key):
     answers, invalid = check_answers(answers_with(**{key: "passer"}))
     assert invalid == []
-    assert answers[key] == NONE
+    assert answers[key] == (NO_STYLE if key == "style_sources" else NONE)
 
 
 def test_missing_field_counts_as_skipped():
@@ -201,7 +205,7 @@ def test_final_run_replaces_invalid_answers_by_placeholders():
     answers, invalid = check_answers(raw, final=True)
     assert invalid == []
     assert answers["remote"] == TO_COMPLETE
-    assert answers["style_sources"] == NONE
+    assert answers["style_sources"] == NO_STYLE
     assert answers["education_fields"] == []
     assert answers["availability"] == "préavis"
 
@@ -234,7 +238,7 @@ def test_main_rewrites_the_normalized_answers(in_tmp, capsys):
     assert saved["remote"] == "hybride"
     out = capsys.readouterr().out
     assert "Récapitulatif de tes réponses :" in out
-    assert "| 9 | GitHub | [À COMPLÉTER] |" in out
+    assert "| 9 | GitHub | [INCOMPLETE] |" in out
 
 
 def test_main_lists_invalid_answers_and_changes_nothing(in_tmp, capsys):
@@ -362,9 +366,9 @@ def test_summary_shows_every_answer_in_order():
         "| 4 | Télétravail | hybride |",
         "| 5 | Disponibilité | préavis |",
         "| 6 | Ambition à long terme | Data Engineer |",
-        "| 7 | Postes ou entreprises à éviter | aucun |",
+        "| 7 | Postes ou entreprises à éviter | N/A |",
         "| 8 | LinkedIn | https://www.linkedin.com/in/camille-martin |",
-        "| 9 | GitHub | [NE PAS AFFICHER] |",
+        "| 9 | GitHub | [INVISIBLE] |",
         "| 10 | Domaine d'études | École Exemple : Statistiques |",
         "| 11 | Style d'écriture | posts |",
         (
@@ -382,13 +386,11 @@ def test_summary_without_anything_to_complete():
 
 def test_summary_lists_what_to_complete_in_french():
     answers, _ = check_answers({}, final=True)
-    answers["education_fields"] = [
-        {"school": "École Exemple", "field": "[À COMPLÉTER]"}
-    ]
+    answers["education_fields"] = [{"school": "École Exemple", "field": "[INCOMPLETE]"}]
     text = summary(answers)
-    assert "| 8 | LinkedIn | [À COMPLÉTER] |" in text
-    assert "| 6 | Ambition à long terme | aucun |" in text
-    assert "| 10 | Domaine d'études | École Exemple : [À COMPLÉTER] |" in text
+    assert "| 8 | LinkedIn | [INCOMPLETE] |" in text
+    assert "| 6 | Ambition à long terme | N/A |" in text
+    assert "| 10 | Domaine d'études | École Exemple : [INCOMPLETE] |" in text
     assert (
         "À compléter plus tard dans user_data/profil.md : Postes visés, "
         "Types de contrat, Zones de recherche, Télétravail, Disponibilité, "
@@ -399,7 +401,7 @@ def test_summary_lists_what_to_complete_in_french():
 def test_summary_without_education_shows_none():
     answers = fictional_answers()
     answers["education_fields"] = []
-    assert "| 10 | Domaine d'études | aucun |" in summary(answers)
+    assert "| 10 | Domaine d'études | N/A |" in summary(answers)
 
 
 def test_summary_keeps_the_table_intact():

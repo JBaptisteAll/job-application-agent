@@ -3,6 +3,7 @@
 Every value is fictional.
 """
 
+from job_application_agent.markers import is_none
 from job_application_agent.profile_update import (
     append_rows,
     insert_entry,
@@ -159,7 +160,7 @@ HEADER = ["| Nom | Organisme |", "| --- | --- |"]
 
 def test_rows_go_after_the_last_row_of_the_table():
     new = append_rows(
-        PROFIL, "6. Compétences", HEADER, ["| dbt | dbt | non |"], "aucun"
+        PROFIL, "6. Compétences", HEADER, ["| dbt | dbt | non |"], is_none
     )
     assert "| SQL | SQL | oui |\n| dbt | dbt | non |\n\n## 7." in new
     assert is_kept_in_order(PROFIL, new)
@@ -167,7 +168,7 @@ def test_rows_go_after_the_last_row_of_the_table():
 
 def test_lone_none_line_gets_the_header_and_rows():
     new = append_rows(
-        PROFIL, "7. Certifications", HEADER, ["| Azure | Microsoft |"], "aucun"
+        PROFIL, "7. Certifications", HEADER, ["| Azure | Microsoft |"], is_none
     )
     assert "## 7. Certifications\n\n| Nom | Organisme |\n| --- | --- |\n| Azure" in new
     assert "\naucun\n" not in new
@@ -175,18 +176,18 @@ def test_lone_none_line_gets_the_header_and_rows():
 
 def test_renamed_section_inserts_nothing():
     renamed = PROFIL.replace("## 6. Compétences", "## Mes compétences")
-    assert append_rows(renamed, "6. Compétences", HEADER, ["| dbt |"], "aucun") is None
+    assert append_rows(renamed, "6. Compétences", HEADER, ["| dbt |"], is_none) is None
 
 
 def test_section_without_table_nor_none_inserts_nothing():
     text = PROFIL.replace("aucun", "Voir mon site.")
     assert (
-        append_rows(text, "7. Certifications", HEADER, ["| Azure |"], "aucun") is None
+        append_rows(text, "7. Certifications", HEADER, ["| Azure |"], is_none) is None
     )
 
 
 def test_no_rows_changes_nothing():
-    assert append_rows(PROFIL, "6. Compétences", HEADER, [], "aucun") == PROFIL
+    assert append_rows(PROFIL, "6. Compétences", HEADER, [], is_none) == PROFIL
 
 
 # --- Names already in a table (issue #75) ------------------------------------

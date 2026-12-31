@@ -5,8 +5,8 @@ Before a CV is generated (milestone 5), the agent reads `profil.md`,
 
 - a file that does not exist yet;
 - a file not reviewed yet (`reviewed: false` at the top);
-- a `[À COMPLÉTER]` left: the value is not shown on the CV;
-- a `[CHIFFRE ?]` left: the bullet point is left out of the CV;
+- a `[INCOMPLETE]` left: the value is not shown on the CV;
+- a `[XX ?]` left: the bullet point is left out of the CV;
 - a style portrait left empty in section 12 of `profil.md` (issue #76):
   cover letters then use a neutral professional style.
 
@@ -27,14 +27,21 @@ Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.labels import label_key
+from job_application_agent.markers import (
+    MISSING_FIGURE,
+    TO_COMPLETE,
+    has_placeholder,
+    is_marked,
+)
 from job_application_agent.paths import PROFIL_PATH
-from job_application_agent.profile_writer import LABELS_FR, TO_COMPLETE
-from job_application_agent.write_profile import MISSING_FIGURE, OUTPUTS
+from job_application_agent.write_profile import OUTPUTS
 
 PROFILE_FILES = list(OUTPUTS)
 
@@ -57,12 +64,12 @@ ADVICE_PORTRAIT = (
     "Tes lettres de motivation suivent un style professionnel neutre. Pour "
     "qu'elles te ressemblent, dépose tes anciennes lettres (PDF ou DOCX) dans "
     "user_data/cover_letters/, ou écris toi-même quelques lignes sur ton style "
-    "à la place du [À COMPLÉTER]."
+    "à la place du [INCOMPLETE]."
 )
 
 MISSING_FILE = "fichier absent"
 NOT_REVIEWED = "pas encore relu"
-PORTRAIT_TITLE = f"### {LABELS_FR['style_portrait']} "
+PORTRAIT_TITLE = re.compile(r"###\s+(?P<label>[^<]+)")
 
 # Line numbers shown for one placeholder, so the message stays short.
 MAX_LINES_SHOWN = 5
@@ -102,7 +109,7 @@ def placeholder_lines(text: str, placeholder: str) -> list[int]:
     return [
         number
         for number, line in enumerate(text.splitlines(), start=1)
-        if placeholder in line and not line.lstrip().startswith(">")
+        if has_placeholder(line, [placeholder]) and not line.lstrip().startswith(">")
     ]
 
 
@@ -115,14 +122,15 @@ def lines_label(lines: list[int]) -> str:
 
 
 def empty_portrait_line(text: str) -> int | None:
-    """The line of the style portrait when it is still `[À COMPLÉTER]`."""
+    """The line of the style portrait when it is still `[INCOMPLETE]`."""
     lines = text.splitlines()
     for number, line in enumerate(lines, start=1):
-        if not line.startswith(PORTRAIT_TITLE):
+        title = PORTRAIT_TITLE.match(line)
+        if not title or not label_key(title["label"], ["style_portrait"]):
             continue
         for offset, following in enumerate(lines[number:], start=number + 1):
             if following.strip():
-                return offset if following.strip() == TO_COMPLETE else None
+                return offset if is_marked(following, TO_COMPLETE) else None
     return None
 
 

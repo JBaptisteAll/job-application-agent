@@ -29,7 +29,6 @@ from typing import Any
 from job_application_agent.archive import read_archive
 from job_application_agent.console import use_utf8_output
 from job_application_agent.contact import CONTACT_FIELDS, restore_contact
-from job_application_agent.entries_writer import LABELS_FR as ENTRY_LABELS_FR
 from job_application_agent.entries_writer import (
     allowed_skills,
     experience_entry,
@@ -43,6 +42,8 @@ from job_application_agent.init_profile import (
     save_profile_data,
     write_json,
 )
+from job_application_agent.labels import LABELS, PRESENT, label, yes_no
+from job_application_agent.markers import NONE, is_none
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     ARCHIVE_CONTACT_PATH,
@@ -73,8 +74,6 @@ from job_application_agent.profile_update import (
     table_names,
 )
 from job_application_agent.profile_writer import (
-    LABELS_FR,
-    NONE,
     cell,
     header,
     row,
@@ -93,16 +92,16 @@ ADDED_SECTIONS = ["experiences", "projects", "certifications", "skills"]
 SUGGESTION_FIELDS = {("experiences", "description"), ("projects", "description")}
 
 SECTION_TITLES = {
-    "identity": LABELS_FR["identity"],
-    "summary": LABELS_FR["positioning"],
-    "experiences": LABELS_FR["experiences"],
-    "education": LABELS_FR["education"],
-    "skills": LABELS_FR["skills"],
-    "certifications": LABELS_FR["certifications"],
-    "projects": LABELS_FR["projects"],
-    "languages": LABELS_FR["languages"],
-    "volunteering": LABELS_FR["volunteering"],
-    "references_on_request": LABELS_FR["references"],
+    "identity": LABELS["identity"],
+    "summary": LABELS["positioning"],
+    "experiences": LABELS["experiences"],
+    "education": LABELS["education"],
+    "skills": LABELS["skills"],
+    "certifications": LABELS["certifications"],
+    "projects": LABELS["projects"],
+    "languages": LABELS["languages"],
+    "volunteering": LABELS["volunteering"],
+    "references_on_request": LABELS["references"],
 }
 
 ENTRY_NAMES = {
@@ -116,30 +115,29 @@ ENTRY_NAMES = {
 }
 
 FIELD_LABELS = {
-    "first_name": LABELS_FR["first_name"],
-    "last_name": LABELS_FR["last_name"],
+    "first_name": LABELS["first_name"],
+    "last_name": LABELS["last_name"],
     "headline": "Titre LinkedIn",
     "location": "Lieu",
-    "email": LABELS_FR["email"],
+    "email": LABELS["email"],
     "phones": "Téléphones",
     "websites": "Sites web",
-    "summary": LABELS_FR["summary"],
+    "summary": LABELS["summary"],
     "company": "Entreprise",
     "title": "Intitulé",
-    "start": LABELS_FR["start"],
-    "end": LABELS_FR["end"],
-    "description": LABELS_FR["description"],
-    "url": LABELS_FR["url"],
+    "start": LABELS["start"],
+    "end": LABELS["end"],
+    "description": LABELS["description"],
+    "url": LABELS["url"],
     "notes": "Notes",
     "activities": "Activités",
     "proficiency": "Niveau",
-    "role": LABELS_FR["role"],
-    "cause": LABELS_FR["cause"],
-    "references_on_request": LABELS_FR["references_on_request"],
+    "role": LABELS["role"],
+    "cause": LABELS["cause"],
+    "references_on_request": LABELS["references_on_request"],
 }
 
 EMPTY = "(vide)"
-PRESENT = "présent"
 
 
 class UpdateError(Exception):
@@ -224,10 +222,8 @@ def shown(value: Any) -> str:
         return ", ".join(
             shown(item.get("url") if isinstance(item, dict) else item) for item in value
         )
-    if value is True:
-        return LABELS_FR["yes"]
-    if value is False:
-        return LABELS_FR["no"]
+    if isinstance(value, bool):
+        return yes_no(value)
     return str(value)
 
 
@@ -335,7 +331,7 @@ def missing_advice(change: Change) -> str:
     if change.section in ("experiences", "projects"):
         return (
             f"- {name} : {change.label}. Si tu ne veux plus l'afficher, "
-            "mets « Afficher : non »."
+            "mets « Visible : non »."
         )
     return f"- {name} : {change.label}. À retirer de ton profil si tu veux."
 
@@ -484,7 +480,11 @@ def skill_row(name: str, ai: dict[str, Any]) -> str:
         ),
         {},
     )
-    cells = [cell(texts.get("name_fr") or name), cell(texts.get("name_en")), "non"]
+    cells = [
+        cell(texts.get("name_fr") or name),
+        cell(texts.get("name_en")),
+        yes_no(False),
+    ]
     return row(cells, src_linkedin("Skills.csv"))
 
 
@@ -496,7 +496,7 @@ def new_found_skills(
     A skill already in the table of `profil.md`, under any of its names, is
     left out: found by an earlier run, or added by the user.
     """
-    known = table_names(profil, LABELS_FR["skills"])
+    known = table_names(profil, label("skills"))
     return [
         skill
         for skill in sort_found_skills(new_data, ai, ids).kept
@@ -511,7 +511,7 @@ def new_found_skills(
 
 def found_skill_row(skill: dict[str, Any]) -> str:
     """A row of the skills table for a found skill, never featured."""
-    cells = [cell(skill["name_fr"]), cell(skill["name_en"]), "non"]
+    cells = [cell(skill["name_fr"]), cell(skill["name_en"]), yes_no(False)]
     return row(cells, src_found(skill["found_in"]))
 
 
@@ -525,10 +525,8 @@ def certification_row(entry: dict[str, Any]) -> str:
     return row(cells, src_of(entry["name"]))
 
 
-SKILLS_HEADER = header(["skill_fr", "skill_en", "featured"])
-CERTIFICATIONS_HEADER = header(
-    ["certification", "authority", "certification_date", "url"]
-)
+SKILLS_COLUMNS = ["skill_fr", "skill_en", "featured"]
+CERTIFICATIONS_COLUMNS = ["certification", "authority", "certification_date", "url"]
 
 
 @dataclass
@@ -576,10 +574,10 @@ def add_rows(
     """Add the rows of new skills or certifications to `profil.md`."""
     if not rows:
         return text, False
-    result = append_rows(text, LABELS_FR[section], table_header, rows, NONE)
+    result = append_rows(text, label(section), table_header, rows, is_none)
     if result is None:
-        for label, line in zip(labels, rows, strict=True):
-            not_added[(section, label)] = [line]
+        for name, line in zip(labels, rows, strict=True):
+            not_added[(section, name)] = [line]
         return text, False
     return result, True
 
@@ -601,7 +599,7 @@ def apply_changes(
         new_in("experiences"),
         [item["id"] for item in new_data["experiences"]],
         lambda entry: experience_entry(entry, ai),
-        ENTRY_LABELS_FR["no_experience"],
+        label("no_experience"),
     )
     # Found skills only count in the new entries: the others are already in
     # the profile, with the skills of their time (issue #75).
@@ -616,7 +614,7 @@ def apply_changes(
         new_in("projects"),
         [item["id"] for item in new_data["projects"]],
         lambda entry: project_entry(entry, ai, allowed),
-        ENTRY_LABELS_FR["no_project"],
+        label("no_project"),
     )
     skills = new_in("skills")
     profil, skills_changed = add_rows(
@@ -624,7 +622,7 @@ def apply_changes(
         "skills",
         [c.label for c in skills],
         [skill_row(c.label, ai) for c in skills],
-        SKILLS_HEADER,
+        header(SKILLS_COLUMNS),
         not_added,
     )
     found = new_found_skills(profil, new_data, ai, new_ids)
@@ -633,7 +631,7 @@ def apply_changes(
         "skills",
         [skill["name_fr"] for skill in found],
         [found_skill_row(skill) for skill in found],
-        SKILLS_HEADER,
+        header(SKILLS_COLUMNS),
         not_added,
     )
     certifications = new_in("certifications")
@@ -642,7 +640,7 @@ def apply_changes(
         "certifications",
         [c.label for c in certifications],
         [certification_row(c.entry) for c in certifications],
-        CERTIFICATIONS_HEADER,
+        header(CERTIFICATIONS_COLUMNS),
         not_added,
     )
 

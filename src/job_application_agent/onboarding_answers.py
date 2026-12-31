@@ -5,18 +5,23 @@ the raw answers in `user_data/work/onboarding_answers.json`. This module checks 
 answer, normalizes it (case, spaces, accents of fixed choices) and applies the
 special answers, without any AI call (issue #23):
 
-- `passer`, an empty answer or a missing field gives `[À COMPLÉTER]` for a
-  required question, and `aucun` for an optional one;
-- `ne pas afficher` gives `[NE PAS AFFICHER]`, for LinkedIn, GitHub and the
-  field of study only.
+- `passer` or `skip`, an empty answer or a missing field gives `[INCOMPLETE]`
+  for a required question, and `N/A` for an optional one;
+- `ne pas afficher` or `do not show` gives `[INVISIBLE]`, for LinkedIn, GitHub
+  and the field of study only.
+
+Every answer is accepted in French and in English, whatever the interface
+language (issue #55). A choice is saved with its French word, the only one the
+next steps know: `hybrid` is saved as `hybride`, and shown as `hybrid`.
 
 Natural answers are accepted, so a clear answer never costs an extra
 question (issue #73):
 
 - the final punctuation is ignored: `indifférent.` is `indifférent`;
-- `non`, `aucune` and `rien` mean `aucun` for the optional free-text
-  questions (6, 7 and 12);
-- `non` means `ne pas afficher` for LinkedIn and GitHub (questions 8 and 9).
+- `non`, `aucune`, `rien`, `no`, `none` and `nothing` mean `N/A` for the
+  optional free-text questions (6, 7 and 12);
+- `non` and `no` mean `ne pas afficher` for LinkedIn and GitHub (questions 8
+  and 9).
 
 A successful run prints the summary of every answer, written by Python so
 that the skill shows it as it is (issue #82).
@@ -27,8 +32,6 @@ answer that is still invalid by its placeholder, so onboarding never loops.
 
 The command can run again on the file it wrote, when the user corrects an
 answer after reading the summary: its own placeholders are kept (issue #123).
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
@@ -40,19 +43,28 @@ from dataclasses import dataclass
 from typing import Any
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.labels import (
+    CHOICES,
+    choice_name,
+    choice_names,
+    choice_value,
+    colon,
+)
+from job_application_agent.language import (
+    Text,
+    current_language,
+    tr,
+    use_interface_language,
+)
+from job_application_agent.markers import FORMS, HIDDEN, NONE, TO_COMPLETE
 from job_application_agent.paths import ANSWERS_PATH, PROFIL_PATH
 
 SCHEMA_VERSION = 1
 
-TO_COMPLETE = "[À COMPLÉTER]"
-HIDDEN = "[NE PAS AFFICHER]"
-NONE = "aucun"
-
-CONTRACT_TYPES = ["CDI", "CDD", "freelance", "alternance", "stage"]
-REMOTE_CHOICES = ["sur site", "hybride", "full remote", "indifférent"]
-AVAILABILITY_CHOICES = ["immédiate", "préavis"]
-STYLE_CHOICES = ["posts", "lettres", "les deux", "aucun"]
-MISC_TYPES = ["open source", "concours", "centre d'intérêt"]
+CONTRACT_TYPES = list(CHOICES["contract_types"])
+REMOTE_CHOICES = list(CHOICES["remote"])
+# The answer of question 11 when the user wants no style portrait.
+NO_STYLE = "aucun"
 
 LINKEDIN_PREFIX = "https://www.linkedin.com/in/"
 GITHUB_PREFIX = "https://github.com/"
@@ -62,7 +74,9 @@ MAX_ZONES = 5
 # Removed at the end of an answer: `indifférent.` is `indifférent`.
 FINAL_PUNCTUATION = " .!?;:,…"
 # Natural ways to say "nothing" or "no" (issue #73).
-NO_WORDS = ["non", "aucun", "aucune", "rien"]
+NO_WORDS = ["non", "aucun", "aucune", "rien", "no", "none", "nothing", NONE]
+SKIP_WORDS = ["passer", "skip"]
+HIDE_WORDS = ["ne pas afficher", "do not show"]
 
 
 class InvalidAnswer(Exception):
@@ -81,13 +95,13 @@ def simplify(text: str) -> str:
     return " ".join(without_accents.casefold().split()).rstrip(FINAL_PUNCTUATION)
 
 
-def is_keyword(answer: Any, keyword: str) -> bool:
-    return isinstance(answer, str) and simplify(answer) == simplify(keyword)
+def is_keyword(answer: Any, *keywords: str) -> bool:
+    return isinstance(answer, str) and simplify(answer) in map(simplify, keywords)
 
 
 def is_no(answer: Any) -> bool:
-    """`non`, `aucun`, `aucune` or `rien`, with any case or final punctuation."""
-    return any(is_keyword(answer, word) for word in NO_WORDS)
+    """`non`, `aucun`, `none`…, with any case or final punctuation."""
+    return is_keyword(answer, *NO_WORDS)
 
 
 def is_skipped(answer: Any) -> bool:
@@ -95,13 +109,13 @@ def is_skipped(answer: Any) -> bool:
     if answer is None or answer == [] or answer == {}:
         return True
     return isinstance(answer, str) and (
-        answer.strip() in ("", TO_COMPLETE) or is_keyword(answer, "passer")
+        not answer.strip() or is_keyword(answer, *SKIP_WORDS, *FORMS[TO_COMPLETE])
     )
 
 
 def is_hidden(answer: Any) -> bool:
     """`ne pas afficher`, or the placeholder that a former run wrote."""
-    return is_keyword(answer, "ne pas afficher") or answer == HIDDEN
+    return is_keyword(answer, *HIDE_WORDS, *FORMS[HIDDEN])
 
 
 def text(answer: Any) -> str:
@@ -130,13 +144,12 @@ def text_list(answer: Any) -> list[str]:
     return [item for item in items if item]
 
 
-def choice(answer: Any, choices: list[str]) -> str:
-    """One of `choices`, written as in the specification."""
-    if isinstance(answer, str):
-        for option in choices:
-            if simplify(answer) == simplify(option):
-                return option
-    raise InvalidAnswer
+def choice(answer: Any, key: str) -> str:
+    """One of the choices of a question, given in French or in English."""
+    value = choice_value(key, answer) if isinstance(answer, str) else None
+    if value is None:
+        raise InvalidAnswer
+    return value
 
 
 # --- One check per field ------------------------------------------------------
@@ -153,7 +166,7 @@ def check_target_roles(answer: Any) -> list[str]:
 
 
 def check_contract_types(answer: Any) -> list[str]:
-    types = [choice(item, CONTRACT_TYPES) for item in text_list(answer)]
+    types = [choice(item, "contract_types") for item in text_list(answer)]
     if not types:
         raise InvalidAnswer
     return list(dict.fromkeys(types))
@@ -204,6 +217,8 @@ def check_education_fields(answer: Any) -> list[dict[str, str]]:
 
 
 def check_misc(answer: Any) -> list[dict[str, str]] | str:
+    """The items, each with its text in the interface language."""
+    key = f"text_{current_language()}"
     if is_no(answer):
         return NONE
     if not isinstance(answer, list):
@@ -214,8 +229,8 @@ def check_misc(answer: Any) -> list[dict[str, str]] | str:
             raise InvalidAnswer
         items.append(
             {
-                "type": choice(item.get("type"), MISC_TYPES),
-                "text_fr": text(item.get("text_fr")),
+                "type": choice(item.get("type"), "misc_type"),
+                key: text(item.get(key)),
             }
         )
     return items
@@ -232,89 +247,126 @@ class Field:
     question: int
     required: bool
     check: Callable[[Any], Any]
-    expected: str
+    expected: Text
     can_hide: bool = False
 
+
+CONTRACTS = choice_names("contract_types")
+REMOTE = choice_names("remote")
+AVAILABILITY = choice_names("availability")
+STYLES = choice_names("style_sources")
+MISC = choice_names("misc_type")
 
 FIELDS: dict[str, Field] = {
     "target_roles": Field(
         question=1,
         required=True,
         check=check_target_roles,
-        expected="1 à 3 intitulés séparés par des virgules "
-        "(ex. : Data Analyst, Analytics Engineer)",
+        expected=Text(
+            "1 à 3 intitulés séparés par des virgules (ex. : Data Analyst, Analytics Engineer)",
+            "1 to 3 job titles separated by commas (e.g. Data Analyst, Analytics Engineer)",
+        ),
     ),
     "contract_types": Field(
         question=2,
         required=True,
         check=check_contract_types,
-        expected=f"un ou plusieurs parmi {', '.join(CONTRACT_TYPES)} (ex. : CDI)",
+        expected=Text(
+            f"un ou plusieurs parmi {CONTRACTS.fr} (ex. : CDI)",
+            f"one or more among {CONTRACTS.en} (e.g. permanent)",
+        ),
     ),
     "search_zones": Field(
         question=3,
         required=True,
         check=check_search_zones,
-        expected=f"1 à {MAX_ZONES} zones, chacune avec sa localisation affichée "
-        "sur le CV (ex. : Île-de-France → Paris)",
+        expected=Text(
+            f"1 à {MAX_ZONES} zones, chacune avec sa localisation affichée sur le CV (ex. : Île-de-France → Paris)",
+            f"1 to {MAX_ZONES} areas, each with the location shown on the CV (e.g. Île-de-France → Paris)",
+        ),
     ),
     "remote": Field(
         question=4,
         required=True,
-        check=lambda answer: choice(answer, REMOTE_CHOICES),
-        expected=f"un choix parmi {', '.join(REMOTE_CHOICES)} (ex. : hybride)",
+        check=lambda answer: choice(answer, "remote"),
+        expected=Text(
+            f"un choix parmi {REMOTE.fr} (ex. : hybride)",
+            f"one choice among {REMOTE.en} (e.g. hybrid)",
+        ),
     ),
     "availability": Field(
         question=5,
         required=True,
-        check=lambda answer: choice(answer, AVAILABILITY_CHOICES),
-        expected=f"un choix parmi {', '.join(AVAILABILITY_CHOICES)} (ex. : préavis)",
+        check=lambda answer: choice(answer, "availability"),
+        expected=Text(
+            f"un choix parmi {AVAILABILITY.fr} (ex. : préavis)",
+            f"one choice among {AVAILABILITY.en} (e.g. notice period)",
+        ),
     ),
     "long_term_ambition": Field(
         question=6,
         required=False,
         check=check_free_text,
-        expected="un texte libre, ou aucun (ex. : Data Engineer)",
+        expected=Text(
+            "un texte libre, ou aucun (ex. : Data Engineer)",
+            "free text, or none (e.g. Data Engineer)",
+        ),
     ),
     "not_wanted": Field(
         question=7,
         required=False,
         check=check_free_text,
-        expected="un texte libre, ou aucun (ex. : postes sans stack technique moderne)",
+        expected=Text(
+            "un texte libre, ou aucun (ex. : postes sans stack technique moderne)",
+            "free text, or none (e.g. jobs without a modern tech stack)",
+        ),
     ),
     "linkedin_url": Field(
         question=8,
         required=True,
         check=check_url(LINKEDIN_PREFIX),
-        expected=f"une adresse qui commence par {LINKEDIN_PREFIX} "
-        f"(ex. : {LINKEDIN_PREFIX}prenom-nom)",
+        expected=Text(
+            f"une adresse qui commence par {LINKEDIN_PREFIX} (ex. : {LINKEDIN_PREFIX}prenom-nom)",
+            f"an address that starts with {LINKEDIN_PREFIX} (e.g. {LINKEDIN_PREFIX}first-last)",
+        ),
         can_hide=True,
     ),
     "github_url": Field(
         question=9,
         required=True,
         check=check_url(GITHUB_PREFIX),
-        expected=f"une adresse qui commence par {GITHUB_PREFIX} "
-        f"(ex. : {GITHUB_PREFIX}pseudo)",
+        expected=Text(
+            f"une adresse qui commence par {GITHUB_PREFIX} (ex. : {GITHUB_PREFIX}pseudo)",
+            f"an address that starts with {GITHUB_PREFIX} (e.g. {GITHUB_PREFIX}username)",
+        ),
         can_hide=True,
     ),
     "education_fields": Field(
         question=10,
         required=True,
         check=check_education_fields,
-        expected="un domaine d'études par formation (ex. : Data Analyse)",
+        expected=Text(
+            "un domaine d'études par formation (ex. : Data Analyse)",
+            "one field of study per education entry (e.g. Data Analysis)",
+        ),
     ),
     "style_sources": Field(
         question=11,
         required=False,
-        check=lambda answer: choice(answer, STYLE_CHOICES),
-        expected=f"un choix parmi {', '.join(STYLE_CHOICES)} (ex. : posts)",
+        check=lambda answer: choice(answer, "style_sources"),
+        expected=Text(
+            f"un choix parmi {STYLES.fr} (ex. : posts)",
+            f"one choice among {STYLES.en} (e.g. posts)",
+        ),
     ),
     "misc": Field(
         question=12,
         required=False,
         check=check_misc,
-        expected=f"un ou plusieurs éléments, de type {', '.join(MISC_TYPES)}, ou aucun "
-        "(ex. : centre d'intérêt : Randonnée)",
+        expected=Text(
+            f"un ou plusieurs éléments, de type {MISC.fr}, ou aucun (ex. : centre d'intérêt : Randonnée)",
+            f"one or more items, of type {MISC.en}, or none (e.g. interest: Hiking)",
+        ),
     ),
 }
 
@@ -329,15 +381,17 @@ def check_answers(
     """
     answers: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
-        "interface_language": "fr",
+        "interface_language": current_language(),
     }
     invalid = []
     for key, field in FIELDS.items():
         placeholder = TO_COMPLETE if field.required else NONE
+        if key == "style_sources":
+            placeholder = NO_STYLE
         answer = raw.get(key)
         if is_skipped(answer):
             answers[key] = [] if key == "education_fields" else placeholder
-        elif field.can_hide and (is_hidden(answer) or is_keyword(answer, "non")):
+        elif field.can_hide and (is_hidden(answer) or is_keyword(answer, "non", "no")):
             answers[key] = HIDDEN
         else:
             try:
@@ -355,27 +409,37 @@ def check_answers(
 
 def problems_message(invalid: list[str]) -> str:
     """List the questions to ask again, with the expected format."""
-    lines = ["Réponses à redemander (une seule fois) :"]
+    lines = [
+        tr(
+            "Réponses à redemander (une seule fois) :",
+            "Answers to ask again (once only):",
+        )
+    ]
     for key in invalid:
         field = FIELDS[key]
-        lines.append(f"- Question {field.question} ({key}) : attendu {field.expected}")
+        lines.append(
+            tr(
+                f"- Question {field.question} ({key}) : attendu {field.expected}",
+                f"- Question {field.question} ({key}): expected {field.expected}",
+            )
+        )
     return "\n".join(lines)
 
 
-# Short French labels of the summary table, in the order of the questions.
-LABELS: dict[str, str] = {
-    "target_roles": "Postes visés",
-    "contract_types": "Types de contrat",
-    "search_zones": "Zones de recherche",
-    "remote": "Télétravail",
-    "availability": "Disponibilité",
-    "long_term_ambition": "Ambition à long terme",
-    "not_wanted": "Postes ou entreprises à éviter",
-    "linkedin_url": "LinkedIn",
-    "github_url": "GitHub",
-    "education_fields": "Domaine d'études",
-    "style_sources": "Style d'écriture",
-    "misc": "Divers",
+# Short labels of the summary table, in the order of the questions.
+LABELS: dict[str, Text] = {
+    "target_roles": Text("Postes visés", "Target roles"),
+    "contract_types": Text("Types de contrat", "Contract types"),
+    "search_zones": Text("Zones de recherche", "Search areas"),
+    "remote": Text("Télétravail", "Remote work"),
+    "availability": Text("Disponibilité", "Availability"),
+    "long_term_ambition": Text("Ambition à long terme", "Long-term ambition"),
+    "not_wanted": Text("Postes ou entreprises à éviter", "Jobs or companies to avoid"),
+    "linkedin_url": Text("LinkedIn", "LinkedIn"),
+    "github_url": Text("GitHub", "GitHub"),
+    "education_fields": Text("Domaine d'études", "Field of study"),
+    "style_sources": Text("Style d'écriture", "Writing style"),
+    "misc": Text("Divers", "Other"),
 }
 
 
@@ -387,29 +451,36 @@ def cell(value: str) -> str:
 def shown(key: str, value: Any) -> str:
     """The saved value of one answer, as shown in the summary.
 
-    Placeholders (`[À COMPLÉTER]`, `[NE PAS AFFICHER]`, `aucun`) are shown
-    as they are. Several items share one cell, separated by « ; ».
+    Placeholders (`[INCOMPLETE]`, `[INVISIBLE]`, `N/A`) are shown as they
+    are, and choices in the interface language. Several items share one cell,
+    separated by a semicolon.
     """
     if isinstance(value, str):
-        return value
+        return choice_name(key, value) if key in CHOICES else value
     if not value:
         return NONE
     if key == "search_zones":
         items = [f"{zone['zone']} → {zone['cv_location']}" for zone in value]
     elif key == "education_fields":
-        items = [f"{entry['school']} : {entry['field']}" for entry in value]
+        items = [f"{entry['school']}{colon()}{entry['field']}" for entry in value]
     elif key == "misc":
-        items = [f"{item['type']} : {item['text_fr']}" for item in value]
+        name = f"text_{current_language()}"
+        items = [
+            f"{choice_name('misc_type', item['type'])}{colon()}{item[name]}"
+            for item in value
+        ]
+    elif key in CHOICES:
+        return ", ".join(choice_name(key, item) for item in value)
     else:
         return ", ".join(value)
-    return " ; ".join(items)
+    return tr(" ; ", "; ").join(items)
 
 
 def to_complete(answers: dict[str, Any]) -> list[str]:
-    """The answers to complete later in `profil.md`, by their French label."""
-    labels = [LABELS[key] for key in FIELDS if answers[key] == TO_COMPLETE]
+    """The answers to complete later in `profil.md`, by their label."""
+    labels = [str(LABELS[key]) for key in FIELDS if answers[key] == TO_COMPLETE]
     labels += [
-        f"{LABELS['education_fields'].lower()} ({entry['school']})"
+        f"{str(LABELS['education_fields']).lower()} ({entry['school']})"
         for entry in answers["education_fields"]
         if entry["field"] == TO_COMPLETE
     ]
@@ -423,9 +494,9 @@ def summary(answers: dict[str, Any]) -> str:
     the same answers always give the same text, word for word.
     """
     lines = [
-        "Récapitulatif de tes réponses :",
+        tr("Récapitulatif de tes réponses :", "Summary of your answers:"),
         "",
-        "| # | Question | Ta réponse |",
+        tr("| # | Question | Ta réponse |", "| # | Question | Your answer |"),
         "|---|---|---|",
     ]
     for key, field in FIELDS.items():
@@ -435,38 +506,56 @@ def summary(answers: dict[str, Any]) -> str:
     missing = to_complete(answers)
     if missing:
         lines.append(
-            f"À compléter plus tard dans {PROFIL_PATH.as_posix()} : "
-            f"{', '.join(missing)}."
+            tr(
+                f"À compléter plus tard dans {PROFIL_PATH.as_posix()} : "
+                f"{', '.join(missing)}.",
+                f"To complete later in {PROFIL_PATH.as_posix()}: {', '.join(missing)}.",
+            )
         )
-    lines.append(f"Écrit dans {ANSWERS_PATH.as_posix()}")
+    path = ANSWERS_PATH.as_posix()
+    lines.append(tr(f"Écrit dans {path}", f"Written in {path}"))
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="check-answers",
-        description="Vérifie et normalise les réponses de l'onboarding.",
+        description=tr(
+            "Vérifie et normalise les réponses de l'onboarding.",
+            "Checks and normalizes the answers of the onboarding.",
+        ),
     )
     parser.add_argument(
         "--final",
         action="store_true",
-        help="remplace chaque réponse encore invalide par sa valeur par défaut",
+        help=tr(
+            "remplace chaque réponse encore invalide par sa valeur par défaut",
+            "replaces each answer still invalid with its default value",
+        ),
     )
     args = parser.parse_args(argv)
 
     try:
         raw = json.loads(ANSWERS_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        print(f"Aucune réponse trouvée : {ANSWERS_PATH.as_posix()}", file=sys.stderr)
+        path = ANSWERS_PATH.as_posix()
+        print(
+            tr(f"Aucune réponse trouvée : {path}", f"No answer found: {path}"),
+            file=sys.stderr,
+        )
         return 1
     except json.JSONDecodeError:
         raw = None
     if not isinstance(raw, dict):
         print(
-            f"Le fichier de réponses n'est pas un objet JSON valide : "
-            f"{ANSWERS_PATH.as_posix()}",
+            tr(
+                "Le fichier de réponses n'est pas un objet JSON valide : ",
+                "The file of the answers is not a valid JSON object: ",
+            )
+            + ANSWERS_PATH.as_posix(),
             file=sys.stderr,
         )
         return 1
