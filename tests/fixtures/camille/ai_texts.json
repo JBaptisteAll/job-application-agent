@@ -3,6 +3,9 @@
   "title_en": "Data Analyst | SQL · Python · Power BI",
   "strengths_fr": "Donne aux équipes de magasin des chiffres de vente à jour et contrôlés. Un passé de réceptionniste dans l'hôtellerie apporte l'écoute et la clarté attendues par des utilisateurs pressés.",
   "strengths_en": "Gives store teams sales figures that are up to date and checked. A past as a hotel receptionist brings the listening skills and clarity that busy users expect.",
+  "education": [
+    {"school": "École Exemple", "degree": "Licence professionnelle", "degree_fr": "Licence professionnelle", "degree_en": "Professional Bachelor's Degree (Licence professionnelle)", "field_fr": "Statistiques", "field_en": "Statistics"}
+  ],
   "skills": [
     {"name": "SQL", "name_fr": "SQL", "name_en": "SQL", "featured": true},
     {"name": "Python", "name_fr": "Python", "name_en": "Python", "featured": true, "merged": ["Python (langage de programmation)"]},

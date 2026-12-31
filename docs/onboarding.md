@@ -115,7 +115,7 @@ Rules for job offers:
 | --- | --- | --- | --- | --- |
 | 8 | Quelle est l'adresse de ton profil LinkedIn ? | LinkedIn (section 1) | URL starting with `https://www.linkedin.com/in/` | Yes |
 | 9 | As-tu un profil GitHub ? | GitHub (section 1) | URL starting with `https://github.com/` | Yes |
-| 10 | Quel est le domaine d'études de « {formation} » ? | Domaine (section 5) | Free text, asked once per education entry. Skipped if there is none. | Yes |
+| 10 | Quel est le domaine d'études de « {formation} » ? | Domaine (FR) or Domaine (EN) (section 5), the AI writes the other one | Free text, asked once per education entry. Skipped if there is none. | Yes |
 
 Questions 8 and 9 propose the link found in the archive, if any, and `oui` is enough to accept it: « J'ai trouvé https://www.linkedin.com/in/prenom-nom dans ton export : c'est bien la tienne ? ». The user can also give another address, or answer `ne pas afficher`. Where the links are searched is defined in [`archive-files.md`](archive-files.md#allowed-files-and-columns). When no link is certain, the question is asked without a proposal.
 

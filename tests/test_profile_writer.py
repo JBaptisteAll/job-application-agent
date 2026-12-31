@@ -2,10 +2,12 @@
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
 
+from job_application_agent.language import in_language
 from job_application_agent.profile_writer import (
     cause_label,
     render_profil,
@@ -205,13 +207,44 @@ def test_no_portfolio_website_is_to_complete(profile, answers, ai):
 
 def test_field_of_study_comes_from_the_answers(profile, answers, ai):
     text = render(profile, answers, ai)
-    assert "- Domaine : Statistiques <!-- src: user -->" in text
+    assert "- Domaine (FR) : Statistiques <!-- src: user -->" in text
+    assert "- Domaine (EN) : Statistics <!-- src: ai -->" in text
 
 
 def test_field_of_study_without_answer_is_to_complete(profile, answers, ai):
     answers["education_fields"] = []
     text = render(profile, answers, ai)
-    assert "- Domaine : [INCOMPLETE] <!-- src: user -->" in text
+    assert "- Domaine (FR) : [INCOMPLETE] <!-- src: user -->" in text
+    assert "- Domaine (EN) : [INCOMPLETE] <!-- src: user -->" in text
+
+
+def test_the_degree_has_two_versions(profile, answers, ai):
+    text = render(profile, answers, ai)
+    source = "<!-- src: linkedin, Education.csv -->"
+    assert f"- Diplôme (FR) : Licence Statistiques {source}" in text
+    degree = "Bachelor's Degree in Statistics (Licence Statistiques)"
+    assert f"- Diplôme (EN) : {degree} <!-- src: ai -->" in text
+
+
+@pytest.mark.parametrize("language", ["fr", "en"])
+def test_a_field_not_translated_keeps_the_answer_in_its_language(
+    profile, answers, ai, language
+):
+    del ai["education"]
+    with in_language(language):
+        text = render(profile, answers, ai)
+    other = "EN" if language == "fr" else "FR"
+    assert re.search(rf"\({language.upper()}\) ?: Statistiques <!-- src: user", text)
+    name = "Domaine" if language == "fr" else "Field of study"
+    assert re.search(rf"- {name} \({other}\) ?: \[INCOMPLETE\]", text)
+
+
+def test_a_hidden_field_is_hidden_in_both_languages(profile, answers, ai):
+    answers["education_fields"] = [{"school": "École Exemple", "field": "[INVISIBLE]"}]
+    text = render(profile, answers, ai)
+    for language in ("FR", "EN"):
+        assert f"- Domaine ({language}) : [INVISIBLE]" in text
+    assert "Statistics <!--" not in text.split("## 6.")[0]
 
 
 # --- Skills -------------------------------------------------------------------

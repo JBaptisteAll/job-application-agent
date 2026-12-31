@@ -52,7 +52,7 @@ from job_application_agent.document_checks import (
     skill_names,
     trap_words_in,
 )
-from job_application_agent.labels import PRESENT
+from job_application_agent.labels import LABELS, PRESENT
 from job_application_agent.language import Text, tr
 from job_application_agent.profile_reader import normalized
 
@@ -207,7 +207,8 @@ def contact_items(identity: dict[str, Any], location: str | None) -> list[dict]:
 def education_items(profile: dict[str, Any], language: str) -> list[dict[str, Any]]:
     items = []
     for entry in profile["education"]:
-        degree, subject = entry["degree"], entry["field"]
+        degree = in_language(entry, "degree", language)
+        subject = in_language(entry, "field", language)
         if degree and subject and normalized(subject) not in normalized(degree):
             degree = f"{degree}, {subject}"
         title = degree or subject
@@ -219,6 +220,28 @@ def education_items(profile: dict[str, Any], language: str) -> list[dict[str, An
             }
         )
     return [item for item in items if item["diplome"]]
+
+
+def education_notes(profile: dict[str, Any], language: str) -> list[str]:
+    """The degrees and fields of study shown in the other language (issue #136)."""
+    notes = []
+    for entry in profile["education"]:
+        for key in ("degree", "field"):
+            shown = in_language(entry, key, language)
+            if not shown or entry[f"{key}_{language}"]:
+                continue
+            missing = LABELS[f"{key}_{language}"]
+            notes.append(
+                tr(
+                    f"« {shown} » n'est pas traduit sur ce CV : remplis « {missing} » "
+                    f"de « {entry['school']} » dans la section 5 de profil.md. Ajoute "
+                    "la ligne si elle n'existe pas.",
+                    f'"{shown}" is not translated on this CV: fill in "{missing}" of '
+                    f'"{entry["school"]}" in section 5 of profil.md. Add the line if '
+                    "it does not exist.",
+                )
+            )
+    return notes
 
 
 def language_name(name: str, language: str) -> str:
@@ -946,6 +969,7 @@ def build_cv(
         "divers": builder.misc_lines(),
         "references": profile["references_on_request"] is True,
     }
+    builder.notes += education_notes(profile, language)
     builder.details_not_to_cite(content)
     builder.judgment_notes(title)
     problems = builder.problems

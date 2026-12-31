@@ -114,8 +114,10 @@ def test_the_file_of_write_profile_is_read_with_no_warning(read, text):
     assert profil["education"] == [
         {
             "school": "École Exemple",
-            "degree": "Licence Statistiques",
-            "field": "Statistiques",
+            "degree_fr": "Licence Statistiques",
+            "degree_en": "Bachelor's Degree in Statistics (Licence Statistiques)",
+            "field_fr": "Statistiques",
+            "field_en": "Statistics",
             "start": "2022",
             "end": "2023",
             "details": "Club de data",
@@ -257,7 +259,7 @@ def test_an_entry_added_by_the_user(read, text):
     profil, warnings = read(text)
     assert warnings == []
     assert profil["education"][1]["school"] == "Université Exemple"
-    assert profil["education"][1]["degree"] == "Master"
+    assert profil["education"][1]["degree_fr"] == "Master"
 
 
 # --- What must never be shown -------------------------------------------------

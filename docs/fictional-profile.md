@@ -128,7 +128,7 @@ One trial on 31 December 2026, for the English interface (#55), with the same ve
 | `/update-profil`, with a newer export made for the trial | One position, two skills and one certification added. Three changes only listed. No former line changed, checked by comparing the files |
 | `/init-profil` again, answer `français` | The three files changed to French, with a copy of the former ones |
 
-The trial showed four defects of the English documents, which do not come from the interface: a space before the colons of the CV, "APIs" refused in the letter when the profile holds "API", a letter named `LM_`, and a degree written in one language only. The AI also tried once to change a file with a Python command, which the skill forbids: the command failed, and the AI used the right tool.
+The trial showed four defects of the English documents, which do not come from the interface: a space before the colons of the CV, "APIs" refused in the letter when the profile holds "API", a letter named `LM_`, and a degree written in one language only. #136 corrects them. The AI also tried once to change a file with a Python command, which the skill forbids: the command failed, and the AI used the right tool.
 
 The same flow was also tried with a real export: see [`real-export-trial.md`](real-export-trial.md).
 

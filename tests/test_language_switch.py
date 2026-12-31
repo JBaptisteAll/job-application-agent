@@ -42,13 +42,24 @@ def load(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
-def written(language: str) -> dict[Path, str]:
-    """The three files that `write-profile` writes in a language."""
+def written(language: str, one_degree: bool = False) -> dict[Path, str]:
+    """The three files that `write-profile` writes in a language.
+
+    With `one_degree`, the English lines of the education are left out, as in a
+    profile written before #136.
+    """
     set_language(language)
     answers = load("onboarding_answers_fictif.json") | {"interface_language": language}
     data = load("profile_data_fictif.json"), answers, load("ai_texts_fictif.json")
     texts = {path: render(*data, "2026-12-03") for path, render in RENDER.items()}
     set_language("fr")
+    if one_degree:
+        lines = texts[PROFIL_PATH].split("\n")
+        names = ("Diplôme (EN)", "Domaine (EN)", "Degree (EN)", "Field of study (EN)")
+        starts = tuple(f"- {name}" for name in names)
+        texts[PROFIL_PATH] = "\n".join(
+            line for line in lines if not line.startswith(starts)
+        )
     return texts
 
 
@@ -89,7 +100,7 @@ def former() -> dict[Path, str]:
 
 def test_a_profile_written_before_is_read_like_a_new_one(root):
     results = []
-    for texts in (former(), written("fr"), written("en")):
+    for texts in (former(), written("fr", True), written("en", True)):
         save(root, texts)
         results.append(read(root))
     assert results[0] == results[1] == results[2]
@@ -129,14 +140,14 @@ def test_no_mark_ever_reaches_the_next_steps(root, language, mark):
 # --- The change ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("texts", [former, lambda: written("fr")])
-def test_the_files_look_as_if_written_in_english(root, texts):
-    save(root, texts())
+@pytest.mark.parametrize("one_degree", [True, False])
+def test_the_files_look_as_if_written_in_english(root, one_degree):
+    save(root, former() if one_degree else written("fr"))
     before = read(root)
     result = switch_language("en")
     assert result.changed
     assert read(root) == before
-    new, expected = saved(root), written("en")
+    new, expected = saved(root), written("en", one_degree)
     assert new[PROFIL_PATH] == expected[PROFIL_PATH]
     assert new[EXPERIENCES_PATH] == expected[EXPERIENCES_PATH]
     # The name in the title of a project is the user's: it stays as it is.

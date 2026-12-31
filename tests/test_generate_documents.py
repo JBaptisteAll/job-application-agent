@@ -13,7 +13,7 @@ from test_letter_content import BODY, OFFER
 
 from job_application_agent import generate_documents
 from job_application_agent.contact import split_contact
-from job_application_agent.generate_documents import main
+from job_application_agent.generate_documents import document_names, main
 from job_application_agent.paths import (
     APPLICATION_TEXTS_PATH,
     APPLICATIONS_FOLDER,
@@ -118,6 +118,19 @@ def test_the_word_files_are_written_next_to_the_analysis(folder, capsys):
     letter = Document(folder / f"LM_{NAME}.docx")
     text = "\n".join(paragraph.text for paragraph in letter.paragraphs)
     assert "Paris, le 16 décembre 2026" in text
+
+
+def test_the_letter_is_named_in_the_language_of_the_offer(tmp_path):
+    cv = {"nom": "Camille Martin", "titre_cv": "Data Analyst"}
+    name = "Camille_Martin_Data_Analyst"
+    french = document_names(cv, tmp_path, "fr")
+    assert french == (f"CV_{name}", f"LM_{name}")
+    english = document_names(cv, tmp_path, "en")
+    assert english == (f"CV_{name}", f"Cover_Letter_{name}")
+    # Both documents share their version, whatever the one that exists.
+    (tmp_path / f"Cover_Letter_{name}.pdf").write_bytes(b"pdf")
+    english = document_names(cv, tmp_path, "en")
+    assert english == (f"CV_{name}_v2", f"Cover_Letter_{name}_v2")
 
 
 def test_a_document_is_never_replaced(folder):

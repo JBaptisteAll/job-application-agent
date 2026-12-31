@@ -178,6 +178,7 @@ def check_facts(profile: dict[str, Any], ai: dict[str, Any]) -> list[FactAlert]:
     """Every number of `ai_texts.json` to check during the review.
 
     - title and strengths: the French text against the whole archive;
+    - degrees: against their archive name;
     - bullet points of an experience: against its description, company,
       title, location and dates;
     - project summary: against its title and description;
@@ -190,6 +191,13 @@ def check_facts(profile: dict[str, Any], ai: dict[str, Any]) -> list[FactAlert]:
         french, english = ai.get(f"{base}_fr"), ai.get(f"{base}_en")
         alerts += _check_source(FILE_LABEL, f"{base}_fr", french, archive)
         alerts += _check_translation(FILE_LABEL, f"{base}_en", french, english)
+
+    # A degree often holds a level or a number: "RNCP niveau 6".
+    for texts in ai.get("education") or []:
+        if isinstance(texts, dict):
+            where, source = str(texts.get("school")), str(texts.get("degree") or "")
+            for key in ("degree_fr", "degree_en"):
+                alerts += _check_source(where, key, texts.get(key), source)
 
     experiences = ai.get("experiences") or {}
     for item in profile.get("experiences") or []:

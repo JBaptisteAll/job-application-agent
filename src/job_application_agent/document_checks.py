@@ -85,6 +85,15 @@ def all_texts(data: Any) -> str:
     return "\n".join(text for text in map(all_texts, data) if text)
 
 
+def same_name(name: str) -> str:
+    """A name ready to be compared: "APIs" and "API" are one skill (issue #136).
+
+    A final `s` only counts as a plural after three letters: `SAS` and `JS` are
+    names of their own.
+    """
+    return re.sub(r"(?<=\w{3})s\b", "", normalized(name))
+
+
 def skill_names(profile: dict[str, Any], facts: dict[str, Any]) -> dict[str, list[str]]:
     """The skills to look for in a text, with every name each one is known by.
 
@@ -93,26 +102,29 @@ def skill_names(profile: dict[str, Any], facts: dict[str, Any]) -> dict[str, lis
     the user does not have only has the names of the offer.
     """
     groups: dict[str, list[str]] = {}
+    # For each name, ready to be compared, the group that holds it.
     keys: dict[str, str] = {}
     for skill in profile["skills"]:
         both = (skill["skill_fr"], skill["skill_en"])
         names = list(dict.fromkeys(name for name in both if name))
         if names:
             groups[names[0]] = names
-            keys.update({normalized(name): names[0] for name in names})
+            keys.update({same_name(name): names[0] for name in names})
     for skill in facts["skills"]:
-        owner = keys.get(normalized(skill["profile_skill"] or ""))
+        owner = keys.get(same_name(skill["profile_skill"] or ""))
         for name in skill["names"]:
-            if normalized(name) in keys:
-                continue
+            # A name already known, or its other form: "APIs" for "API".
+            group = keys.get(same_name(name))
             # "Snowflake ou BigQuery", covered by Snowflake: BigQuery is still
             # a skill that the user does not have. Only a choice of one name
             # is another way to write the skill of the profile.
-            if owner and len(skill["names"]) == 1:
-                groups[owner].append(name)
-            else:
-                groups[name] = [name]
-            keys[normalized(name)] = owner or name
+            if group is None and len(skill["names"]) == 1:
+                group = owner
+            group = group or name
+            names = groups.setdefault(group, [])
+            if normalized(name) not in map(normalized, names):
+                names.append(name)
+            keys[same_name(name)] = group
     return groups
 
 

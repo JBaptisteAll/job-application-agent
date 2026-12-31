@@ -130,6 +130,9 @@ Read `.claude/skills/shared/writing-rules.md` in full before writing, and apply 
 - `title_fr`: the CV title, condensed from `identity.headline.value` and the target roles, for example `Data Analyst | SQL · Python · Power BI`. `title_en`: its English version.
 - `strengths_fr`: 2 or 3 sentences on what makes the profile stand out for the target roles, taken from `summary.value` and the experiences: the business value the user brings, backed by one or two facts. `strengths_en`: its English version.
 - `skills`: one object per skill of `skills`, with `name` copied **exactly** from the archive, `name_fr` and `name_en` (the archive mixes French and English names: write the missing version), and `featured`: `true` for the skills that matter most for the target roles, `false` otherwise. When two archive names are near-duplicates (`Power BI` and `Microsoft Power BI`), keep one object and list the other names in `merged`. Never add a skill that is not in the archive, and never forget one.
+- `education`: one object per entry of `education` with a degree or a field of study, with `school` and `degree` copied **exactly** from the archive (`null` when there is no degree).
+  - `degree_fr` and `degree_en`: one of them is the archive name, **unchanged**, and the other one is its translation. A French degree is unknown abroad: `degree_en` gives its closest English name, then its French name in brackets, "Professional Bachelor's Degree (Licence professionnelle)". Keep a level or a number as it is (« RNCP niveau 6 », "RNCP level 6"), and never write a level or an equivalence that the archive does not state.
+  - `field_fr` and `field_en`: one of them is the `field` of this school in `education_fields` of the answers, **unchanged**, and the other one is its translation. Leave both out when the answer is `[INCOMPLETE]` or `[INVISIBLE]`.
 - `misc_en`: the English version of each `text_fr` of `misc`, in the same order. When the items hold `text_en` instead (interface in English), write `misc_fr`, their French version. Leave both out when `misc` is `N/A`.
 
 ### Part 2: experiences
@@ -156,6 +159,9 @@ If `user_data/work/style_sources.json` does not exist, or holds `"ready": false`
   "strengths_en": "...",
   "skills": [
     {"name": "Power BI", "name_fr": "Power BI", "name_en": "Power BI", "featured": true, "merged": ["Microsoft Power BI"]}
+  ],
+  "education": [
+    {"school": "École Exemple", "degree": "Licence professionnelle", "degree_fr": "Licence professionnelle", "degree_en": "Professional Bachelor's Degree (Licence professionnelle)", "field_fr": "Statistiques", "field_en": "Statistics"}
   ],
   "found_skills": [
     {"name": "PySpark", "name_fr": "PySpark", "name_en": "PySpark", "found_in": ["exemple-sa-2024-03"]}
