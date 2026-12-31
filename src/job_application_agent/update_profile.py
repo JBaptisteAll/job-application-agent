@@ -27,6 +27,7 @@ from typing import Any
 from job_application_agent.archive import read_archive
 from job_application_agent.console import use_utf8_output
 from job_application_agent.contact import CONTACT_FIELDS, restore_contact
+from job_application_agent.document_checks import same_name
 from job_application_agent.entries_writer import (
     allowed_skills,
     experience_entry,
@@ -392,6 +393,7 @@ def render_report(
     suggestions: dict[str, Any] | None = None,
     not_added: dict[tuple[str, str], list[str]] | None = None,
     found_skills: list[str] | None = None,
+    known_skills: list[str] | None = None,
 ) -> str:
     """The update report, in Markdown, grouped as the user acts on it.
 
@@ -399,8 +401,10 @@ def render_report(
     suggestions. `not_added` holds the new entries `--apply` could not place,
     with their lines, for the user to copy. `found_skills` holds the skills
     found in the texts of the new entries and added by `--apply` (#75).
+    `known_skills` holds the skills that the profile already had (#139).
     """
     not_added = not_added or {}
+    known_skills = known_skills or []
     undated = tr("sans date", "no date")
     new_date, former_date = current or undated, previous or undated
     lines = [
@@ -429,6 +433,7 @@ def render_report(
         if c.kind == NEW
         and c.section in ADDED_SECTIONS
         and (c.section, c.label) not in not_added
+        and not (c.section == "skills" and c.label in known_skills)
     ]
     to_report = [
         c
@@ -467,6 +472,17 @@ def render_report(
                 )
             )
         lines.append("")
+
+    if known_skills:
+        lines += [
+            tr(
+                "## ℹ️ Déjà dans tes compétences (rien n'a été ajouté)",
+                "## ℹ️ Already in your skills (nothing was added)",
+            ),
+            "",
+            f"- {', '.join(known_skills)}",
+            "",
+        ]
 
     if to_report:
         lines += [
@@ -565,13 +581,9 @@ def read_work_json(path: Path, required: bool = True) -> dict[str, Any]:
     return data
 
 
-def skill_row(name: str, ai: dict[str, Any]) -> str:
-    """A row of the skills table, with the names written by the AI.
-
-    The French name defaults to the archive name. A new skill is never
-    featured: the user decides.
-    """
-    texts = next(
+def skill_texts(name: str, ai: dict[str, Any]) -> dict[str, Any]:
+    """The French and English names written by the AI for a new skill."""
+    return next(
         (
             skill
             for skill in ai.get("skills") or []
@@ -579,12 +591,50 @@ def skill_row(name: str, ai: dict[str, Any]) -> str:
         ),
         {},
     )
+
+
+def skill_row(name: str, ai: dict[str, Any]) -> str:
+    """A row of the skills table, with the names written by the AI.
+
+    The French name defaults to the archive name. A new skill is never
+    featured: the user decides.
+    """
+    texts = skill_texts(name, ai)
     cells = [
         cell(texts.get("name_fr") or name),
         cell(texts.get("name_en")),
         yes_no(False),
     ]
     return row(cells, src_linkedin("Skills.csv"))
+
+
+def known_skills(profil: str) -> set[str]:
+    """The names of the skills table, in both languages, ready to be compared."""
+    return {
+        same_name(name) for name in table_names(profil, LABELS["skills"].versions())
+    }
+
+
+def split_new_skills(
+    profil: str, names: list[str], ai: dict[str, Any]
+) -> tuple[list[str], list[str]]:
+    """The new skills of LinkedIn to add, and the ones already in the table.
+
+    The user may have written a skill by hand before LinkedIn had it, or in the
+    other language: it is never added twice (issue #139).
+    """
+    known = known_skills(profil)
+    new, already_there = [], []
+    for name in names:
+        texts = skill_texts(name, ai)
+        forms = {
+            same_name(form)
+            for form in (name, texts.get("name_fr"), texts.get("name_en"))
+            if form
+        }
+        (already_there if forms & known else new).append(name)
+        known |= forms
+    return new, already_there
 
 
 def new_found_skills(
@@ -595,12 +645,12 @@ def new_found_skills(
     A skill already in the table of `profil.md`, under any of its names, is
     left out: found by an earlier run, or added by the user.
     """
-    known = table_names(profil, LABELS["skills"].versions())
+    known = known_skills(profil)
     return [
         skill
         for skill in sort_found_skills(new_data, ai, ids).kept
         if not {
-            name.lower()
+            same_name(name)
             for name in (skill["name"], skill["name_fr"], skill["name_en"])
             if name
         }
@@ -637,6 +687,8 @@ class Applied:
     touched: list[Path] = field(default_factory=list)
     # Skills found in the texts of the new entries and added (issue #75).
     found_skills: list[str] = field(default_factory=list)
+    # New on LinkedIn, but already in the skills table (issue #139).
+    known_skills: list[str] = field(default_factory=list)
 
 
 def says_nothing(line: str) -> bool:
@@ -718,12 +770,14 @@ def apply_changes(
         [item["id"] for item in new_data["projects"]],
         lambda entry: project_entry(entry, ai, allowed),
     )
-    skills = new_in("skills")
+    skills, already_there = split_new_skills(
+        files[PROFIL_PATH], [c.label for c in new_in("skills")], ai
+    )
     profil, skills_changed = add_rows(
         files[PROFIL_PATH],
         "skills",
-        [c.label for c in skills],
-        [skill_row(c.label, ai) for c in skills],
+        skills,
+        [skill_row(name, ai) for name in skills],
         header(SKILLS_COLUMNS),
         not_added,
     )
@@ -765,6 +819,7 @@ def apply_changes(
         not_added=not_added,
         touched=[path for path, changed in touched.items() if changed],
         found_skills=[skill["name_fr"] for skill in found] if found_changed else [],
+        known_skills=already_there,
     )
 
 
@@ -832,6 +887,7 @@ def apply_update() -> tuple[list[Change], Applied]:
             suggestions,
             applied.not_added,
             applied.found_skills,
+            applied.known_skills,
         ),
         encoding="utf-8",
     )
@@ -967,6 +1023,7 @@ def main_apply() -> int:
         c.kind == NEW
         and c.section in ADDED_SECTIONS
         and (c.section, c.label) not in applied.not_added
+        and not (c.section == "skills" and c.label in applied.known_skills)
         for c in changes
     )
     print(

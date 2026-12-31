@@ -99,6 +99,7 @@ def imported_modules(path: Path) -> set[str]:
         "offer_analysis.py",
         "offer_report.py",
         "offer_page.py",
+        "open_elements.py",
         "offer_links.py",
         "robots.py",
         "text_checks.py",

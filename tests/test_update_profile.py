@@ -475,3 +475,37 @@ def test_found_skill_is_listed_when_the_section_was_renamed(written):
     find_pyspark("Modèles dbt et calculs PySpark", ["autre-sa-2027-03"])
     assert main(["--apply"]) == 0
     assert "- Compétence : PySpark" in report()
+
+
+# --- Skills that the user already had (issue #139) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("row", "name_en"),
+    [
+        ("| DBT | DBT |", "dbt"),
+        ("| Modèles de données | Data models |", "Data model"),
+        ("| Modèles de données | N/A |", "dbt"),
+    ],
+    ids=["capital letters", "plural, in English", "other language"],
+)
+def test_a_skill_written_by_the_user_is_never_added_twice(
+    written, capsys, row, name_en
+):
+    from job_application_agent.paths import AI_TEXTS_PATH
+
+    before = written[PROFIL_PATH].replace(
+        "| Python |", f"{row} oui <!-- src: user --> |\n| Python |", 1
+    )
+    PROFIL_PATH.write_text(before, "utf-8")
+    names = {"name": "dbt", "name_fr": "Modèle de données", "name_en": name_en}
+    ai = {**NEW_AI_TEXTS, "skills": [names]}
+    AI_TEXTS_PATH.write_text(json.dumps(ai, ensure_ascii=False), "utf-8")
+    assert main(["--apply"]) == 0
+    text = PROFIL_PATH.read_text("utf-8")
+    assert row in text
+    assert text.count("Skills.csv -->") == before.count("Skills.csv -->")
+    assert "## ℹ️ Déjà dans tes compétences (rien n'a été ajouté)\n\n- dbt\n" in report()
+    assert "- Compétences : dbt" not in report()
+    # The new position and the certification.
+    assert "2 entrée(s) ajoutée(s)" in capsys.readouterr().out
