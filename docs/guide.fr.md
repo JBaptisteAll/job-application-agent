@@ -36,7 +36,7 @@ L'outil est gratuit, mais chaque commande utilise une partie des limites de votr
 
 ### Installer les programmes
 
-**Sous Windows**, ouvrez PowerShell : touche Windows, tapez `PowerShell`, puis Entrée. Copiez ces commandes une par une :
+**Sous Windows**, ouvrez PowerShell : touche Windows, tapez `PowerShell`, puis Entrée. Ouvrez-le normalement, pas en administrateur : la ligne doit commencer par `PS C:\Users\`, suivi de votre nom. Copiez ces commandes une par une :
 
 ```powershell
 winget install --id Git.Git -e --source winget
@@ -45,7 +45,7 @@ winget install --id TheDocumentFoundation.LibreOffice -e
 irm https://claude.ai/install.ps1 | iex
 ```
 
-La dernière commande installe Claude Code. Elle n'affiche rien pendant le téléchargement : attendez la fin.
+Si `winget` vous demande d'accepter des conditions, tapez `Y`, puis Entrée. La dernière commande installe Claude Code. Elle n'affiche rien pendant le téléchargement : attendez la fin.
 
 <details>
 <summary><strong>Sous macOS ou Linux</strong></summary>

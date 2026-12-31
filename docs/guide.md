@@ -38,7 +38,7 @@ The tool is free, but each command uses a part of the limits of your Claude plan
 
 ### Install the programs
 
-**On Windows**, open PowerShell: press the Windows key, type `PowerShell`, then press Enter. Copy these commands one by one:
+**On Windows**, open PowerShell: press the Windows key, type `PowerShell`, then press Enter. Open it normally, not as an administrator: the line must start with `PS C:\Users\`, followed by your name. Copy these commands one by one:
 
 ```powershell
 winget install --id Git.Git -e --source winget
@@ -47,7 +47,7 @@ winget install --id TheDocumentFoundation.LibreOffice -e
 irm https://claude.ai/install.ps1 | iex
 ```
 
-The last command installs Claude Code. It shows nothing during the download: wait until it ends.
+If `winget` asks you to accept terms, type `Y`, then press Enter. The last command installs Claude Code. It shows nothing during the download: wait until it ends.
 
 <details>
 <summary><strong>On macOS or Linux</strong></summary>
