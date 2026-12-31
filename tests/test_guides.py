@@ -1,4 +1,4 @@
-"""The user guide, in English and in French (issue #35).
+"""The README and the user guide, in English and in French (issue #35).
 
 Both versions must say the same thing, and no link may lead nowhere: a new user
 has nothing else to rely on.
@@ -10,7 +10,19 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[1]
-GUIDES = {"en": ROOT / "docs" / "guide.md", "fr": ROOT / "docs" / "guide.fr.md"}
+DOCS = ROOT / "docs"
+# The same page in both languages: English first, then French.
+PAGES = {
+    "readme": (ROOT / "README.md", ROOT / "README.fr.md"),
+    "guide": (DOCS / "guide.md", DOCS / "guide.fr.md"),
+}
+FILES = [path for pair in PAGES.values() for path in pair]
+OTHERS = [
+    ROOT / "CONTRIBUTING.md",
+    ROOT / "user_data" / "README.md",
+    ROOT / "user_data" / "linkedin_export" / "README.md",
+    ROOT / "user_data" / "cover_letters" / "README.md",
+]
 
 CODE_BLOCK = re.compile(r"^ *```.*?^ *```$", re.DOTALL | re.MULTILINE)
 HEADING = re.compile(r"^(#+) (.+)$", re.MULTILINE)
@@ -44,24 +56,22 @@ def commands(text: str) -> list[str]:
     return [line.replace("exemple-sante", "exemple-energy") for line in renamed]
 
 
-def test_both_guides_have_the_same_parts():
-    levels = {
-        name: [level for level, _ in headings(read(path))]
-        for name, path in GUIDES.items()
-    }
-    assert levels["en"] == levels["fr"]
+@pytest.mark.parametrize("page", PAGES)
+def test_both_versions_have_the_same_parts(page):
+    english, french = ([level for level, _ in headings(read(p))] for p in PAGES[page])
+    assert english == french
 
 
-def test_both_guides_give_the_same_commands():
-    assert commands(read(GUIDES["en"])) == commands(read(GUIDES["fr"]))
+@pytest.mark.parametrize("page", PAGES)
+def test_both_versions_give_the_same_commands(page):
+    english, french = (commands(read(path)) for path in PAGES[page])
+    assert english == french
 
 
-def test_both_guides_have_as_many_table_rows():
-    rows = {
-        name: sum(line.startswith("|") for line in read(path).splitlines())
-        for name, path in GUIDES.items()
-    }
-    assert rows["en"] == rows["fr"]
+@pytest.mark.parametrize("page", PAGES)
+def test_both_versions_have_as_many_table_rows(page):
+    english, french = (read(path).count("\n|") for path in PAGES[page])
+    assert english == french
 
 
 def leads_somewhere(link: str, path: Path) -> bool:
@@ -73,17 +83,19 @@ def leads_somewhere(link: str, path: Path) -> bool:
     return not part or part in {anchor(title) for _, title in headings(read(target))}
 
 
-@pytest.mark.parametrize("language", GUIDES)
-def test_every_local_link_leads_somewhere(language):
-    path = GUIDES[language]
+def name_of(path: Path) -> str:
+    return path.relative_to(ROOT).as_posix()
+
+
+@pytest.mark.parametrize("path", [*FILES, *OTHERS], ids=name_of)
+def test_every_local_link_leads_somewhere(path):
     local = [link for link in LINK.findall(read(path)) if "://" not in link]
-    assert local
     assert [link for link in local if not leads_somewhere(link, path)] == []
 
 
-@pytest.mark.parametrize("language", GUIDES)
-def test_every_command_exists(language):
-    text = read(GUIDES[language])
+@pytest.mark.parametrize("path", FILES, ids=name_of)
+def test_every_command_exists(path):
+    text = read(path)
     declared = read(ROOT / "pyproject.toml")
     for name in set(re.findall(r"uv run ([a-z-]+)", text)):
         assert f"\n{name} = " in declared, name
@@ -91,3 +103,9 @@ def test_every_command_exists(language):
     assert skills == {"init-profil", "candidature", "update-profil"}
     for name in skills:
         assert (ROOT / ".claude" / "skills" / name / "SKILL.md").is_file(), name
+
+
+def test_every_image_is_used():
+    used = {link for path in FILES for link in LINK.findall(read(path))}
+    images = {name_of(path) for path in (DOCS / "images").iterdir()}
+    assert images <= used

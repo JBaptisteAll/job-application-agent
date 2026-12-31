@@ -2,36 +2,52 @@
 
 **English** | [Français](README.fr.md)
 
-Generates CVs and cover letters tailored to each job offer from a LinkedIn archive, with human review.
+Prepares a CV and a cover letter for each job offer, from your LinkedIn export. **The AI writes, Python checks, you decide.** Nothing is ever sent for you.
 
-> **Your responsibility.** The texts are written by an AI. Read every CV and every cover letter before you send it: you remain responsible for its content. The agent lists the numbers to check, but it never replaces your review.
+[![How it works: you give your LinkedIn export, the AI writes your profile and you correct it. For each offer, the tool gives a score, you decide, then it writes the CV and the letter.](docs/images/how-it-works.svg)](docs/images/how-it-works.svg)
+
+## What you get
+
+A CV and a letter written for one offer, in the language of this offer. Camille Exemple, shown here, is an invented person. Click an image to enlarge it.
+
+| CV | Cover letter |
+| --- | --- |
+| [![CV of Camille Exemple, an invented person](docs/images/cv.png)](docs/images/cv.png) | [![Cover letter of Camille Exemple, an invented person](docs/images/cover-letter.png)](docs/images/cover-letter.png) |
+
+You also get an analysis of the offer: a score out of 100 explained line by line, your strengths, what is missing, and what to read again before the interview.
+
+## Why this tool
+
+- **Your profile is the only source of facts about you.** It comes from LinkedIn, and you correct it. Python compares the figures and the skills of each document with it, and reports what it does not find.
+- **The same facts always give the same score.** The AI reads the offer and quotes it, Python finds each quote again, then computes the points.
+- **You decide at each step.** The tool shows, explains and writes. You choose whether to apply, you correct, you send.
+
+> **Your responsibility.** The texts are written by an AI, and the checks do not see everything. Read every CV and every cover letter before you send it: you remain responsible for its content.
+
+## Quick start
+
+You need a paid Claude plan or a Claude Console account, with [Claude Code](https://code.claude.com/docs/en/setup), Git and [uv](https://docs.astral.sh/uv/). [LibreOffice](https://www.libreoffice.org/) is recommended, to create the PDF files.
+
+```text
+git clone https://github.com/JBaptisteAll/job-application-agent.git
+cd job-application-agent
+uv sync
+claude
+```
+
+Then, in Claude Code:
+
+| Command | What it does | When |
+| --- | --- | --- |
+| `/init-profil` | Creates your profile from your LinkedIn export and 12 questions | Once |
+| `/candidature` | Analyzes an offer, then writes the CV and the letter if you decide to apply | For each offer |
+| `/update-profil` | Adds what is new on LinkedIn, without changing what you wrote | When your LinkedIn has changed |
+
+**First time? Follow the [user guide](docs/guide.md).** It explains everything from the installation, and lets you [try the tool with Camille](docs/guide.md#try-with-an-invented-person), without any real data.
 
 ## Your personal data
 
-Every personal file lives in `user_data/`. Nothing you put there is sent to GitHub: `.gitignore` and a pre-commit hook keep only the `README.md` files that explain the folders.
-
-| Folder or file | Content | Filled by |
-| --- | --- | --- |
-| `user_data/linkedin_export/` | Your LinkedIn export (`.zip`) | You |
-| `user_data/cover_letters/` | Up to 5 former cover letters, PDF or DOCX (optional) | You |
-| `user_data/profil.md`, `experiences.md`, `projets.md` | Your profile, to review and correct | `/init-profil`, then you, then `/update-profil` for each newer LinkedIn export |
-| `user_data/regles_lettre.md` | Your writing rules for cover letters, to edit as you like | Created by the agent before your first letter, then you |
-| `user_data/archive_snapshot.json` | A copy of the archive data your profile comes from, used by `/update-profil` to find what changed. Keep it. | The agent |
-| `user_data/work/` | Work files of the commands | The agent |
-| `user_data/backups/` | A copy of your profile files, made before each change of language | `/init-profil` |
-| `user_data/applications/` | One folder per application, such as `exemple-sa_2026-12-08/`: CV, cover letter, offer analysis | The agent |
-
-**PDF files.** Each CV and cover letter is a Word file. With [LibreOffice](https://www.libreoffice.org/) installed (free), the agent also creates the PDF and keeps the CV on one page. After a change in Word, `uv run export-pdf <folder>` creates the PDF again.
-
-**French or English?** `/init-profil` asks which language the tool speaks. To change it later, run `/init-profil` again: it only asks for the language, then changes the messages and the titles of your profile files, never what you wrote. The CV and the letter follow the language of each offer.
-
-**A newer LinkedIn export?** Drop it in `user_data/linkedin_export/` and run `/update-profil`. New experiences, projects, skills and certifications are added to your profile without changing any line you wrote; everything else that changed is listed in `user_data/work/update_report.md`, for you to decide.
-
-To delete every personal file and keep the `README.md` files, run from the repository root (this cannot be undone):
-
-```bash
-git clean -fdX user_data/
-```
+Your files stay on your computer, in `user_data/`, and never go to GitHub. The content of this folder is described in [its README](user_data/README.md), and the guide explains how to [delete everything](docs/guide.md#delete-your-data).
 
 ### What is sent to Anthropic
 
@@ -47,58 +63,23 @@ The skills run in Claude Code. What Claude reads leaves your computer and is sen
 - **`profil.md` still holds your phone and your email**, because this is where you correct them. The skills never ask Claude to read these lines, but nothing technical prevents it: do not give this file to Claude yourself.
 - **A link is opened only after you accept it.** Claude Code shows it to you first. Refuse it when it is not exactly the link of the offer.
 - **Your Claude account decides how long this data is kept**, and whether it can be used to train the models. See [how Claude Code uses data](https://code.claude.com/docs/en/data-usage) and your [privacy settings](https://claude.ai/settings/data-privacy-controls).
-- **Claude Code also keeps your conversations on your computer**, in `~/.claude/projects/`. The command above does not delete them.
+- **Claude Code also keeps your conversations on your computer**, in `~/.claude/projects/`. Deleting `user_data/` does not delete them.
 
-## Development setup
+## Good to know
 
-This repository uses [pre-commit](https://pre-commit.com) to run checks before every commit: formatting, linting, secret detection, and blocking of large or personal data files.
+- The tool is made for the French job market: French or English offers, French or English messages.
+- The whole flow was tried on Windows only. The Python part is also tested on Linux.
+- LinkedIn, Indeed and Welcome to the Jungle refuse automatic reading: you paste the text of the offer.
 
-Prerequisites: Git and [uv](https://docs.astral.sh/uv/).
+## For developers
 
-1. Install pre-commit:
+The AI only writes work files. Python, in `src/`, reads the export, checks the facts, computes the score and creates the documents, without calling any AI. More than 1,900 automated tests check it. The code was written with the help of Claude.
 
-   ```
-   uv tool install pre-commit
-   ```
+| To understand | Read |
+| --- | --- |
+| How the score is computed, and how an offer is read | [Offer analysis](docs/offer-analysis.md) |
+| How the CV and the letter are written and checked | [Document generation](docs/document-generation.md) |
+| How well the AI reads the offers, with the results | [Offer readings](docs/offer-readings.md) |
+| How to install the project, run the tests and propose a change | [Contributing](CONTRIBUTING.md) |
 
-2. Activate the hooks in your clone of the repository:
-
-   ```
-   pre-commit install
-   ```
-
-3. Check that every file passes:
-
-   ```
-   pre-commit run --all-files
-   ```
-
-From then on, a commit that fails a check is blocked. Fix the reported issue, run `git add` again, then commit.
-
-## Running the tests
-
-1. Install the project and its development dependencies:
-
-   ```
-   uv sync
-   ```
-
-2. Run the tests:
-
-   ```
-   uv run pytest
-   ```
-
-The CV template is `src/job_application_agent/templates/cv_template.docx`. It can be edited in Word: type each `{{ ... }}` or `{% ... %}` tag in one go, without changing its formatting in the middle, then run the tests to check that every tag still works.
-
-## Measuring the reading of the offers
-
-In Claude Code, `/test-lecture public` reads fictional offers three times each and compares the result with the expected answers. Run it after a change of the reading rules: see [docs/offer-readings.md](docs/offer-readings.md).
-
-## Trying the agent with a fictional profile
-
-`uv run fictional-archive` creates the LinkedIn export of Camille Exemple, an invented person. In a separate clone, you can then run `/init-profil` and `/candidature` without any real data: see [docs/fictional-profile.md](docs/fictional-profile.md).
-
-## Contributing
-
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+To report a vulnerability, read [SECURITY.md](SECURITY.md). This project is under the [MIT license](LICENSE).

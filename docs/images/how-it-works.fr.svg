@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 940" width="1280" height="940" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif"><title id="t">Comment ça marche</title><desc id="d">Trois étapes : créer le profil une fois, analyser chaque offre, puis rédiger le CV et la lettre. L'IA lit et rédige, Python vérifie et crée les fichiers, l'utilisateur relit et décide.</desc>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6B7488"/></marker></defs>
+<rect x="1" y="1" width="1278" height="938" rx="18" fill="#FFFFFF" stroke="#D5DAE3"/>
+<text x="64" y="56" font-size="28" font-weight="700" fill="#1C2333" text-anchor="start">Comment ça marche</text>
+<text x="64" y="84" font-size="17" font-weight="400" fill="#525B70" text-anchor="start">L'IA rédige, Python vérifie, vous décidez.</text>
+<rect x="1128" y="44" width="88" height="28" rx="14" fill="#E2F0FF" stroke="#3D86CF"/>
+<text x="1172.0" y="63" font-size="14" font-weight="600" fill="#17548F" text-anchor="middle">Python</text>
+<rect x="1066" y="44" width="52" height="28" rx="14" fill="#F0E9FF" stroke="#8B63D9"/>
+<text x="1092.0" y="63" font-size="14" font-weight="600" fill="#5A32A8" text-anchor="middle">IA</text>
+<rect x="986" y="44" width="70" height="28" rx="14" fill="#FFF1DC" stroke="#D98A1F"/>
+<text x="1021.0" y="63" font-size="14" font-weight="600" fill="#8A4F00" text-anchor="middle">Vous</text>
+<circle cx="77" cy="122" r="13" fill="#1C2333"/>
+<text x="77" y="127" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="102" y="128" font-size="19" font-weight="700" fill="#1C2333">Créer votre profil<tspan dx="14" font-size="15" font-weight="600" fill="#525B70" font-family="ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace">/init-profil</tspan><tspan dx="10" font-size="15" font-weight="400" fill="#525B70">une seule fois</tspan></text>
+<rect x="64" y="146" width="212" height="132" rx="12" fill="#FFF1DC" stroke="#D98A1F" stroke-width="1.4"/>
+<text x="77" y="171" font-size="13.5" font-weight="600" fill="#8A4F00" text-anchor="start">Vous</text>
+<text x="77" y="196" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Donnez la matière</text>
+<text x="77" y="220" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Export LinkedIn,</text>
+<text x="77" y="240" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">réponses à 12 questions,</text>
+<text x="77" y="260" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">anciennes lettres au choix</text>
+<rect x="299" y="146" width="212" height="132" rx="12" fill="#E2F0FF" stroke="#3D86CF" stroke-width="1.4"/>
+<text x="312" y="171" font-size="13.5" font-weight="600" fill="#17548F" text-anchor="start">Python</text>
+<text x="312" y="196" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Lit l'export</text>
+<text x="312" y="220" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Extrait postes, projets</text>
+<text x="312" y="240" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">et compétences, sans IA</text>
+<path d="M277 212.0H297" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="534" y="146" width="212" height="132" rx="12" fill="#F0E9FF" stroke="#8B63D9" stroke-width="1.4"/>
+<text x="547" y="171" font-size="13.5" font-weight="600" fill="#5A32A8" text-anchor="start">IA</text>
+<text x="547" y="196" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Rédige les textes</text>
+<text x="547" y="220" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Points d'expérience,</text>
+<text x="547" y="240" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">résumés de projets et</text>
+<text x="547" y="260" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">portrait de votre style</text>
+<path d="M512 212.0H532" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="769" y="146" width="212" height="132" rx="12" fill="#E2F0FF" stroke="#3D86CF" stroke-width="1.4"/>
+<text x="782" y="171" font-size="13.5" font-weight="600" fill="#17548F" text-anchor="start">Python</text>
+<text x="782" y="196" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Vérifie, puis écrit</text>
+<text x="782" y="220" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Signale erreurs et chiffres</text>
+<text x="782" y="240" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">douteux, puis crée les</text>
+<text x="782" y="260" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">fichiers du profil</text>
+<path d="M747 212.0H767" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1004" y="146" width="212" height="132" rx="12" fill="#FFF1DC" stroke="#D98A1F" stroke-width="1.4"/>
+<text x="1017" y="171" font-size="13.5" font-weight="600" fill="#8A4F00" text-anchor="start">Vous</text>
+<text x="1017" y="196" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Relisez, corrigez</text>
+<text x="1017" y="220" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Vous modifiez les fichiers.</text>
+<text x="1017" y="240" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Vos corrections ne sont</text>
+<text x="1017" y="260" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">jamais écrasées</text>
+<path d="M982 212.0H1002" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M875.0 278v16H640.0v-14" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4 4" marker-end="url(#a)"/>
+<rect x="714.5" y="285" width="86" height="18" fill="#FFFFFF"/>
+<text x="757.5" y="298.5" font-size="13.5" font-weight="500" fill="#525B70" text-anchor="middle">à corriger</text>
+<rect x="64" y="320" width="1152" height="84" rx="12" fill="#F3F5F8" stroke="#8D96A8" stroke-width="1.4"/>
+<text x="84" y="355" font-size="19" font-weight="700" fill="#1C2333" text-anchor="start">Votre profil</text>
+<text x="84" y="380" font-size="14.5" font-weight="400" fill="#525B70" text-anchor="start">La seule source de faits sur vous</text>
+<text x="369" y="368" font-size="14.5" font-weight="600" fill="#1C2333" text-anchor="start" font-family="ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace">profil.md · experiences.md · projets.md</text>
+<path d="M759 336V388" stroke="#C3C9D4"/>
+<text x="779" y="355" font-size="15" font-weight="600" fill="#1C2333" text-anchor="start">Nouvel export LinkedIn ?</text>
+<text x="779" y="379" font-size="14.5" fill="#525B70"><tspan font-family="ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace" font-weight="600">/update-profil</tspan><tspan dx="7">ajoute le nouveau, garde vos lignes</tspan></text>
+<path d="M1110.0 278V318" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<circle cx="77" cy="452" r="13" fill="#1C2333"/>
+<text x="77" y="457" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="102" y="458" font-size="19" font-weight="700" fill="#1C2333">Analyser une offre<tspan dx="14" font-size="15" font-weight="600" fill="#525B70" font-family="ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace">/candidature</tspan><tspan dx="10" font-size="15" font-weight="400" fill="#525B70">pour chaque offre</tspan></text>
+<rect x="64" y="476" width="212" height="132" rx="12" fill="#FFF1DC" stroke="#D98A1F" stroke-width="1.4"/>
+<text x="77" y="501" font-size="13.5" font-weight="600" fill="#8A4F00" text-anchor="start">Vous</text>
+<text x="77" y="526" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Donnez l'offre</text>
+<text x="77" y="550" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Son lien, son texte,</text>
+<text x="77" y="570" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">ou les deux</text>
+<rect x="299" y="476" width="212" height="132" rx="12" fill="#F0E9FF" stroke="#8B63D9" stroke-width="1.4"/>
+<text x="312" y="501" font-size="13.5" font-weight="600" fill="#5A32A8" text-anchor="start">IA</text>
+<text x="312" y="526" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Relève les faits</text>
+<text x="312" y="550" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Compétences, expérience,</text>
+<text x="312" y="570" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">contrat, chacun avec une</text>
+<text x="312" y="590" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">citation de l'offre</text>
+<path d="M277 542.0H297" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="534" y="476" width="212" height="132" rx="12" fill="#E2F0FF" stroke="#3D86CF" stroke-width="1.4"/>
+<text x="547" y="501" font-size="13.5" font-weight="600" fill="#17548F" text-anchor="start">Python</text>
+<text x="547" y="526" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Vérifie et note</text>
+<text x="547" y="550" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Retrouve chaque citation,</text>
+<text x="547" y="570" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">puis donne une note sur</text>
+<text x="547" y="590" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">100, avec les raisons</text>
+<path d="M512 542.0H532" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="769" y="476" width="212" height="132" rx="12" fill="#FFF1DC" stroke="#D98A1F" stroke-width="1.4"/>
+<text x="782" y="501" font-size="13.5" font-weight="600" fill="#8A4F00" text-anchor="start">Vous</text>
+<text x="782" y="526" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Décidez</text>
+<text x="782" y="550" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Postuler ou écarter : la</text>
+<text x="782" y="570" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">note vous informe, elle ne</text>
+<text x="782" y="590" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">décide jamais pour vous</text>
+<path d="M747 542.0H767" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M640.0 404V474" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1004" y="500" width="212" height="84" rx="12" fill="#FFFFFF" stroke="#8D96A8" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1017" y="524" font-size="16" font-weight="700" fill="#1C2333" text-anchor="start">Écarter</text>
+<text x="1017" y="546" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">L'analyse est gardée,</text>
+<text x="1017" y="565" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">rien n'est rédigé</text>
+<path d="M982 542.0H1002" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<circle cx="77" cy="690" r="13" fill="#1C2333"/>
+<text x="77" y="695" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="102" y="696" font-size="19" font-weight="700" fill="#1C2333">Rédiger la candidature<tspan dx="14" font-size="15" font-weight="600" fill="#525B70" font-family="ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace">/candidature</tspan><tspan dx="10" font-size="15" font-weight="400" fill="#525B70">suite</tspan></text>
+<rect x="64" y="714" width="212" height="132" rx="12" fill="#F0E9FF" stroke="#8B63D9" stroke-width="1.4"/>
+<text x="77" y="739" font-size="13.5" font-weight="600" fill="#5A32A8" text-anchor="start">IA</text>
+<text x="77" y="764" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Choisit et rédige</text>
+<text x="77" y="788" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Le meilleur contenu pour</text>
+<text x="77" y="808" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">cette offre, dans votre</text>
+<text x="77" y="828" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">style, avec vos règles</text>
+<rect x="299" y="714" width="212" height="132" rx="12" fill="#E2F0FF" stroke="#3D86CF" stroke-width="1.4"/>
+<text x="312" y="739" font-size="13.5" font-weight="600" fill="#17548F" text-anchor="start">Python</text>
+<text x="312" y="764" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Vérifie les faits</text>
+<text x="312" y="788" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Compare les chiffres et</text>
+<text x="312" y="808" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">les outils à votre profil,</text>
+<text x="312" y="828" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">garde le CV sur une page</text>
+<path d="M277 780.0H297" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="534" y="714" width="212" height="132" rx="12" fill="#F0E9FF" stroke="#8B63D9" stroke-width="1.4"/>
+<text x="547" y="739" font-size="13.5" font-weight="600" fill="#5A32A8" text-anchor="start">IA</text>
+<text x="547" y="764" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Relit en recruteur</text>
+<text x="547" y="788" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Un second agent propose</text>
+<text x="547" y="808" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">8 corrections au plus, puis</text>
+<text x="547" y="828" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">les textes sont revérifiés</text>
+<path d="M512 780.0H532" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="769" y="714" width="212" height="132" rx="12" fill="#E2F0FF" stroke="#3D86CF" stroke-width="1.4"/>
+<text x="782" y="739" font-size="13.5" font-weight="600" fill="#17548F" text-anchor="start">Python</text>
+<text x="782" y="764" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Crée les fichiers</text>
+<text x="782" y="788" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">CV et lettre en Word et</text>
+<text x="782" y="808" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">PDF, avec un résumé des</text>
+<text x="782" y="828" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">points à vérifier</text>
+<path d="M747 780.0H767" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1004" y="714" width="212" height="132" rx="12" fill="#FFF1DC" stroke="#D98A1F" stroke-width="1.4"/>
+<text x="1017" y="739" font-size="13.5" font-weight="600" fill="#8A4F00" text-anchor="start">Vous</text>
+<text x="1017" y="764" font-size="17.5" font-weight="700" fill="#1C2333" text-anchor="start">Relisez, envoyez</text>
+<text x="1017" y="788" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">Vous relisez tout et vous</text>
+<text x="1017" y="808" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">l'envoyez vous-même.</text>
+<text x="1017" y="828" font-size="14.5" font-weight="400" fill="#363E50" text-anchor="start">L'agent n'envoie rien</text>
+<path d="M982 780.0H1002" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M405.0 846v16H170.0v-14" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4 4" marker-end="url(#a)"/>
+<rect x="244.5" y="853" width="86" height="18" fill="#FFFFFF"/>
+<text x="287.5" y="866.5" font-size="13.5" font-weight="500" fill="#525B70" text-anchor="middle">à corriger</text>
+<path d="M875.0 608V636H38V780.0H62" fill="none" stroke="#6B7488" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="683.0" y="625" width="84" height="22" fill="#FFFFFF"/>
+<text x="725.0" y="641" font-size="15.5" font-weight="700" fill="#1C2333" text-anchor="middle">Postuler</text>
+<text x="64" y="908" font-size="14.5" font-weight="400" fill="#525B70" text-anchor="start">Vos fichiers restent dans user_data/, jamais sur GitHub. Ce que Claude lit est envoyé à Anthropic.</text>
+</svg>
