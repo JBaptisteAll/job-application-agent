@@ -44,7 +44,7 @@ This document defines what the agent may change in the CV and the cover letter f
 | Experience bullet points | `experiences.md` | 1 to 3 points per position, chosen by identifier: 2 or 3 for relevant positions, 1 for old positions or positions unrelated to the offer. Experiences stay in reverse chronological order. |
 | Projects | `projets.md` | The agent chooses and orders the projects that best match the offer. The stack stays on the line of the name: when it is too long, Python keeps the tools asked by the offer first. At least two projects are shown when two or more exist. |
 | Miscellaneous lines | `profil.md`, sections 10 and 13 | Up to two lines below the languages, chosen among volunteering, open source contributions, coding competitions and interests (see [Page fit](#page-fit)). |
-| Hidden items | `experiences.md`, `projets.md` | An experience or a project with `Afficher: non` never appears. |
+| Hidden items | `experiences.md`, `projets.md` | An experience or a project with `Visible: non` never appears. |
 | Old experiences | `experiences.md` | May be removed when the CV is too long (see [Removing an old experience](#removing-an-old-experience)). |
 
 ### Skill lines
@@ -251,7 +251,7 @@ The agent never blocks on a judgment call. It lists these cases in the generatio
 - A word with a capital letter that the profile does not hold, in a text written by the AI: a tool the user never used, or a right name to keep. The company, the title of the offer, the recruiter and the city are left out.
 - A rule of the cover letter is still not respected after one correction, with the sentence and the rule.
 
-A `[CHIFFRE ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
+A `[XX ?]` placeholder never blocks generation either: the point is left out of the CV, and the gap is listed with an advice, as defined in `experience-project-files.md`.
 
 ## Checks
 
@@ -262,8 +262,8 @@ Every rule of this document can be tested automatically, except the statements a
 | The text is identical to the source | Copied areas |
 | Every identifier exists in `experiences.md` or `projets.md` | Bullet points and projects |
 | Every skill exists in `profil.md`, section 6 | Skills |
-| No item with `Afficher: non` appears | Experiences and projects |
-| No detail marked `À ne pas citer` appears (see [`experience-project-files.md`](experience-project-files.md#what-must-not-be-cited)) | The whole CV, except its title, and the body of the letter |
+| No item with `Visible: non` appears | Experiences and projects |
+| No detail marked `Exclusions` appears (see [`experience-project-files.md`](experience-project-files.md#what-must-not-be-cited)) | The whole CV, except its title, and the body of the letter |
 | Every figure, and every skill of the profile or of the offer, exists in the source of the text | Written areas |
 | Every other word with a capital letter that the profile does not hold is shown to the user (see [Names](#names)) | Written areas |
 | No skill asked by the offer and missing from the profile is named, unless the source of the text names it | Written areas |

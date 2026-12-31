@@ -20,6 +20,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from job_application_agent.console import use_utf8_output
+from job_application_agent.language import tr, use_interface_language
 from job_application_agent.paths import APPLICATIONS_FOLDER
 
 TIMEOUT = 180
@@ -80,14 +81,21 @@ def convert_to_pdf(docx_path: Path, pdf_path: Path, soffice: str) -> int:
             pages = len(PdfReader(result).pages)
         except (OSError, subprocess.SubprocessError, PyPdfError):
             raise PdfError(
-                f"LibreOffice n'a pas pu convertir {docx_path.name} en PDF."
+                tr(
+                    f"LibreOffice n'a pas pu convertir {docx_path.name} en PDF.",
+                    f"LibreOffice could not convert {docx_path.name} to PDF.",
+                )
             ) from None
         try:
             shutil.copyfile(result, pdf_path)
         except OSError:
             raise PdfError(
-                f"Impossible d'écrire {pdf_path.name} : ferme-le s'il est ouvert, "
-                "puis recommence."
+                tr(
+                    f"Impossible d'écrire {pdf_path.name} : ferme-le s'il est ouvert, "
+                    "puis recommence.",
+                    f"{pdf_path.name} could not be written: close it if it is open, "
+                    "then try again.",
+                )
             ) from None
     return pages
 
@@ -106,30 +114,46 @@ def outdated(folder: Path) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     """Run `export-pdf` and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="export-pdf",
-        description="Recrée le PDF des CV et lettres modifiés dans Word.",
+        description=tr(
+            "Recrée le PDF des CV et lettres modifiés dans Word.",
+            "Creates again the PDF of the CVs and letters changed in Word.",
+        ),
     )
-    parser.add_argument("folder", type=Path, help="dossier de la candidature")
+    parser.add_argument(
+        "folder",
+        type=Path,
+        help=tr("dossier de la candidature", "folder of the application"),
+    )
     folder = parser.parse_args(argv).folder
     if folder.resolve().parent != APPLICATIONS_FOLDER.resolve() or not folder.is_dir():
         print(
-            f"Dossier introuvable : {folder.as_posix()}. Donne un dossier de "
-            f"{APPLICATIONS_FOLDER.as_posix()}/.",
+            tr(
+                f"Dossier introuvable : {folder.as_posix()}. Donne un dossier de "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+                f"Folder not found: {folder.as_posix()}. Give a folder of "
+                f"{APPLICATIONS_FOLDER.as_posix()}/.",
+            ),
             file=sys.stderr,
         )
         return 1
     soffice = find_soffice()
     if soffice is None:
         print(
-            "LibreOffice n'est pas installé : dans Word, utilise « Fichier », "
-            "« Enregistrer sous », puis le format PDF.",
+            tr(
+                "LibreOffice n'est pas installé : dans Word, utilise « Fichier », "
+                "« Enregistrer sous », puis le format PDF.",
+                'LibreOffice is not installed: in Word, use "File", "Save as", then '
+                "the PDF format.",
+            ),
             file=sys.stderr,
         )
         return 1
     documents = outdated(folder)
     if not documents:
-        print("Tous les PDF sont à jour.")
+        print(tr("Tous les PDF sont à jour.", "Every PDF is up to date."))
         return 0
     for document in documents:
         pdf_path = document.with_suffix(".pdf")
@@ -141,8 +165,10 @@ def main(argv: list[str] | None = None) -> int:
             print(error, file=sys.stderr)
             return 1
         os.utime(pdf_path, (changed, changed))
-        warning = f" Attention : {pages} pages." if pages > 1 else ""
-        print(f"{pdf_path.name} créé.{warning}")
+        warning = ""
+        if pages > 1:
+            warning = tr(f" Attention : {pages} pages.", f" Warning: {pages} pages.")
+        print(tr(f"{pdf_path.name} créé.", f"{pdf_path.name} created.") + warning)
     return 0
 
 

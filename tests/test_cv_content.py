@@ -614,7 +614,7 @@ def test_a_file_without_choices_gives_problems_not_a_crash(choices):
 
 
 def marked(detail: str) -> dict:
-    """The profile, with a detail marked `À ne pas citer` in one experience."""
+    """The profile, with a detail marked `Exclusions` in one experience."""
     profile = copy.deepcopy(PROFILE)
     profile["experiences"][0]["do_not_cite"] = [detail]
     return profile
@@ -635,7 +635,7 @@ def test_a_detail_not_to_cite_is_refused_everywhere(detail, place):
     choices = CHOICES | {"profile": "Data Analyst, données de vente."}
     result = build_cv(choices, marked(detail), ANALYSIS)
     assert result.content is None
-    message = f"{place} : « {detail} » est marqué « À ne pas citer » : retire-le"
+    message = f"{place} : « {detail} » est marqué « Exclusions » : retire-le"
     assert message in result.problems
 
 

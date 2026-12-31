@@ -40,8 +40,6 @@ The AI fixes the texts to review once. The second run, with `--final`, only
 stops on blocking problems: the others are listed for the user's review, so
 the skill never loops. Alerts never stop a run: they are listed whenever the
 command succeeds. This command never changes a file.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
@@ -56,6 +54,8 @@ from job_application_agent.console import use_utf8_output
 from job_application_agent.entries_writer import allowed_skills
 from job_application_agent.fact_checks import check_facts
 from job_application_agent.found_skills import sort_found_skills
+from job_application_agent.labels import colon
+from job_application_agent.language import Text, tr, use_interface_language
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     PROFILE_DATA_PATH,
@@ -73,13 +73,14 @@ MIN_WORDS, MAX_WORDS = 120, 150
 MIN_PORTRAIT_WORDS, MAX_PORTRAIT_WORDS = 120, 250
 # The fixed sections of the portrait, each written `**<section>** :` at the
 # start of a line, so that every aspect of the style is covered and the user
-# can correct one section without rewriting the rest.
+# can correct one section without rewriting the rest. The portrait is written in
+# the interface language.
 PORTRAIT_SECTIONS = [
-    "Ton et registre",
-    "Phrases et rythme",
-    "Vocabulaire",
-    "Structure d'une lettre",
-    "À éviter",
+    Text("Ton et registre", "Tone and register"),
+    Text("Phrases et rythme", "Sentences and rhythm"),
+    Text("Vocabulaire", "Vocabulary"),
+    Text("Structure d'une lettre", "Structure of a letter"),
+    Text("À éviter", "To avoid"),
 ]
 # Words in a row taken from a source that count as a copied sentence.
 COPIED_WORDS = 8
@@ -110,7 +111,8 @@ class Problem:
     alert: bool = False
 
     def __str__(self) -> str:
-        return f"- {self.where} · {self.field} : {self.message}"
+        place = f"- {self.where} · {self.field}"
+        return tr(f"{place} : {self.message}", f"{place}: {self.message}")
 
 
 def count_words(text: str) -> int:
@@ -126,8 +128,18 @@ def is_missing(value: Any) -> bool:
 # --- Blocking problems: types and identifiers ---------------------------------
 
 
-def wrong_type(where: str, field: str, expected: str) -> Problem:
-    return Problem(where, field, f"type invalide (attendu : {expected})", True)
+TEXT = Text("texte", "text")
+TEXT_LIST = Text("liste de textes", "list of texts")
+LIST = Text("liste", "list")
+OBJECT = Text("objet", "object")
+INDEXED = Text("objet indexé par identifiant", "object indexed by identifier")
+
+
+def wrong_type(where: str, field: str, expected: Text | str) -> Problem:
+    message = tr(
+        f"type invalide (attendu : {expected})", f"wrong type (expected: {expected})"
+    )
+    return Problem(where, field, message, True)
 
 
 def check_optional_text(
@@ -135,7 +147,7 @@ def check_optional_text(
 ) -> list[Problem]:
     """Each key is absent, `null` or a text."""
     return [
-        wrong_type(where, key, "texte")
+        wrong_type(where, key, TEXT)
         for key in keys
         if texts.get(key) is not None and not isinstance(texts[key], str)
     ]
@@ -146,7 +158,7 @@ def check_text_list(value: Any, where: str, field: str) -> list[Problem]:
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        return [wrong_type(where, field, "liste de textes")]
+        return [wrong_type(where, field, TEXT_LIST)]
     return []
 
 
@@ -154,20 +166,22 @@ def check_skills_structure(skills: Any) -> list[Problem]:
     if skills is None:
         return []
     if not isinstance(skills, list):
-        return [wrong_type(FILE_LABEL, "skills", "liste")]
+        return [wrong_type(FILE_LABEL, "skills", LIST)]
     problems = []
     for number, skill in enumerate(skills, start=1):
         where = f"skills[{number}]"
         if not isinstance(skill, dict):
-            problems.append(wrong_type(where, "skills", "objet"))
+            problems.append(wrong_type(where, "skills", OBJECT))
             continue
         if not isinstance(skill.get("name"), str):
-            problems.append(wrong_type(where, "name", "texte"))
+            problems.append(wrong_type(where, "name", TEXT))
         problems += check_optional_text(skill, ["name_fr", "name_en"], where)
         if skill.get("featured") is not None and not isinstance(
             skill["featured"], bool
         ):
-            problems.append(wrong_type(where, "featured", "true ou false"))
+            problems.append(
+                wrong_type(where, "featured", tr("true ou false", "true or false"))
+            )
         problems += check_text_list(skill.get("merged"), where, "merged")
     return problems
 
@@ -176,11 +190,15 @@ def check_bullets_structure(bullets: Any, where: str) -> list[Problem]:
     if bullets is None:
         return []
     if not isinstance(bullets, list):
-        return [wrong_type(where, "bullets", "liste")]
+        return [wrong_type(where, "bullets", LIST)]
     problems = []
     for number, bullet in enumerate(bullets, start=1):
         if not isinstance(bullet, dict):
-            problems.append(wrong_type(where, f"b{number}", "objet fr / en"))
+            problems.append(
+                wrong_type(
+                    where, f"b{number}", tr("objet fr / en", "object with fr and en")
+                )
+            )
         else:
             problems += check_optional_text(
                 bullet, ["fr", "en"], f"{where} · b{number}"
@@ -195,7 +213,7 @@ def check_entries_structure(
     if entries is None:
         return []
     if not isinstance(entries, dict):
-        return [wrong_type(FILE_LABEL, field, "objet indexé par identifiant")]
+        return [wrong_type(FILE_LABEL, field, INDEXED)]
     problems = []
     for entry_id, texts in entries.items():
         if entry_id not in known_ids:
@@ -203,13 +221,16 @@ def check_entries_structure(
                 Problem(
                     entry_id,
                     field,
-                    "identifiant inconnu dans profile_data.json",
+                    tr(
+                        "identifiant inconnu dans profile_data.json",
+                        "identifier unknown in profile_data.json",
+                    ),
                     True,
                 )
             )
             continue
         if not isinstance(texts, dict):
-            problems.append(wrong_type(entry_id, field, "objet"))
+            problems.append(wrong_type(entry_id, field, OBJECT))
             continue
         problems += check_optional_text(texts, keys, entry_id)
         if field == "experiences":
@@ -224,24 +245,32 @@ def check_found_skills_structure(found: Any, entry_ids: list[str]) -> list[Probl
     if found is None:
         return []
     if not isinstance(found, list):
-        return [wrong_type(FILE_LABEL, "found_skills", "liste")]
+        return [wrong_type(FILE_LABEL, "found_skills", LIST)]
     problems = []
     for number, skill in enumerate(found, start=1):
         where = f"found_skills[{number}]"
         if not isinstance(skill, dict):
-            problems.append(wrong_type(where, "found_skills", "objet"))
+            problems.append(wrong_type(where, "found_skills", OBJECT))
             continue
         if not isinstance(skill.get("name"), str):
-            problems.append(wrong_type(where, "name", "texte"))
+            problems.append(wrong_type(where, "name", TEXT))
         problems += check_optional_text(skill, ["name_fr", "name_en"], where)
         found_in = skill.get("found_in")
         if not isinstance(found_in, list) or not all(
             isinstance(v, str) for v in found_in
         ):
-            problems.append(wrong_type(where, "found_in", "liste de textes"))
+            problems.append(wrong_type(where, "found_in", TEXT_LIST))
             continue
         problems += [
-            Problem(where, "found_in", f"identifiant inconnu : « {entry_id} »", True)
+            Problem(
+                where,
+                "found_in",
+                tr(
+                    f"identifiant inconnu : « {entry_id} »",
+                    f'unknown identifier: "{entry_id}"',
+                ),
+                True,
+            )
             for entry_id in found_in
             if entry_id not in entry_ids
         ]
@@ -254,6 +283,7 @@ def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem
     project_ids = [item["id"] for item in profile["projects"]]
     return [
         *check_optional_text(ai, TOP_LEVEL_TEXTS, FILE_LABEL),
+        *check_text_list(ai.get("misc_fr"), FILE_LABEL, "misc_fr"),
         *check_text_list(ai.get("misc_en"), FILE_LABEL, "misc_en"),
         *check_skills_structure(ai.get("skills")),
         *check_found_skills_structure(
@@ -272,7 +302,7 @@ def check_structure(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem
 
 
 def missing(where: str, field: str) -> Problem:
-    return Problem(where, field, "texte manquant")
+    return Problem(where, field, tr("texte manquant", "missing text"))
 
 
 def check_main_texts(ai: dict[str, Any]) -> list[Problem]:
@@ -291,12 +321,22 @@ def check_skills(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
                 named.add(name)
             else:
                 problems.append(
-                    Problem(where, "name", f"« {name} » absent de l'archive, ignoré")
+                    Problem(
+                        where,
+                        "name",
+                        tr(
+                            f"« {name} » absent de l'archive, ignoré",
+                            f'"{name}" is not in the archive, ignored',
+                        ),
+                    )
                 )
         if is_missing(skill.get("name_en")):
             problems.append(missing(where, "name_en"))
     for name in sorted(archive - named):
-        problems.append(Problem("skills", "name", f"« {name} » de l'archive oublié"))
+        message = tr(
+            f"« {name} » de l'archive oublié", f'"{name}" of the archive forgotten'
+        )
+        problems.append(Problem("skills", "name", message))
     return problems
 
 
@@ -307,14 +347,32 @@ def check_found_skills(
     found = sort_found_skills(profile, ai, ids)
     problems = [Problem(where, "name", message) for where, message in found.rejected]
     problems += [
-        missing(f"found_skills « {skill['name']} »", "name_en")
+        missing(
+            tr(f"found_skills « {skill['name']} »", f'found_skills "{skill["name"]}"'),
+            "name_en",
+        )
         for skill in found.kept
         if is_missing(skill["name_en"])
     ]
     return problems
 
 
-NO_DESCRIPTION = "retire les points : ce poste n'a pas de description dans l'archive"
+NO_DESCRIPTION = Text(
+    "retire les points : ce poste n'a pas de description dans l'archive",
+    "remove the points: this position has no description in the archive",
+)
+
+
+def out_of_range(count: int, low: int, high: int, unit: Text) -> str:
+    """`"2 points (attendu 3 à 8)"`."""
+    return tr(
+        f"{count} {unit} (attendu {low} à {high})",
+        f"{count} {unit} (expected {low} to {high})",
+    )
+
+
+POINTS = Text("points", "points")
+WORDS = Text("mots", "words")
 
 
 def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]:
@@ -343,14 +401,14 @@ def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Probl
         bullets = texts.get("bullets") or []
         if not described:
             if bullets:
-                problems.append(Problem(entry_id, "bullets", NO_DESCRIPTION))
+                problems.append(Problem(entry_id, "bullets", str(NO_DESCRIPTION)))
             continue
         if not MIN_BULLETS <= len(bullets) <= MAX_BULLETS:
             problems.append(
                 Problem(
                     entry_id,
                     "bullets",
-                    f"{len(bullets)} points (attendu {MIN_BULLETS} à {MAX_BULLETS})",
+                    out_of_range(len(bullets), MIN_BULLETS, MAX_BULLETS, POINTS),
                 )
             )
         for number, bullet in enumerate(bullets, start=1):
@@ -360,9 +418,11 @@ def check_experiences(profile: dict[str, Any], ai: dict[str, Any]) -> list[Probl
     return problems
 
 
-SHORT_SUMMARY_ADVICE = (
+SHORT_SUMMARY_ADVICE = Text(
     "ajoute un fait de la description pas encore utilisé, dans les deux "
-    "langues, ou laisse le résumé tel quel s'il n'en reste aucun"
+    "langues, ou laisse le résumé tel quel s'il n'en reste aucun",
+    "add a fact of the description not used yet, in both languages, or leave "
+    "the summary as it is when none is left",
 )
 
 
@@ -396,13 +456,12 @@ def check_summaries(
             problems.append(missing(entry_id, field))
             continue
         words = counts[field]
-        expected = f"{words} mots (attendu {MIN_WORDS} à {MAX_WORDS})"
+        expected = out_of_range(words, MIN_WORDS, MAX_WORDS, WORDS)
         if words > MAX_WORDS:
             problems.append(Problem(entry_id, field, expected))
         elif words < MIN_WORDS and both_short:
-            problems.append(
-                Problem(entry_id, field, f"{expected} : {SHORT_SUMMARY_ADVICE}")
-            )
+            advice = f"{expected}{colon()}{SHORT_SUMMARY_ADVICE}"
+            problems.append(Problem(entry_id, field, advice))
     return problems
 
 
@@ -434,7 +493,10 @@ def check_projects(profile: dict[str, Any], ai: dict[str, Any]) -> list[Problem]
                     Problem(
                         entry_id,
                         "stack",
-                        f"« {tool} » n'est pas une compétence du profil, retiré",
+                        tr(
+                            f"« {tool} » n'est pas une compétence du profil, retiré",
+                            f'"{tool}" is not a skill of the profile, removed',
+                        ),
                     )
                 )
         source_words = count_words(item["description"]["value"])
@@ -478,7 +540,7 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
     problems = []
     absent = [
         section
-        for section in PORTRAIT_SECTIONS
+        for section in map(str, PORTRAIT_SECTIONS)
         if not re.search(
             rf"^\W*\*\*{re.escape(section)}\*\*", portrait, re.MULTILINE | re.IGNORECASE
         )
@@ -488,7 +550,7 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
             Problem(
                 FILE_LABEL,
                 "style_portrait",
-                "rubrique(s) manquante(s) : "
+                tr("rubrique(s) manquante(s) : ", "missing section(s): ")
                 + ", ".join(f"**{section}**" for section in absent),
             )
         )
@@ -498,7 +560,7 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
             Problem(
                 FILE_LABEL,
                 "style_portrait",
-                f"{words} mots (attendu : {MIN_PORTRAIT_WORDS} à {MAX_PORTRAIT_WORDS})",
+                out_of_range(words, MIN_PORTRAIT_WORDS, MAX_PORTRAIT_WORDS, WORDS),
             )
         )
     copied = {}
@@ -510,8 +572,12 @@ def check_style_portrait(ai: dict[str, Any], style: dict[str, Any]) -> list[Prob
                 Problem(
                     FILE_LABEL,
                     "style_portrait",
-                    f"reprend mot pour mot une source (« {original} ») : "
-                    "décris le style, sans citer les textes",
+                    tr(
+                        f"reprend mot pour mot une source (« {original} ») : "
+                        "décris le style, sans citer les textes",
+                        f'copies a source word for word ("{original}"): describe '
+                        "the style, without quoting the texts",
+                    ),
                 )
             )
             break
@@ -554,7 +620,7 @@ def check_suggestions_structure(
     if suggestions is None:
         return []
     if not isinstance(suggestions, dict):
-        return [wrong_type(FILE_LABEL, "suggestions", "objet indexé par identifiant")]
+        return [wrong_type(FILE_LABEL, "suggestions", INDEXED)]
     problems = []
     for entry_id, texts in suggestions.items():
         if entry_id not in expected:
@@ -562,12 +628,15 @@ def check_suggestions_structure(
                 Problem(
                     entry_id,
                     "suggestions",
-                    "aucune description modifiée pour cet identifiant",
+                    tr(
+                        "aucune description modifiée pour cet identifiant",
+                        "no changed description for this identifier",
+                    ),
                     True,
                 )
             )
         elif not isinstance(texts, dict):
-            problems.append(wrong_type(entry_id, "suggestions", "objet"))
+            problems.append(wrong_type(entry_id, "suggestions", OBJECT))
         elif expected[entry_id] == "experiences":
             problems += check_bullets_structure(texts.get("bullets"), entry_id)
         else:
@@ -604,12 +673,13 @@ def check_suggestions(
             continue
         bullets = texts.get("bullets") or []
         if not MIN_SUGGESTED_BULLETS <= len(bullets) <= MAX_BULLETS:
-            expected_range = f"{MIN_SUGGESTED_BULLETS} à {MAX_BULLETS}"
             problems.append(
                 Problem(
                     where,
                     "bullets",
-                    f"{len(bullets)} points (attendu {expected_range})",
+                    out_of_range(
+                        len(bullets), MIN_SUGGESTED_BULLETS, MAX_BULLETS, POINTS
+                    ),
                 )
             )
         for number, bullet in enumerate(bullets, start=1):
@@ -696,12 +766,20 @@ def read_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise ReadError(f"Fichier introuvable : {path.as_posix()}") from None
+        raise ReadError(
+            tr(
+                f"Fichier introuvable : {path.as_posix()}",
+                f"File not found: {path.as_posix()}",
+            )
+        ) from None
     except json.JSONDecodeError:
         data = None
     if not isinstance(data, dict):
         raise ReadError(
-            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
+            tr(
+                f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}",
+                f"This file is not a valid JSON object: {path.as_posix()}",
+            )
         )
     return data
 
@@ -716,35 +794,48 @@ def read_style_sources(path: Path = STYLE_SOURCES_PATH) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-ALERTS_TITLE = (
+ALERTS_TITLE = Text(
     "Chiffres à vérifier à la relecture (absents de l'archive ou différents "
-    "entre FR et EN) :"
+    "entre FR et EN) :",
+    "Figures to check during the review (not in the archive, or different "
+    "between FR and EN):",
 )
 
 
-def report(title: str, problems: list[Problem]) -> str:
-    return "\n".join([title, *(str(problem) for problem in problems)])
+def report(title: Text | str, problems: list[Problem]) -> str:
+    return "\n".join([str(title), *(str(problem) for problem in problems)])
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 otherwise)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="check-texts",
-        description="Vérifie la forme et les faits des textes écrits par l'IA "
-        "avant l'écriture du profil.",
+        description=tr(
+            "Vérifie la forme et les faits des textes écrits par l'IA avant "
+            "l'écriture du profil.",
+            "Checks the form and the facts of the texts written by the AI before "
+            "the profile is written.",
+        ),
     )
     parser.add_argument(
         "--final",
         action="store_true",
-        help="ne s'arrête que sur les problèmes bloquants et liste les autres "
-        "pour la relecture",
+        help=tr(
+            "ne s'arrête que sur les problèmes bloquants et liste les autres pour "
+            "la relecture",
+            "only stops on blocking problems and lists the others for the review",
+        ),
     )
     parser.add_argument(
         "--update",
         action="store_true",
-        help="vérifie seulement les textes de /update-profil (nouvelles entrées "
-        "et suggestions)",
+        help=tr(
+            "vérifie seulement les textes de /update-profil (nouvelles entrées et "
+            "suggestions)",
+            "only checks the texts of /update-profil (new entries and suggestions)",
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -753,7 +844,7 @@ def main(argv: list[str] | None = None) -> int:
         ai = read_json(AI_TEXTS_PATH)
         plan = read_json(UPDATE_CHANGES_PATH) if args.update else {}
     except ReadError as error:
-        print(f"Bloquant : {error}", file=sys.stderr)
+        print(tr(f"Bloquant : {error}", f"Blocking: {error}"), file=sys.stderr)
         return 1
 
     if args.update:
@@ -766,22 +857,37 @@ def main(argv: list[str] | None = None) -> int:
     to_review = [p for p in problems if not p.blocking and not p.alert]
     if blocking:
         print(
-            report(f"Bloquant, à corriger avant {next_step} :", blocking),
+            report(
+                tr(
+                    f"Bloquant, à corriger avant {next_step} :",
+                    f"Blocking, to fix before {next_step}:",
+                ),
+                blocking,
+            ),
             file=sys.stderr,
         )
         return 1
     if to_review and not args.final:
         print(
-            report("Textes à reprendre (une seule fois) :", to_review),
+            report(
+                tr(
+                    "Textes à reprendre (une seule fois) :", "Texts to fix (once only):"
+                ),
+                to_review,
+            ),
             file=sys.stderr,
         )
         return 1
     if to_review:
-        print(report("Textes vérifiés. À relire dans les fichiers :", to_review))
+        title = tr(
+            "Textes vérifiés. À relire dans les fichiers :",
+            "Texts checked. To review in the files:",
+        )
+        print(report(title, to_review))
     if alerts:
         print(report(ALERTS_TITLE, alerts))
     if not to_review and not alerts:
-        print("Textes vérifiés : aucun problème.")
+        print(tr("Textes vérifiés : aucun problème.", "Texts checked: no problem."))
     return 0
 
 

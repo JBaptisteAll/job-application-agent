@@ -13,7 +13,8 @@ The user may write in the file. Their notes are kept each time it is updated.
 When they changed something else, the file is left as it is and the next
 version is written beside it: `analyse_v2.md`.
 
-Messages are in French for now. English texts are tracked in #55.
+A report keeps the language of its analysis (#55): when the user changes the one
+of the interface later, the file is updated without mixing both.
 """
 
 import hashlib
@@ -22,10 +23,17 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.labels import PRESENT, PRESENT_TEXT, choice_name, colon
+from job_application_agent.language import (
+    ENGLISH,
+    Text,
+    current_language,
+    in_language,
+    tr,
+)
 from job_application_agent.offer_facts import STOP_REASONS
 from job_application_agent.paths import OFFER_NAME, REPORT_STEM
 from job_application_agent.profile_reader import normalized
-from job_application_agent.profile_writer import PRESENT
 from job_application_agent.scoring import (
     COMPONENTS,
     LEVELS,
@@ -37,24 +45,28 @@ from job_application_agent.scoring import (
     proof_entries,
 )
 
-DECISIONS = {"apply": "postuler", "discard": "écarter"}
+DECISIONS = {"apply": Text("postuler", "apply"), "discard": Text("écarter", "discard")}
 # Why an offer is discarded, for the coach (#71).
 DISCARD_REASONS = {
-    "skills": "compétences",
-    "seniority": "niveau demandé",
-    "location": "hors zone",
-    "contract": "contrat",
-    "company": "entreprise",
-    "other": "autre",
+    "skills": Text("compétences", "skills"),
+    "seniority": Text("niveau demandé", "level asked"),
+    "location": Text("hors zone", "outside the areas"),
+    "contract": Text("contrat", "contract"),
+    "company": Text("entreprise", "company"),
+    "other": Text("autre", "other"),
 }
-SCORE_MEANING = (
+SCORE_MEANING = Text(
     "Elle compare ton profil avec ce que l'offre demande. Ce n'est pas ta chance "
-    "d'être pris : personne ne connaît les autres candidats."
+    "d'être pris : personne ne connaît les autres candidats.",
+    "It compares your profile with what the offer asks for. It is not your chance "
+    "of being hired: nobody knows the other applicants.",
 )
-NOTES_TITLE = "## Mes notes"
-EMPTY_NOTES = (
+NOTES_TITLE = Text("## Mes notes", "## My notes")
+EMPTY_NOTES = Text(
     "<!-- Écris ici : questions à poser, noms des personnes, impressions. Cette "
-    "partie est gardée quand le fichier est mis à jour. -->"
+    "partie est gardée quand le fichier est mis à jour. -->",
+    "<!-- Write here: questions to ask, names of people, impressions. This part is "
+    "kept when the file is updated. -->",
 )
 # The places where a skill was used, before « et 3 autres ».
 MAX_PLACES = 3
@@ -62,26 +74,34 @@ MAX_PLACES = 3
 MAX_EXAMPLES = 4
 # Only to choose the examples. The weights of the score are in the grid.
 LEVEL_WEIGHTS = {"required": 3, "recommended": 2, "plus": 1}
-LANGUAGES = {"fr": "français", "en": "anglais"}
+LANGUAGES = {"fr": Text("français", "French"), "en": Text("anglais", "English")}
 MONTHS = [
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
+    Text("janvier", "January"),
+    Text("février", "February"),
+    Text("mars", "March"),
+    Text("avril", "April"),
+    Text("mai", "May"),
+    Text("juin", "June"),
+    Text("juillet", "July"),
+    Text("août", "August"),
+    Text("septembre", "September"),
+    Text("octobre", "October"),
+    Text("novembre", "November"),
+    Text("décembre", "December"),
 ]
 NOTHING = "–"
-UNKNOWN = "non précisé"
+UNKNOWN = Text("non précisé", "not given")
 
 
 # --- What the profile proves --------------------------------------------------
+
+
+def named(entry: dict[str, Any], key: str) -> str | None:
+    """`job_title` or `name` in the interface language, or in the other one."""
+    french, english = entry.get(f"{key}_fr"), entry.get(f"{key}_en")
+    if current_language() == ENGLISH:
+        return english or french
+    return french or english
 
 
 def entry_names(profile: dict[str, Any]) -> dict[str, str]:
@@ -93,18 +113,18 @@ def entry_names(profile: dict[str, Any]) -> dict[str, str]:
     names = {}
     experiences = profile["experiences"]
     for entry in experiences:
-        company, title = entry.get("company"), entry.get("job_title_fr")
+        company, title = entry.get("company"), named(entry, "job_title")
         same = [item for item in experiences if item.get("company") == company]
         name = company or title or entry["id"]
         if company and title and len(same) > 1:
             name = f"{company}, {title}"
-            if sum(item.get("job_title_fr") == title for item in same) > 1:
-                name += f" ({(entry.get('start') or UNKNOWN)[:4]})"
+            if sum(named(item, "job_title") == title for item in same) > 1:
+                name += f" ({(entry.get('start') or str(UNKNOWN))[:4]})"
         names[entry["id"]] = name
     for entry in profile["projects"]:
-        name = entry.get("name_fr") or entry.get("name_en") or entry["id"]
+        name = named(entry, "name") or entry["id"]
         # « Ludothèque : prêts de jeux » is known as « Ludothèque ».
-        names[entry["id"]] = name.partition(" : ")[0]
+        names[entry["id"]] = name.partition(colon())[0]
     return names
 
 
@@ -200,9 +220,13 @@ def gap_text(gap: dict[str, Any]) -> str:
     if gap["type"] == "skill":
         return f"{gap['gap']} ({LEVELS[gap['level']]})"
     if gap["type"] == "language":
-        detail = "niveau trop bas" if gap["profile"] else "absente de ton profil"
-        return f"langue : {gap['gap']} ({detail})"
-    return f"{COMPONENTS[gap['type']].lower()} : {gap['gap']}"
+        detail = tr("absente de ton profil", "not in your profile")
+        if gap["profile"]:
+            detail = tr("niveau trop bas", "level too low")
+        return tr(
+            f"langue : {gap['gap']} ({detail})", f"language: {gap['gap']} ({detail})"
+        )
+    return f"{str(COMPONENTS[gap['type']]).lower()}{colon()}{gap['gap']}"
 
 
 def strength_text(item: dict[str, Any]) -> str:
@@ -213,21 +237,23 @@ def strength_text(item: dict[str, Any]) -> str:
 def score_table(score: dict[str, Any]) -> list[str]:
     rows = []
     for item in score["components"]:
-        points = "non demandé"
+        points = tr("non demandé", "not asked")
         if item["maximum"]:
             points = f"{item['points']}/{item['maximum']}"
         if item["malus"]:
-            points += f" (malus : -{item['malus']})"
+            malus = item["malus"]
+            points += tr(f" (malus : -{malus})", f" (penalty: -{malus})")
         # The first grid also counted the contract and the wishes (#117).
-        label = (COMPONENTS | OUTSIDE_SCORE).get(item["key"], item["key"])
+        label = str((COMPONENTS | OUTSIDE_SCORE).get(item["key"], item["key"]))
         rows.append([label, points, item["reason"]])
-    return table(["Critère", "Points", "Pourquoi"], rows)
+    titles = [tr("Critère", "Criterion"), "Points", tr("Pourquoi", "Why")]
+    return table(titles, rows)
 
 
 def outside_items(score: dict[str, Any]) -> list[str]:
     outside = score.get("outside") or {}
     return [
-        f"{label} : {outside[key]}"
+        f"{label}{colon()}{outside[key]}"
         for key, label in OUTSIDE_SCORE.items()
         if key in outside
     ]
@@ -238,13 +264,23 @@ def message_lines(analysis: dict[str, Any]) -> list[str]:
     message = analysis["message_to_ai"]
     lines = [f"> {' '.join(message['text'].split())}", ""]
     if message["trap_words"]:
-        words = ", ".join(f"« {word} »" for word in message["trap_words"])
-        lines += [f"À ne jamais écrire dans ta candidature : {words}.", ""]
+        words = ", ".join(quoted(word) for word in message["trap_words"])
+        lines += [
+            tr(
+                f"À ne jamais écrire dans ta candidature : {words}.",
+                f"Never to write in your application: {words}.",
+            ),
+            "",
+        ]
     if not analysis["stop"]:
         lines += [
             (
-                "Il n'a pas été suivi. Si tu postules, un clin d'œil dans ta lettre "
-                "peut te démarquer : à toi de voir."
+                tr(
+                    "Il n'a pas été suivi. Si tu postules, un clin d'œil dans ta lettre "
+                    "peut te démarquer : à toi de voir.",
+                    "It was not followed. If you apply, a wink at it in your letter can make "
+                    "you stand out: it is up to you.",
+                )
             ),
             "",
         ]
@@ -255,23 +291,30 @@ def message_lines(analysis: dict[str, Any]) -> list[str]:
 
 
 def long_day(text: str) -> str:
-    """`"2026-12-01"` gives `"1er décembre 2026"`."""
+    """`"2026-12-01"` gives `"1er décembre 2026"` or `"December 1, 2026"`."""
     day = date.fromisoformat(text)
     number = "1er" if day.day == 1 else str(day.day)
-    return f"{number} {MONTHS[day.month - 1]} {day.year}"
+    name = MONTHS[day.month - 1]
+    return tr(f"{number} {name} {day.year}", f"{name} {day.day}, {day.year}")
 
 
 def month(text: str | None) -> str:
     """`"2026-09"` gives `"09/2026"`. A year alone and « présent » stay."""
     match = re.match(r"(\d{4})-(\d{2})", text or "")
-    return f"{match[2]}/{match[1]}" if match else text or "date inconnue"
+    if match:
+        return f"{match[2]}/{match[1]}"
+    if normalized(text or "") == normalized(PRESENT):
+        return str(PRESENT_TEXT)
+    return text or tr("date inconnue", "unknown date")
 
 
 def place_text(place: dict[str, Any]) -> str:
     """`"Exemple SA (en cours)"` or `"projet Ludothèque (2025)"`."""
     end = place["end"] or ""
-    when = "en cours" if normalized(end) == normalized(PRESENT) else end[:4]
-    prefix = "projet " if place["kind"] == "project" else ""
+    when = end[:4]
+    if normalized(end) == normalized(PRESENT):
+        when = tr("en cours", "current")
+    prefix = tr("projet ", "project ") if place["kind"] == "project" else ""
     return f"{prefix}{place['name']}{f' ({when})' if when else ''}"
 
 
@@ -279,21 +322,25 @@ def places_text(skill: dict[str, Any]) -> str:
     if not skill["profile_skill"]:
         return NOTHING
     if not skill["places"]:
-        return "nulle part : à prouver"
+        return tr("nulle part : à prouver", "nowhere: to prove")
     shown = [place_text(place) for place in skill["places"][:MAX_PLACES]]
     others = len(skill["places"]) - len(shown)
     if others:
-        shown.append(f"et {others} autre{'s' if others > 1 else ''}")
+        many = "s" if others > 1 else ""
+        shown.append(tr(f"et {others} autre{many}", f"and {others} other{many}"))
     return ", ".join(shown)
 
 
 def offered(names: list[str]) -> str:
     """`["AWS", "GCP", "Azure"]` gives `"AWS, GCP ou Azure"`."""
-    return " ou ".join([*filter(None, [", ".join(names[:-1])]), names[-1]])
+    return tr(" ou ", " or ").join([*filter(None, [", ".join(names[:-1])]), names[-1]])
 
 
 def quoted(text: str | None) -> str:
-    return f"« {' '.join(text.split())} »" if text else NOTHING
+    if not text:
+        return NOTHING
+    text = " ".join(text.split())
+    return tr(f"« {text} »", f'"{text}"')
 
 
 def count_text(skills: list[dict[str, Any]], level: str) -> str | None:
@@ -302,22 +349,27 @@ def count_text(skills: list[dict[str, Any]], level: str) -> str | None:
     if not asked:
         return None
     label = {
-        "required": "Compétences requises",
-        "recommended": "Compétences fortement recommandées",
-        "plus": "Compétences « un plus »",
+        "required": Text("Compétences requises", "Skills required"),
+        "recommended": Text(
+            "Compétences fortement recommandées", "Skills strongly recommended"
+        ),
+        "plus": Text("Compétences « un plus »", 'Skills that are "a plus"'),
     }[level]
     owned = [skill for skill in asked if skill["profile_skill"]]
     kinds = {
-        "experience": "utilisée{} en poste",
-        "project": "utilisée{} dans un projet seulement",
-        "listed": "à prouver",
+        "experience": tr("utilisée{} en poste", "used in a position"),
+        "project": tr("utilisée{} dans un projet seulement", "used in a project only"),
+        "listed": tr("à prouver", "to prove"),
     }
     details = []
     for kind, text in kinds.items():
         number = sum(skill["proof"] == kind for skill in owned)
         if number:
             details.append(f"{number} {text.format('s' if number > 1 else '')}")
-    result = f"{label} : {len(owned)} sur {len(asked)} dans ton profil"
+    result = tr(
+        f"{label} : {len(owned)} sur {len(asked)} dans ton profil",
+        f"{label}: {len(owned)} of {len(asked)} in your profile",
+    )
     return f"{result} ({', '.join(details)})" if details else result
 
 
@@ -332,22 +384,29 @@ def summary(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[s
     if score:
         total = score["total"]
         items.append(
-            "Correspondance avec l'offre : "
-            + ("non calculée" if total is None else f"**{total}/100**")
+            tr("Correspondance avec l'offre : ", "Match with the offer: ")
+            + (
+                tr("non calculée", "not computed")
+                if total is None
+                else f"**{total}/100**"
+            )
         )
     if evidence:
         counts = [count_text(evidence["skills"], level) for level in LEVELS]
         items += [text for text in counts if text]
         if evidence["experiences"]:
-            field = f" en {evidence['field']}" if evidence["field"] else ""
-            items.append(f"Expérience{field} : {duration(evidence['months'])}")
+            title = tr("Expérience", "Experience")
+            if evidence["field"]:
+                title += tr(f" en {evidence['field']}", f" in {evidence['field']}")
+            items.append(f"{title}{colon()}{duration(evidence['months'])}")
     if score:
         items += outside_items(score)
     if salary_of(analysis["facts"]):
-        items.append(f"Salaire annoncé : {quoted(salary_of(analysis['facts']))}")
+        salary = quoted(salary_of(analysis["facts"]))
+        items.append(tr(f"Salaire annoncé : {salary}", f"Salary given: {salary}"))
     points = len(analysis["alerts"])
     if points:
-        items.append(f"Alertes : {points}")
+        items.append(tr(f"Alertes : {points}", f"Alerts: {points}"))
     return listed(items)
 
 
@@ -356,7 +415,8 @@ def contract_text(
 ) -> str:
     wanted = (evidence or {}).get("contracts_wanted")
     if not facts["contracts"] and wanted:
-        return f"tu cherches : {offered(wanted)}"
+        names = offered([choice_name("contract_types", name) for name in wanted])
+        return tr(f"tu cherches : {names}", f"you are looking for: {names}")
     return reason or NOTHING
 
 
@@ -369,12 +429,12 @@ def degree_text(
     held = (evidence or {}).get("degrees")
     if not held:
         return reason
-    result = "niveau non atteint"
+    result = tr("niveau non atteint", "level not reached")
     if degree["reached"]:
-        result = "niveau atteint"
+        result = tr("niveau atteint", "level reached")
     elif degree["equivalence"]:
-        result = "équivalence acceptée"
-    return f"{result} : {', '.join(held)}"
+        result = tr("équivalence acceptée", "equivalent accepted")
+    return f"{result}{colon()}{', '.join(held)}"
 
 
 def offer_table(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> list[str]:
@@ -385,73 +445,108 @@ def offer_table(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> li
     outside = reasons | (score.get("outside") or {})
     zone = NOTHING
     if facts["location"]:
-        zone = f"dans ta zone : {facts['zone']}" if facts["zone"] else "hors zone"
+        zone = tr("hors zone", "outside your areas")
+        if facts["zone"]:
+            zone = tr(
+                f"dans ta zone : {facts['zone']}", f"in your area: {facts['zone']}"
+            )
+    unknown = str(UNKNOWN)
     wanted = evidence["remote_wanted"] if evidence else None
+    if wanted:
+        wanted = choice_name("remote", wanted)
     years = facts["experience"]["years"]
     languages = facts["languages"]
     rows = [
-        ["Lieu", facts["location"] or UNKNOWN, zone, quoted(quotes["location"])],
         [
-            "Télétravail",
-            facts["remote"] or UNKNOWN,
-            f"tu veux : {wanted}" if wanted else NOTHING,
+            tr("Lieu", "Place"),
+            facts["location"] or unknown,
+            zone,
+            quoted(quotes["location"]),
+        ],
+        [
+            tr("Télétravail", "Remote work"),
+            choice_name("remote", facts["remote"] or unknown),
+            tr(f"tu veux : {wanted}", f"you want: {wanted}") if wanted else NOTHING,
             quoted(quotes["remote"]),
         ],
         [
-            "Contrat",
-            ", ".join(facts["contracts"]) or UNKNOWN,
+            tr("Contrat", "Contract"),
+            ", ".join(
+                choice_name("contract_types", name) for name in facts["contracts"]
+            )
+            or unknown,
             contract_text(facts, evidence, outside.get("contract")),
             quoted(quotes["contracts"]),
         ],
         [
-            "Salaire",
-            "annoncé" if salary_of(facts) else UNKNOWN,
+            tr("Salaire", "Salary"),
+            tr("annoncé", "given") if salary_of(facts) else unknown,
             NOTHING,
             quoted(salary_of(facts)),
         ],
         [
-            "Expérience",
-            duration(round(years * 12)) if years else "aucune durée demandée",
+            tr("Expérience", "Experience"),
+            duration(round(years * 12))
+            if years
+            else tr("aucune durée demandée", "no duration asked"),
             reasons["experience"] if years else NOTHING,
             quoted(quotes["experience"]),
         ],
         [
-            "Diplôme",
-            facts["degree"]["required"] or "aucun exigé",
+            tr("Diplôme", "Degree"),
+            facts["degree"]["required"] or tr("aucun exigé", "none required"),
             degree_text(facts["degree"], evidence, reasons["degree"]),
             quoted(quotes["degree"]),
         ],
         *(
             [
-                "Langue",
+                tr("Langue", "Language"),
                 item["name"],
-                "niveau atteint" if item["level_reached"] else "niveau non atteint",
+                tr("niveau atteint", "level reached")
+                if item["level_reached"]
+                else tr("niveau non atteint", "level not reached"),
                 quoted(item["quote"]),
             ]
             for item in languages
         ),
         [
-            "Langue de l'annonce",
-            LANGUAGES.get(facts["language"], facts["language"]),
+            tr("Langue de l'annonce", "Language of the offer"),
+            str(LANGUAGES.get(facts["language"], facts["language"])),
             NOTHING,
             NOTHING,
         ],
     ]
-    return table(["", "L'offre", "Ton profil", "Dans l'annonce"], rows)
+    titles = [
+        "",
+        tr("L'offre", "The offer"),
+        tr("Ton profil", "Your profile"),
+        tr("Dans l'annonce", "In the text of the offer"),
+    ]
+    return table(titles, rows)
 
 
 def skill_table(skills: list[dict[str, Any]]) -> list[str]:
     rows = [
         [
             offered(skill["names"]),
-            LEVELS[skill["level"]],
-            skill["profile_skill"] or "non",
+            str(LEVELS[skill["level"]]),
+            skill["profile_skill"] or tr("non", "no"),
             places_text(skill),
         ]
         for skill in skills
     ]
-    titles = ["Demandé", "Niveau", "Dans ton profil", "Où tu l'as utilisé"]
-    return table(titles, rows) if rows else ["L'offre ne cite aucune compétence.", ""]
+    titles = [
+        tr("Demandé", "Asked"),
+        tr("Niveau", "Level"),
+        tr("Dans ton profil", "In your profile"),
+        tr("Où tu l'as utilisé", "Where you used it"),
+    ]
+    if not rows:
+        return [
+            tr("L'offre ne cite aucune compétence.", "The offer names no skill."),
+            "",
+        ]
+    return table(titles, rows)
 
 
 def positions(evidence: dict[str, Any]) -> list[str]:
@@ -470,7 +565,7 @@ def positions(evidence: dict[str, Any]) -> list[str]:
     ordered = sorted(found.values(), key=lambda pair: latest_first(pair[0]))
     return [
         f"**{item['name']}** ({month(item['start'])} – {month(item['end'])})"
-        + (f" : {', '.join(used)}" if used else "")
+        + (f"{colon()}{', '.join(used)}" if used else "")
         for item, used in reversed(ordered)
     ]
 
@@ -505,23 +600,28 @@ def best_examples(skills: list[dict[str, Any]]) -> list[str]:
         left -= covered[best["id"]]
         names = [skills[number]["profile_skill"] for number in covered[best["id"]]]
         chosen.append((best, list(dict.fromkeys(names))))
-    return [f"**{place_text(place)}** : {', '.join(names)}" for place, names in chosen]
+    return [
+        f"**{place_text(place)}**{colon()}{', '.join(names)}" for place, names in chosen
+    ]
 
 
 def together(names: list[str]) -> str:
     """`["Java", "C++"]` gives `"**Java** et **C++**"`."""
     bold = [f"**{name}**" for name in names]
-    return " et ".join([*filter(None, [", ".join(bold[:-1])]), bold[-1]])
+    return tr(" et ", " and ").join([*filter(None, [", ".join(bold[:-1])]), bold[-1]])
 
 
 def missing_text(names: list[str], level: str) -> str:
     """One piece of advice for all the skills missing at this level."""
     plural = "s" if len(names) > 1 else ""
     # « requise », « fortement recommandée »: only the end changes.
-    return (
+    return tr(
         f"{together(names)} ({LEVELS[level]}{plural}), absente{plural} de ton profil : "
         "dis-le simplement, cite ce que tu connais de plus proche, et comment tu "
-        f"comptes {'les ' if plural else "l'"}apprendre."
+        f"comptes {'les ' if plural else "l'"}apprendre.",
+        f"{together(names)} ({LEVELS[level]}), not in your profile: say it simply, name "
+        "the closest thing you know, and how you plan to learn "
+        f"{'them' if plural else 'it'}.",
     )
 
 
@@ -542,16 +642,29 @@ def to_prepare(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> lis
         level = LEVELS[skill["level"]]
         if skill["proof"] == "listed":
             items.append(
-                f"**{skill['profile_skill']}** ({level}), dans ton profil sans aucun "
-                "exemple : prépare un cas concret, ou dis ton vrai niveau."
+                tr(
+                    f"**{skill['profile_skill']}** ({level}), dans ton profil sans aucun "
+                    "exemple : prépare un cas concret, ou dis ton vrai niveau.",
+                    f"**{skill['profile_skill']}** ({level}), in your profile without any "
+                    "example: prepare a real case, or say your true level.",
+                )
             )
         elif skill["proof"] == "project" and skill["level"] in important:
             items.append(
-                f"**{skill['profile_skill']}** ({level}), utilisée dans un projet mais "
-                f"pas en poste : prépare l'exemple de « {skill['places'][0]['name']} »."
+                tr(
+                    f"**{skill['profile_skill']}** ({level}), utilisée dans un projet "
+                    "mais pas en poste : prépare l'exemple de "
+                    f"« {skill['places'][0]['name']} ».",
+                    f"**{skill['profile_skill']}** ({level}), used in a project but not "
+                    "in a position: prepare the example of "
+                    f'"{skill["places"][0]["name"]}".',
+                )
             )
     items += [
-        f"**Point faible possible** : {gap_text(gap)}."
+        tr(
+            f"**Point faible possible** : {gap_text(gap)}.",
+            f"**Possible weak point**: {gap_text(gap)}.",
+        )
         for gap in analysis["gaps"]
         if gap["type"] != "skill"
     ]
@@ -560,17 +673,19 @@ def to_prepare(analysis: dict[str, Any], evidence: dict[str, Any] | None) -> lis
 
 def to_ask(facts: dict[str, Any]) -> list[str]:
     """What the offer does not say, or says twice in two ways."""
-    items = [f"Contradiction : {item['reason']}." for item in facts["contradictions"]]
+    items = [
+        f"Contradiction{colon()}{item['reason']}." for item in facts["contradictions"]
+    ]
     missing = {
-        "le lieu de travail": facts["location"],
-        "le télétravail": facts["remote"],
-        "le type de contrat": facts["contracts"],
+        tr("le lieu de travail", "the place of work"): facts["location"],
+        tr("le télétravail", "the remote work"): facts["remote"],
+        tr("le type de contrat", "the type of contract"): facts["contracts"],
     }
     # An analysis made before #101 did not look for the salary.
     if "salary" in facts["quotes"]:
-        missing["le salaire"] = facts["quotes"]["salary"]
+        missing[tr("le salaire", "the salary")] = facts["quotes"]["salary"]
     items += [
-        f"L'annonce ne précise pas {name}."
+        tr(f"L'annonce ne précise pas {name}.", f"The offer does not give {name}.")
         for name, value in missing.items()
         if not value
     ]
@@ -579,12 +694,13 @@ def to_ask(facts: dict[str, Any]) -> list[str]:
 
 def decision_text(decision: dict[str, Any] | None) -> str:
     if not decision:
-        return "Pas encore prise."
+        return tr("Pas encore prise.", "Not made yet.")
     reason = DISCARD_REASONS.get(decision["reason"] or "")
     detail = f" ({reason})" if reason else ""
-    return (
-        f"**{DECISIONS[decision['choice']].capitalize()}**{detail}, le "
-        f"{long_day(decision['date'])}."
+    choice, day = str(DECISIONS[decision["choice"]]), long_day(decision["date"])
+    return tr(
+        f"**{choice.capitalize()}**{detail}, le {day}.",
+        f"**{choice.capitalize()}**{detail}, on {day}.",
     )
 
 
@@ -592,16 +708,23 @@ def render_report(analysis: dict[str, Any]) -> str:
     """The whole report, without the notes of the user."""
     evidence, facts = analysis.get("evidence"), analysis["facts"]
     score = analysis["score"]
-    link = f"[ouvrir l'annonce]({analysis['url']})" if analysis["url"] else UNKNOWN
+    link = str(UNKNOWN)
+    if analysis["url"]:
+        link = f"[{tr("ouvrir l'annonce", 'open the offer')}]({analysis['url']})"
+    company = analysis["company"] or tr("non précisée", "not given")
+    day = long_day(analysis["analysed_on"])
     lines = [
         f"# {analysis['title']}",
         "",
         *listed(
             [
-                f"**Entreprise** : {analysis['company'] or 'non précisée'}",
-                f"**Analysée le** : {long_day(analysis['analysed_on'])}",
-                f"**Lien** : {link}",
-                f"**Texte complet de l'annonce** : `{OFFER_NAME}`, dans ce dossier",
+                tr(f"**Entreprise** : {company}", f"**Company**: {company}"),
+                tr(f"**Analysée le** : {day}", f"**Analyzed on**: {day}"),
+                tr(f"**Lien** : {link}", f"**Link**: {link}"),
+                tr(
+                    f"**Texte complet de l'annonce** : `{OFFER_NAME}`, dans ce dossier",
+                    f"**Full text of the offer**: `{OFFER_NAME}`, in this folder",
+                ),
             ]
         ),
     ]
@@ -610,50 +733,89 @@ def render_report(analysis: dict[str, Any]) -> str:
         if content:
             lines.extend([f"## {title}", "", *content])
 
-    section("Ta décision", [decision_text(analysis["decision"]), ""])
+    section(
+        tr("Ta décision", "Your decision"), [decision_text(analysis["decision"]), ""]
+    )
     if analysis["stop"]:
-        reason = STOP_REASONS[analysis["stop"]]
-        section("Analyse arrêtée", [f"{reason[0].upper()}{reason[1:]}.", ""])
-    section("En bref", summary(analysis, evidence))
-    if score:
-        section("Ce que demande l'offre", offer_table(analysis, evidence))
-    if evidence:
-        section("Les compétences demandées", skill_table(evidence["skills"]))
+        reason = str(STOP_REASONS[analysis["stop"]])
         section(
-            "Ton expérience pour ce poste",
+            tr("Analyse arrêtée", "Analysis stopped"),
+            [f"{reason[0].upper()}{reason[1:]}.", ""],
+        )
+    section(tr("En bref", "In short"), summary(analysis, evidence))
+    if score:
+        section(
+            tr("Ce que demande l'offre", "What the offer asks for"),
+            offer_table(analysis, evidence),
+        )
+    if evidence:
+        section(
+            tr("Les compétences demandées", "The skills asked"),
+            skill_table(evidence["skills"]),
+        )
+        section(
+            tr("Ton expérience pour ce poste", "Your experience for this position"),
             listed(positions(evidence)),
         )
         examples = best_examples(evidence["skills"])
-        section("Tes exemples les plus utiles", listed(examples))
+        section(
+            tr("Tes exemples les plus utiles", "Your most useful examples"),
+            listed(examples),
+        )
     strengths = [strength_text(item) for item in analysis["strengths"]]
     business = facts["business"]
     if score and business["level"] in ("partial", "strong"):
         reasons = {item["key"]: item["reason"] for item in score["components"]}
         strengths.append(
-            f"Atout métier : {reasons['business']}, pour {quoted(business['quote'])}"
+            tr(
+                f"Atout métier : {reasons['business']}, pour {quoted(business['quote'])}",
+                f"Business asset: {reasons['business']}, for {quoted(business['quote'])}",
+            )
         )
-    section("Tes points forts", listed(strengths))
-    section("Les écarts", listed([gap_text(gap) for gap in analysis["gaps"]]))
-    section("À préparer avant l'entretien", listed(to_prepare(analysis, evidence)))
-    section("À demander au recruteur", listed(to_ask(facts)))
-    section("Alertes", listed(analysis["alerts"]))
+    section(tr("Tes points forts", "Your strengths"), listed(strengths))
+    section(
+        tr("Les écarts", "The gaps"),
+        listed([gap_text(gap) for gap in analysis["gaps"]]),
+    )
+    section(
+        tr("À préparer avant l'entretien", "To prepare before the interview"),
+        listed(to_prepare(analysis, evidence)),
+    )
+    section(
+        tr("À demander au recruteur", "To ask the recruiter"), listed(to_ask(facts))
+    )
+    section(tr("Alertes", "Alerts"), listed(analysis["alerts"]))
     if analysis["message_to_ai"]:
-        section("Un message pour les IA dans l'annonce", message_lines(analysis))
+        section(
+            tr(
+                "Un message pour les IA dans l'annonce",
+                "A message for AIs in the offer",
+            ),
+            message_lines(analysis),
+        )
     if score:
-        detail = [SCORE_MEANING, "", *score_table(score)]
+        detail = [str(SCORE_MEANING), "", *score_table(score)]
         if score.get("grid_version"):
             detail += [
                 (
-                    f"Grille de notation : version {score['grid_version']}. Ne compare "
-                    "que des notes de la même version."
+                    tr(
+                        f"Grille de notation : version {score['grid_version']}. Ne compare "
+                        "que des notes de la même version.",
+                        f"Scoring grid: version {score['grid_version']}. Only compare scores "
+                        "of the same version.",
+                    )
                 ),
                 "",
             ]
-        section("Le détail de la note", detail)
+        section(tr("Le détail de la note", "The details of the score"), detail)
     lines += [
         (
-            "Les faits ont été lus par une IA dans le texte de l'annonce : vérifie ceux "
-            "qui comptent pour toi."
+            tr(
+                "Les faits ont été lus par une IA dans le texte de l'annonce : vérifie ceux "
+                "qui comptent pour toi.",
+                "The facts were read by an AI in the text of the offer: check the ones that "
+                "matter to you.",
+            )
         ),
         "",
     ]
@@ -671,7 +833,8 @@ def digest(text: str) -> str:
 
 def split_notes(text: str) -> tuple[str, str | None]:
     """The report, and the notes of the user when their title is still there."""
-    match = re.search(rf"^{re.escape(NOTES_TITLE)}[ \t]*$", text, re.MULTILINE)
+    titles = "|".join(map(re.escape, NOTES_TITLE.versions()))
+    match = re.search(rf"^(?:{titles})[ \t]*$", text, re.MULTILINE)
     if match is None:
         return text, None
     return text[: match.start()], text[match.end() :].strip()
@@ -695,8 +858,8 @@ def save_report(
             while path.exists():
                 path = folder / f"{REPORT_STEM}_v{number}.md"
                 number += 1
-    report = render_report(analysis)
-    path.write_text(
-        f"{report}\n{NOTES_TITLE}\n\n{notes or EMPTY_NOTES}\n", encoding="utf-8"
-    )
+    with in_language(analysis.get("interface_language")):
+        report = render_report(analysis)
+        text = f"{report}\n{NOTES_TITLE}\n\n{notes or EMPTY_NOTES}\n"
+    path.write_text(text, encoding="utf-8")
     return {"file": path.name, "digest": digest(report)}

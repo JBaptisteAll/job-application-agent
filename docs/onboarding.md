@@ -1,6 +1,6 @@
 # Onboarding
 
-> Status: phase 1 specification. Related issues: #16 (this document), #14 (`profil.md` structure), #15 (archive files), #54 (approved cover letters as style models), #55 (English interface texts), #57 (experience and project files), #58 (GitHub repositories), #18 (CV template).
+> Status: phase 1 specification. Related issues: #16 (this document), #14 (`profil.md` structure), #15 (archive files), #54 (approved cover letters as style models), #55 (English interface), #57 (experience and project files), #58 (GitHub repositories), #18 (CV template).
 
 Onboarding is the short conversation the agent has with the user on the first run. It collects what the LinkedIn archive cannot tell, and writes the answers into `profil.md`. The same first run also builds `experiences.md` and `projets.md` (see [`experience-project-files.md`](experience-project-files.md)). This document defines when onboarding runs, the interface language, the questions, the expected answer formats, and how the writing style is captured.
 
@@ -8,7 +8,7 @@ Onboarding is the short conversation the agent has with the user on the first ru
 
 1. **Ask only what the archive cannot tell.** Everything the archive contains is pre-filled first (see [`archive-files.md`](archive-files.md)). The agent never asks for a value it already has.
 2. **Answers go into `profil.md`.** The conversation is only a way to fill the file. `profil.md` remains the single source of truth and the only place to correct a value (see [`profil-structure.md`](profil-structure.md)). Every answer is written with `<!-- src: user -->`.
-3. **Never blocking.** A required question the user skips, or a run with no one to answer (for example a script), leaves the field as `[À COMPLÉTER]`. The user can fill it later in `profil.md`.
+3. **Never blocking.** A required question the user skips, or a run with no one to answer (for example a script), leaves the field as `[INCOMPLETE]`. The user can fill it later in `profil.md`.
 4. **A human always decides.** The agent asks, writes and reminds. It never acts on the user's behalf.
 5. **Two separate languages.** The *interface language* is chosen once, at onboarding, and applies to everything the user reads: questions, `profil.md` labels, reminders and error messages. The *document language* always follows the language of the job offer. An English-speaking user can receive a French CV for a French offer.
 
@@ -26,9 +26,18 @@ Asked first, in both languages, before anything else:
 
 > Dans quelle langue veux-tu utiliser l'outil ? / Which language do you want to use the tool in? (`français` / `English`)
 
+- The skill gives the answer to Python with `uv run init-profil --language fr` or `--language en`. The next commands remember it.
 - The answer is stored in the front matter of `profil.md` as `interface_language: fr` or `interface_language: en`.
 - With no answer, the default is `fr`, since the tool targets the French job market for now.
-- The user can change the value later in `profil.md`. The agent then rewrites the labels in the new language on the next run, without changing any value.
+
+### Changing the language later
+
+There is no other command to know: `/init-profil` asks question 0 every time. When a profile already exists, it asks nothing else (#55):
+
+- **Same language:** nothing changes. The message recalls `/update-profil`.
+- **Another language:** the messages and the three profile files change together. Python replaces the section titles, the labels, the fixed choices (`hybride` and `hybrid`) and the "About this file" text. It never translates what the user wrote, nor the texts of the AI, the style portrait included.
+
+Three rules protect the profile: a word is replaced only where the reading looks for it, never inside a text; the new files are read again and compared with the former ones, and nothing is written if a single value differs; the former files are first copied in `user_data/backups/`. A note that the user added inside the "About this file" text is only kept in this copy.
 
 ### Label mapping
 
@@ -40,24 +49,26 @@ Code never searches for a label written in plain text, such as `Postes visés :`
 | `contract_types` | Type de contrat | Contract types |
 | `search_zones` | Zones de recherche | Search areas |
 
-The full table covers every field of `profil.md`. A renamed or translated label therefore never breaks the parser.
+The full table covers every field of `profil.md`. A translated label therefore never breaks the parser: a file is always read with the labels of both languages, so a file written in French, in English or in both gives the same result. The table is in `labels.py`.
 
 ### Scope of this document
 
-This document defines the questions in French. The English version of every user-facing text (questions, `profil.md` labels, the "About this file" text, reminders and error messages) is tracked in #55. Until then, the interface is available in French only, and question 0 is not asked.
+This document shows the questions in French. Their English version is next to the French one in `onboarding_questions.py`. In the code, every text is written in both languages at once (`tr("...", "...")` or `Text("...", "...")`, see `language.py`), and a test fails when one of them is missing.
+
+The names of the files (`profil.md`, `projets.md`) and of the skills are the same in both languages: they are fixed points for the code, the skills and the documentation.
 
 ## Special answers
 
-These answers are accepted for every question where they make sense:
+These answers are accepted for every question where they make sense, in French and in English whatever the interface language:
 
 | Answer | Effect | Allowed for |
 | --- | --- | --- |
-| `passer` | Required question: the field becomes `[À COMPLÉTER]`. Optional question: the field becomes `aucun`, which never blocks generation. | All questions except 0 |
-| `ne pas afficher` | The field becomes `[NE PAS AFFICHER]` and never appears in a document | Questions 8, 9 and 10 |
+| `passer` or `skip` | Required question: the field becomes `[INCOMPLETE]`. Optional question: the field becomes `N/A`, which never blocks generation. | All questions except 0 |
+| `ne pas afficher` or `do not show` | The field becomes `[INVISIBLE]` and never appears in a document | Questions 8, 9 and 10 |
 
-**Invalid answer:** the agent rephrases the question once, with an example. If the second answer is still invalid, it writes `[À COMPLÉTER]` for a required question, or `aucun` for an optional one, and moves on. It never loops.
+**Invalid answer:** the agent rephrases the question once, with an example. If the second answer is still invalid, it writes `[INCOMPLETE]` for a required question, or `N/A` for an optional one, and moves on. It never loops.
 
-**Summary:** once the answers are checked, `uv run check-answers` prints a table of the 12 answers, with `[À COMPLÉTER]`, `[NE PAS AFFICHER]` and `aucun` shown as they are, followed by the fields to complete later. Python writes it, and the skill shows it as it is, so the same answers always give the same summary (#82). The skill then waits: the user confirms, or corrects an answer before the AI writes the texts (#123).
+**Summary:** once the answers are checked, `uv run check-answers` prints a table of the 12 answers, with `[INCOMPLETE]`, `[INVISIBLE]` and `N/A` shown as they are, followed by the fields to complete later. Python writes it, and the skill shows it as it is, so the same answers always give the same summary (#82). The skill then waits: the user confirms, or corrects an answer before the AI writes the texts (#123).
 
 ## Questions
 
@@ -168,7 +179,7 @@ If the user answers `lettres` or `les deux` and `user_data/cover_letters/` is em
 - The user reviews it like the rest of the file.
 - Cover letters are written from the portrait, **never from the sources themselves**.
 - **Style only, never content.** No sentence, company name, recipient or fact from a source text is ever copied into a new letter.
-- When no source can be used, the portrait stays `[À COMPLÉTER]` and cover letters use a neutral professional style. `uv run check-ready` lists it, with an advice: drop letters in `user_data/cover_letters/`, or write a few lines about one's style.
+- When no source can be used, the portrait stays `[INCOMPLETE]` and cover letters use a neutral professional style. `uv run check-ready` lists it, with an advice: drop letters in `user_data/cover_letters/`, or write a few lines about one's style.
 - Rebuilding the portrait when the sources change is tracked in a separate issue, for `/update-profil`.
 
 ### Privacy
@@ -199,7 +210,7 @@ reviewed: false
 - Télétravail : hybride <!-- src: user -->
 - Disponibilité : préavis <!-- src: user -->
 - Ambition à long terme : Data Engineer <!-- src: user -->
-- Ce que je ne veux pas : aucun <!-- src: user -->
+- Ce que je ne veux pas : N/A <!-- src: user -->
 
 ### Zones de recherche
 

@@ -11,6 +11,7 @@ pre-commit hook protect them with a single rule:
     ├── linkedin_export/   the LinkedIn export (.zip), dropped by the user
     ├── cover_letters/     former cover letters, dropped by the user (optional)
     ├── work/              work files of the commands
+    ├── backups/           the profile files before a change of language
     ├── applications/      one folder per application: CV, cover letter, analysis
     └── evaluation/        real offers to measure the reading of the AI (optional)
 
@@ -81,6 +82,9 @@ LETTER_RULES_PATH = USER_DATA / "regles_lettre.md"
 # The profile data `write-profile` used, kept outside `work/` so that it
 # survives cleanups. `update-profil` compares a newer archive with it (#24).
 SNAPSHOT_PATH = USER_DATA / "archive_snapshot.json"
+
+# The profile files, copied before a change of language (#55).
+BACKUPS_FOLDER = USER_DATA / "backups"
 
 # Real offers used to measure the reading of the AI, and every report (#32).
 PRIVATE_EVALUATION_FOLDER = USER_DATA / "evaluation"

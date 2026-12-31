@@ -95,7 +95,7 @@ Two files were reviewed and deliberately left out:
 
 ## Missing files and missing values
 
-- A missing file never stops the agent. The fields it would have filled are written as `[À COMPLÉTER]` in `profil.md`, so the user can complete them or choose not to show them.
+- A missing file never stops the agent. The fields it would have filled are written as `[INCOMPLETE]` in `profil.md`, so the user can complete them or choose not to show them.
 - How `profil.md` handles missing values, hidden values and the required minimum is defined in [`profil-structure.md`](profil-structure.md).
 
 ## Known data quality issues
@@ -132,7 +132,7 @@ Found in real exports. They are handled in two places.
 ```
 
 - The source uses the standard file name (`Positions.csv`, even if the archive holds `Positions_123456.csv`) and the column name of this document, even if the archive used an alias. It stays the same from one export to the next.
-- A missing or empty value is `null`. The init command writes it as `[À COMPLÉTER]` with `<!-- src: user -->`; a value with a source is written with `<!-- src: linkedin, <file> -->`.
+- A missing or empty value is `null`. The init command writes it as `[INCOMPLETE]` with `<!-- src: user -->`; a value with a source is written with `<!-- src: linkedin, <file> -->`.
 - The output only holds objects, lists, strings, booleans and `null`, so it can be saved as JSON.
 
 **Structure** (`V` is a value with its source):

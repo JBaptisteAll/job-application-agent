@@ -82,8 +82,8 @@
           "en": "Tracked sales indicators every week"
         },
         {
-          "fr": "Réduction du reporting manuel de [CHIFFRE ?] heures par semaine",
-          "en": "Cut manual reporting by [CHIFFRE ?] hours a week"
+          "fr": "Réduction du reporting manuel de [XX ?] heures par semaine",
+          "en": "Cut manual reporting by [XX ?] hours a week"
         }
       ]
     }

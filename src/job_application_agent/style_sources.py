@@ -41,6 +41,8 @@ from job_application_agent.init_profile import (
     find_latest_archive,
     write_json,
 )
+from job_application_agent.language import Text, tr, use_interface_language
+from job_application_agent.onboarding_answers import NO_STYLE
 from job_application_agent.paths import (
     ANSWERS_PATH,
     ARCHIVE_FOLDER,
@@ -48,7 +50,11 @@ from job_application_agent.paths import (
     STYLE_SOURCES_PATH,
 )
 
-NO_STYLE = "aucun"
+# Why a letter is left out.
+NOT_READ = Text("format non lu (PDF ou DOCX)", "format not read (PDF or DOCX only)")
+UNREADABLE = Text("fichier illisible", "unreadable file")
+NO_TEXT = Text("aucun texte (PDF scanné ?)", "no text (scanned PDF?)")
+
 USES_POSTS = {"posts", "les deux"}
 USES_LETTERS = {"lettres", "les deux"}
 
@@ -167,7 +173,7 @@ def select_letters(
         if path.suffix.lower() in LETTER_SUFFIXES:
             candidates.append(path)
         else:
-            skipped.append({"file": path.name, "reason": "format non lu (PDF ou DOCX)"})
+            skipped.append({"file": path.name, "reason": str(NOT_READ)})
     candidates.sort(key=lambda path: path.stat().st_mtime, reverse=True)
     for path in candidates:
         if len(letters) == limit:
@@ -182,11 +188,11 @@ def select_letters(
             KeyError,
             OSError,
         ):
-            skipped.append({"file": path.name, "reason": "fichier illisible"})
+            skipped.append({"file": path.name, "reason": str(UNREADABLE)})
             continue
         body, start = letter_body(remove_emojis_links_hashtags(clean_text(raw)))
         if not body:
-            skipped.append({"file": path.name, "reason": "aucun texte (PDF scanné ?)"})
+            skipped.append({"file": path.name, "reason": str(NO_TEXT)})
             continue
         letters.append({"file": path.name, "start": start, "text": body})
     return letters, skipped
@@ -221,21 +227,37 @@ def build_sources(
     if answer in USES_POSTS:
         posts, error = read_posts(archive)
         if error:
-            messages.append(f"Posts non lus : {error}")
+            messages.append(tr(f"Posts non lus : {error}", f"Posts not read: {error}"))
         elif not posts:
-            messages.append("Aucun post avec ton propre texte dans l'archive.")
+            messages.append(
+                tr(
+                    "Aucun post avec ton propre texte dans l'archive.",
+                    "No post with your own text in the archive.",
+                )
+            )
     if answer in USES_LETTERS:
         letters, skipped = select_letters(letters_folder)
         if not letters:
             messages.append(
-                f"Aucune lettre lue dans {letters_folder.as_posix()}/ : dépose-y "
-                "tes anciennes lettres (PDF ou DOCX)."
+                tr(
+                    f"Aucune lettre lue dans {letters_folder.as_posix()}/ : dépose-y "
+                    "tes anciennes lettres (PDF ou DOCX).",
+                    f"No letter read in {letters_folder.as_posix()}/: put your "
+                    "former letters there (PDF or DOCX).",
+                )
             )
         messages.extend(
-            f"Lettre ignorée : {item['file']} ({item['reason']})" for item in skipped
+            tr(
+                f"Lettre ignorée : {item['file']} ({item['reason']})",
+                f"Letter ignored: {item['file']} ({item['reason']})",
+            )
+            for item in skipped
         )
         messages.extend(
-            f"Corps non détecté, lettre gardée en entier : {letter['file']}"
+            tr(
+                f"Corps non détecté, lettre gardée en entier : {letter['file']}",
+                f"Body not found, whole letter kept: {letter['file']}",
+            )
             for letter in letters
             if letter["start"] == "none"
         )
@@ -255,26 +277,43 @@ def read_answer(path: Path = ANSWERS_PATH) -> str:
         answers = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise InitError(
-            f"Réponses introuvables : {path.as_posix()}. Lance d'abord /init-profil."
+            tr(
+                f"Réponses introuvables : {path.as_posix()}. Lance d'abord "
+                "/init-profil.",
+                f"Answers not found: {path.as_posix()}. Run /init-profil first.",
+            )
         ) from None
     except json.JSONDecodeError:
-        raise InitError(f"Réponses illisibles : {path.as_posix()}") from None
+        raise InitError(
+            tr(
+                f"Réponses illisibles : {path.as_posix()}",
+                f"Unreadable answers: {path.as_posix()}",
+            )
+        ) from None
     return answers.get("style_sources") or NO_STYLE
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command. Returns 1 only when the answers cannot be read."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="style-sources",
-        description="Prépare les posts et les lettres qui servent au portrait de "
-        "style (section 12 de profil.md). Ne bloque jamais.",
+        description=tr(
+            "Prépare les posts et les lettres qui servent au portrait de style "
+            "(section 12 de profil.md). Ne bloque jamais.",
+            "Prepares the posts and the letters used for the style portrait "
+            "(section 12 of profil.md). Never blocks.",
+        ),
     )
     parser.add_argument(
         "archive",
         nargs="?",
         type=Path,
-        help=f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
+        help=tr(
+            f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
+            f"path of the .zip (default: the most recent of {ARCHIVE_FOLDER}/)",
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -286,7 +325,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if answer == NO_STYLE:
         STYLE_SOURCES_PATH.unlink(missing_ok=True)
-        print("Style d'écriture : aucun portrait demandé (style professionnel neutre).")
+        print(
+            tr(
+                "Style d'écriture : aucun portrait demandé (style professionnel "
+                "neutre).",
+                "Writing style: no portrait asked (neutral professional style).",
+            )
+        )
         return 0
 
     data, messages = build_sources(answer, args.archive)
@@ -294,15 +339,24 @@ def main(argv: list[str] | None = None) -> int:
     for message in messages:
         print(message)
     if data["ready"]:
+        posts, letters = len(data["posts"]), len(data["letters"])
+        path = STYLE_SOURCES_PATH.as_posix()
         print(
-            f"Style d'écriture : {len(data['posts'])} post(s) et "
-            f"{len(data['letters'])} lettre(s) retenus. Écrit dans "
-            f"{STYLE_SOURCES_PATH.as_posix()}"
+            tr(
+                f"Style d'écriture : {posts} post(s) et {letters} lettre(s) "
+                f"retenus. Écrit dans {path}",
+                f"Writing style: {posts} post(s) and {letters} letter(s) kept. "
+                f"Written in {path}",
+            )
         )
     else:
         print(
-            "Style d'écriture : aucune source utilisable, pas de portrait pour "
-            "l'instant. Les lettres suivront un style professionnel neutre."
+            tr(
+                "Style d'écriture : aucune source utilisable, pas de portrait pour "
+                "l'instant. Les lettres suivront un style professionnel neutre.",
+                "Writing style: no usable source, so no portrait for now. The "
+                "letters will follow a neutral professional style.",
+            )
         )
     return 0
 

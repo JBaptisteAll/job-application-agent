@@ -26,6 +26,7 @@ from job_application_agent.scoring import load_grid
 
 __all__ = ["work"]  # The fixture of the other file: three work files.
 
+TITLE = NOTES_TITLE.fr
 REPORT = FOLDER / "analyse.md"
 
 
@@ -343,14 +344,14 @@ def test_an_analysis_made_before_has_a_report_too(work):
 
 def test_the_notes_are_kept_in_the_same_file(work, monkeypatch):
     main([])
-    text = REPORT.read_text(encoding="utf-8").split(NOTES_TITLE)[0]
+    text = REPORT.read_text(encoding="utf-8").split(TITLE)[0]
     # Some editors remove the spaces at the end of the file.
-    write(REPORT, f"{text}{NOTES_TITLE}\n\nVoir **Alex**.\n\n### Salaire\n\nÀ dire.")
+    write(REPORT, f"{text}{TITLE}\n\nVoir **Alex**.\n\n### Salaire\n\nÀ dire.")
     set_day(monkeypatch, 16)
     assert main([]) == 0
     assert main_decide([str(FOLDER), "apply"]) == 0
     assert section("Ta décision") == "**Postuler**, le 16 décembre 2026."
-    notes = REPORT.read_text(encoding="utf-8").split(NOTES_TITLE)[1]
+    notes = REPORT.read_text(encoding="utf-8").split(TITLE)[1]
     assert notes.strip() == "Voir **Alex**.\n\n### Salaire\n\nÀ dire."
     assert [path.name for path in FOLDER.glob("*.md")] == ["analyse.md"]
 
@@ -360,7 +361,7 @@ def test_the_notes_are_kept_in_the_same_file(work, monkeypatch):
     [
         ("# Data Analyst", "# Le poste de mes rêves"),
         # Without the title, nothing tells the notes from the report.
-        (NOTES_TITLE, "## Autre chose"),
+        (TITLE, "## Autre chose"),
     ],
 )
 def test_a_changed_report_is_never_replaced(work, old, new):
@@ -372,7 +373,7 @@ def test_a_changed_report_is_never_replaced(work, old, new):
     assert REPORT.read_text(encoding="utf-8") == before
     second = (FOLDER / "analyse_v2.md").read_text(encoding="utf-8")
     assert section("Ta décision", second).startswith("**Postuler**")
-    assert ("Voir Alex." in second) is (old != NOTES_TITLE)
+    assert ("Voir Alex." in second) is (old != TITLE)
     # The next change goes to the second file.
     assert main_decide([str(FOLDER), "discard"]) == 0
     assert "Écarter" in (FOLDER / "analyse_v2.md").read_text(encoding="utf-8")

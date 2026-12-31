@@ -15,14 +15,12 @@ run is then deleted, so that the next steps never use an outdated profile.
 
 A profile that is not reviewed, or that has values to complete, gives one line
 that never blocks (issue #107). `check-ready` gives the details. The points and
-sentences left out of every CV because of `[CHIFFRE ?]` are named (issue #127).
+sentences left out of every CV because of `[XX ?]` are named (issue #127).
 
 `--new-application` also clears the work files of the previous application, and
 `--resume <folder>` puts back those of an application already analysed (issue
 #130, see `work_files.py`). Without an option, these files never change: the
 user may correct their profile in the middle of an application.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
@@ -34,6 +32,12 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.contact import split_contact
 from job_application_agent.entries_reader import read_experiences, read_projects
+from job_application_agent.language import (
+    ENGLISH,
+    current_language,
+    tr,
+    use_interface_language,
+)
 from job_application_agent.paths import (
     CONTACT_PATH,
     EXPERIENCES_PATH,
@@ -90,39 +94,68 @@ def read_profile(root: Path = Path(".")) -> tuple[dict[str, Any], list[ReadWarni
 
 
 def counted(number: int, singular: str) -> str:
-    """`(2, "projet")` gives `"2 projets"`."""
+    """`(2, "projet")` gives `"2 projets"`, `(0, "skill")` gives `"0 skills"`."""
+    if current_language() == ENGLISH:
+        return f"{number} {singular}{'' if number == 1 else 's'}"
     return f"{number} {singular}{'s' if number > 1 else ''}"
 
 
 def left_out_message(left_out: list[ReadWarning]) -> str:
-    """What `[CHIFFRE ?]` keeps out of every CV, and what to do about it."""
-    lines = ["Écarté de tes CV, car il manque un chiffre :"]
+    """What `[XX ?]` keeps out of every CV, and what to do about it."""
+    lines = [
+        tr(
+            "Écarté de tes CV, car il manque un chiffre :",
+            "Left out of your CVs, because a figure is missing:",
+        )
+    ]
     lines += [f"- {warning}" for warning in left_out[:MAX_LEFT_OUT_SHOWN]]
     others = len(left_out) - MAX_LEFT_OUT_SHOWN
     if others > 0:
-        lines.append(f"- et {counted(others, 'autre')} : `uv run check-ready`")
-    lines.append("Mets le vrai chiffre, ou réécris la phrase sans lui.")
+        rest = counted(others, tr("autre", "other"))
+        lines.append(
+            tr(
+                f"- et {rest} : `uv run check-ready`",
+                f"- and {rest}: `uv run check-ready`",
+            )
+        )
+    lines.append(
+        tr(
+            "Mets le vrai chiffre, ou réécris la phrase sans lui.",
+            "Write the real figure, or rewrite the sentence without it.",
+        )
+    )
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="read-profile",
-        description="Lit profil.md, experiences.md et projets.md, et écrit "
-        f"{PROFILE_PATH.as_posix()} pour les étapes suivantes.",
+        description=tr(
+            "Lit profil.md, experiences.md et projets.md, et écrit "
+            f"{PROFILE_PATH.as_posix()} pour les étapes suivantes.",
+            "Reads profil.md, experiences.md and projets.md, and writes "
+            f"{PROFILE_PATH.as_posix()} for the next steps.",
+        ),
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--new-application",
         action="store_true",
-        help="vide aussi les fichiers de travail de la candidature précédente",
+        help=tr(
+            "vide aussi les fichiers de travail de la candidature précédente",
+            "also clears the work files of the former application",
+        ),
     )
     group.add_argument(
         "--resume",
-        metavar="DOSSIER",
-        help="reprend une candidature déjà analysée",
+        metavar=tr("DOSSIER", "FOLDER"),
+        help=tr(
+            "reprend une candidature déjà analysée",
+            "resumes an application already analyzed",
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -145,12 +178,15 @@ def main(argv: list[str] | None = None) -> int:
         path.write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-    print(
-        f"{PROFILE_PATH.as_posix()} écrit : "
-        f"{counted(len(profile['experiences']), 'expérience')}, "
-        f"{counted(len(profile['projects']), 'projet')}, "
-        f"{counted(len(profile['skills']), 'compétence')}."
+    counts = ", ".join(
+        [
+            counted(len(profile["experiences"]), tr("expérience", "position")),
+            counted(len(profile["projects"]), tr("projet", "project")),
+            counted(len(profile["skills"]), tr("compétence", "skill")),
+        ]
     )
+    path = PROFILE_PATH.as_posix()
+    print(tr(f"{path} écrit : {counts}.", f"{path} written: {counts}."))
     started = []
     if folder is not None:
         started = resume(folder)
@@ -161,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     skipped = [warning for warning in warnings if not warning.missing_figure]
     left_out = [warning for warning in warnings if warning.missing_figure]
     if skipped:
-        print("\nÀ vérifier dans tes fichiers :")
+        print(tr("\nÀ vérifier dans tes fichiers :", "\nTo check in your files:"))
         print("\n".join(f"- {warning}" for warning in skipped))
     if left_out:
         print(f"\n{left_out_message(left_out)}")

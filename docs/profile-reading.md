@@ -23,25 +23,31 @@ So the AI never reads what it wrote for another company. Before the files are cl
 1. **The user's version is the only one.** What the user corrected, added or deleted is what the next steps see.
 2. **Nothing hidden or missing gets through.** No placeholder, hidden value or hidden entry is ever in the result.
 3. **Guide, never block.** A line that is not understood is skipped and listed, with its file and line number. `reviewed: false` never stops the reading: when a file is not reviewed, or has values to complete, the command ends with one line that says so, and `uv run check-ready` gives the details.
-4. **One source for the labels.** The French labels are those of `write-profile` (`LABELS_FR`). The result uses their fixed English keys.
+4. **One source for the labels.** The labels, in French and in English, are those of `write-profile` (`labels.py`). The result uses their fixed English keys.
 
 ## What is left out
 
 | In the files | In the result |
 | --- | --- |
 | `<!-- src: ... -->` and any other comment | Removed |
-| `[À COMPLÉTER]`, `[NE PAS AFFICHER]`, `aucun`, or an empty value | `null`, or left out of a list |
+| `[INCOMPLETE]`, `[INVISIBLE]`, `N/A`, or an empty value | `null`, or left out of a list |
 | A short value that holds a placeholder among other words | `null` |
-| `[NE PAS AFFICHER]` in a long text | The whole text is `null`, even if the former text is still below |
-| `[CHIFFRE ?]` in a bullet point, in French or in English | The point is left out in both languages |
-| `[CHIFFRE ?]` or `[À COMPLÉTER]` in a long text (project summary, strengths, description…) | Only its sentence is left out |
-| `Afficher : non` | The experience or project is left out |
-| `À ne pas citer : CTO ; budget` | Kept apart in `do_not_cite`, so that no document holds these details |
-| `[NE PAS AFFICHER]` as the name of a skill, certification, language, miscellaneous item, school, organization, company or project | The whole row or entry is left out |
+| `[INVISIBLE]` in a long text | The whole text is `null`, even if the former text is still below |
+| `[XX ?]` in a bullet point, in French or in English | The point is left out in both languages |
+| `[XX ?]` or `[INCOMPLETE]` in a long text (project summary, strengths, description…) | Only its sentence is left out |
+| `Visible : non` | The experience or project is left out |
+| `Exclusions : CTO ; budget` | Kept apart in `do_not_cite`, so that no document holds these details |
+| `[INVISIBLE]` as the name of a skill, certification, language, miscellaneous item, school, organization, company or project | The whole row or entry is left out |
 
-Whatever `[CHIFFRE ?]` leaves out of `experiences.md` and `projets.md` is named each time: `read-profile` ends with « Écarté de tes CV, car il manque un chiffre », then the file, the line and the text, for 5 of them at most. A point written in both languages is listed once. Each one needs the real figure, or a sentence without it. These figures are not counted a second time among the values to complete.
+Whatever `[XX ?]` leaves out of `experiences.md` and `projets.md` is named each time: `read-profile` ends with « Écarté de tes CV, car il manque un chiffre », then the file, the line and the text, for 5 of them at most. A point written in both languages is listed once. Each one needs the real figure, or a sentence without it. These figures are not counted a second time among the values to complete.
 
-Placeholders are recognised without their accents or capital letters, and without their brackets when they are the whole value. An answer to `Afficher` that is neither `oui` nor `non` hides the entry, with a warning: nothing the user meant to hide is ever shown.
+The marks are the same words in French and in English, so there is only one to know (#55). The former French ones (`[À COMPLÉTER]`, `[NE PAS AFFICHER]`, `[CHIFFRE ?]`, `aucun`, `Afficher`, `À ne pas citer`) are still read: a profile written before keeps working, and what it hides stays hidden. Marks are recognised without their accents or capital letters. Without brackets, `INCOMPLETE` and `INVISIBLE` count only in capitals and as the whole value, since « Invisible » may be the name of a company. `[XX]` and `[XX %]` count as `[XX ?]`.
+
+Labels, `oui` and `yes`, and the fixed choices are read in both languages. `profile.json` always holds the French value of a choice (`hybride`, `CDI`, `présent`), so the next steps, the score included, never depend on the language of the files.
+
+An `Exclusions` line inside the full text of an entry is read as plain text, with a warning, because LinkedIn may use the same word: it must be placed below `Visible`.
+
+ An answer to `Visible` that is neither `oui`, `yes`, `non` nor `no` hides the entry, with a warning: nothing the user meant to hide is ever shown.
 
 ## What the user can change
 
@@ -74,7 +80,7 @@ Every key is always there: a missing value is `null`, a missing list is `[]`. Da
 | Key | Content |
 | --- | --- |
 | `front_matter` | One object per file (`profil`, `experiences`, `projects`): `schema_version`, `interface_language`, `archive_date`, `generated_on`, `reviewed` |
-| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url`, and `hidden_links`: the list of these three links marked `[NE PAS AFFICHER]`, so that a choice of the user is not taken for a missing value (#123) |
+| `identity` | `first_name`, `last_name`, `title_fr`, `title_en`, `linkedin_url`, `portfolio`, `github_url`, and `hidden_links`: the list of these three links marked `[INVISIBLE]`, so that a choice of the user is not taken for a missing value (#123) |
 | `search` | `target_roles` and `contract_types` (lists), `remote`, `availability`, `long_term_ambition`, `not_wanted`, `search_zones` (list of `zone`, `cv_location`) |
 | `positioning` | `summary`, `strengths_fr`, `strengths_en` |
 | `education` | List of `school`, `degree`, `field`, `start`, `end`, `details` |

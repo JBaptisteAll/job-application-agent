@@ -14,8 +14,8 @@ this module writes every line of the file, as defined in
 
 Rules applied by the code:
 
-- a missing value becomes `[À COMPLÉTER]`, an optional detail `aucun`;
-- an empty end date of a volunteering entry becomes `présent`;
+- a missing value becomes `[INCOMPLETE]`, an optional detail `N/A`;
+- an empty end date of a volunteering entry becomes `présent` or `present`;
 - every value is followed by a comment giving its source
   (`linkedin, <file>`, `user` or `ai`);
 - a skill named in an experience or project text but absent from
@@ -23,19 +23,30 @@ Rules applied by the code:
   entries where it was found (issue #75, `found_skills.py`);
 - the file starts with `reviewed: false`.
 
-Labels are in French for now. Each field has a fixed English key, mapped to
-its label in `LABELS_FR`, so English labels can be added later (#55).
+The labels follow the interface language: each field has a fixed English key,
+mapped to its French and English labels in `labels.py` (#55).
 """
 
 from typing import Any
 
 from job_application_agent.found_skills import sort_found_skills
+from job_application_agent.labels import (
+    PRESENT_TEXT,
+    choice_name,
+    colon,
+    label,
+    yes_no,
+)
+from job_application_agent.language import (
+    ENGLISH,
+    FRENCH,
+    Text,
+    as_language,
+    tr,
+)
+from job_application_agent.markers import NONE, TO_COMPLETE, is_none
 
 SCHEMA_VERSION = 1
-
-TO_COMPLETE = "[À COMPLÉTER]"
-NONE = "aucun"
-PRESENT = "présent"
 
 # LinkedIn proficiency levels (Languages.csv) -> the usual words of a CV, in
 # French and in English (issue #122).
@@ -52,107 +63,39 @@ NATIVE_LEVEL = "native or bilingual proficiency"
 NATIVE = ("Langue maternelle", "Native")
 BILINGUAL = ("Bilingue", "Bilingual")
 
-# LinkedIn volunteering causes (Volunteering.csv) -> French label. An unknown
+# LinkedIn volunteering causes (Volunteering.csv) -> their label. An unknown
 # cause is written as it is, so nothing is lost.
-CAUSES_FR = {
-    "animalwelfare": "Protection animale",
-    "artsandculture": "Arts et culture",
-    "childrenandyouth": "Enfance et jeunesse",
-    "civilrights": "Droits civiques",
-    "disasterandhumanitarianrelief": "Aide humanitaire",
-    "economicempowerment": "Autonomie économique",
-    "education": "Éducation",
-    "environment": "Environnement",
-    "health": "Santé",
-    "humanrights": "Droits humains",
-    "politics": "Politique",
-    "povertyalleviation": "Lutte contre la pauvreté",
-    "scienceandtechnology": "Sciences et technologies",
-    "socialservices": "Services sociaux",
+CAUSES = {
+    "animalwelfare": Text("Protection animale", "Animal welfare"),
+    "artsandculture": Text("Arts et culture", "Arts and culture"),
+    "childrenandyouth": Text("Enfance et jeunesse", "Children and youth"),
+    "civilrights": Text("Droits civiques", "Civil rights"),
+    "disasterandhumanitarianrelief": Text(
+        "Aide humanitaire", "Disaster and humanitarian relief"
+    ),
+    "economicempowerment": Text("Autonomie économique", "Economic empowerment"),
+    "education": Text("Éducation", "Education"),
+    "environment": Text("Environnement", "Environment"),
+    "health": Text("Santé", "Health"),
+    "humanrights": Text("Droits humains", "Human rights"),
+    "politics": Text("Politique", "Politics"),
+    "povertyalleviation": Text("Lutte contre la pauvreté", "Poverty alleviation"),
+    "scienceandtechnology": Text("Sciences et technologies", "Science and technology"),
+    "socialservices": Text("Services sociaux", "Social services"),
 }
 
 SRC_USER = "<!-- src: user -->"
 SRC_AI = "<!-- src: ai -->"
 
-LABELS_FR = {
-    # Section titles
-    "identity": "1. Identité et contact",
-    "search": "2. Recherche",
-    "search_zones": "Zones de recherche",
-    "positioning": "3. Positionnement",
-    "experiences": "4. Expériences",
-    "education": "5. Formation",
-    "skills": "6. Compétences",
-    "certifications": "7. Certifications",
-    "projects": "8. Projets",
-    "languages": "9. Langues",
-    "volunteering": "10. Bénévolat",
-    "references": "11. Références",
-    "style": "12. Style d'écriture",
-    "misc": "13. Divers",
-    # Section 1
-    "first_name": "Prénom",
-    "last_name": "Nom",
-    "title_fr": "Titre (FR)",
-    "title_en": "Titre (EN)",
-    "email": "Email",
-    "phone": "Téléphone",
-    "linkedin_url": "LinkedIn",
-    "portfolio": "Portfolio",
-    "github_url": "GitHub",
-    # Section 2
-    "target_roles": "Postes visés",
-    "contract_types": "Type de contrat",
-    "remote": "Télétravail",
-    "availability": "Disponibilité",
-    "long_term_ambition": "Ambition à long terme",
-    "not_wanted": "Ce que je ne veux pas",
-    "zone": "Zone",
-    "cv_location": "Localisation (CV)",
-    # Section 3
-    "summary": "Résumé LinkedIn",
-    "strengths_fr": "Points forts (FR)",
-    "strengths_en": "Points forts (EN)",
-    # Sections 5, 7, 9 and 10
-    "school": "École",
-    "degree": "Diplôme",
-    "field": "Domaine",
-    "start": "Début",
-    "end": "Fin",
-    "details": "Détails",
-    "skill_fr": "Compétence (FR)",
-    "skill_en": "Compétence (EN)",
-    "featured": "Mise en avant",
-    "certification": "Nom",
-    "authority": "Organisme",
-    "certification_date": "Date",
-    "url": "Lien",
-    "language": "Langue",
-    "proficiency_fr": "Niveau (FR)",
-    "proficiency_en": "Niveau (EN)",
-    "organization": "Organisme",
-    "role": "Rôle",
-    "cause": "Cause",
-    "description": "Description",
-    # Sections 11 to 13
-    "references_on_request": "Références sur demande",
-    "style_sources": "Sources",
-    "style_portrait": "Portrait",
-    "misc_type": "Type",
-    "text_fr": "Texte (FR)",
-    "text_en": "Texte (EN)",
-    "yes": "oui",
-    "no": "non",
-}
-
-ABOUT_FR = """\
+ABOUT = Text(
+    """\
 > **À propos de ce fichier**
 >
 > `profil.md` est la **source unique** de toutes tes candidatures : chaque CV et chaque lettre de motivation est généré à partir de ce fichier. Pour corriger une information (email, intitulé de poste, compétence…), corrige-la **ici**, jamais dans un CV ou une lettre déjà générés : la correction s'appliquera à tous les documents suivants.
 >
 > **Ce qu'il faut faire**
-> - Remplace chaque `[À COMPLÉTER]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
-> - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[NE PAS AFFICHER]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
+> - Remplace chaque `[INCOMPLETE]` : tant qu'une valeur est vide, elle n'apparaît sur aucun document.
+> - Tu ne veux pas afficher une information (téléphone, projets…) ? Remplace sa valeur par `[INVISIBLE]` : elle n'apparaîtra sur aucun document. Seuls ton prénom, ton nom et au moins un moyen de contact (email, téléphone ou LinkedIn) sont obligatoires.
 > - Relis les textes en français **et** en anglais.
 > - Tes expériences et tes projets sont dans `experiences.md` et `projets.md` : relis-les aussi.
 > - Quand tout est bon, passe `reviewed: false` à `reviewed: true`, tout en haut du fichier.
@@ -163,7 +106,27 @@ ABOUT_FR = """\
 > - `src: user` : saisie par toi ;
 > - `src: ai` : texte rédigé ou traduit par l'IA, à relire avec attention.
 >
-> Ils permettent à l'agent de savoir d'où vient chaque valeur. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur. Quand tu apportes une archive LinkedIn plus récente avec `/update-profil`, aucune de tes lignes n'est modifiée : les nouveautés sont ajoutées et les changements te sont listés dans un rapport."""
+> Ils permettent à l'agent de savoir d'où vient chaque valeur. **Ne les supprime pas.** Tu n'as pas besoin de les modifier quand tu corriges une valeur. Quand tu apportes une archive LinkedIn plus récente avec `/update-profil`, aucune de tes lignes n'est modifiée : les nouveautés sont ajoutées et les changements te sont listés dans un rapport.""",
+    """\
+> **About this file**
+>
+> `profil.md` is the **single source** of all your applications: every CV and every cover letter is generated from this file. To correct something (email, job title, skill…), correct it **here**, never in a CV or a letter already generated: the correction will apply to every later document.
+>
+> **What to do**
+> - Replace each `[INCOMPLETE]`: as long as a value is empty, it appears in no document.
+> - Do you want to hide something (phone, projects…)? Replace its value with `[INVISIBLE]`: it will appear in no document. Only your first name, your last name and at least one way to contact you (email, phone or LinkedIn) are required.
+> - Check the texts in French **and** in English.
+> - Your experience and your projects are in `experiences.md` and `projets.md`: check them too.
+> - When everything is right, change `reviewed: false` to `reviewed: true`, at the very top of the file.
+>
+> **The `<!-- src: ... -->` comments**
+> They are invisible in the preview of the file and say where each piece of information comes from:
+> - `src: linkedin`: read in your LinkedIn archive (with the name of the source file);
+> - `src: user`: entered by you;
+> - `src: ai`: written or translated by the AI, to check carefully.
+>
+> They tell the agent where each value comes from. **Do not delete them.** You do not need to change them when you correct a value. When you bring a newer LinkedIn archive with `/update-profil`, none of your lines is changed: what is new is added, and the changes are listed for you in a report.""",
+)
 
 
 # --- Small helpers ------------------------------------------------------------
@@ -192,6 +155,13 @@ def joined(answer: Any) -> str:
     return or_placeholder(answer)
 
 
+def chosen(key: str, answer: Any) -> str:
+    """An answer with fixed choices, in the interface language."""
+    if isinstance(answer, list):
+        return joined([choice_name(key, item) for item in answer])
+    return choice_name(key, or_placeholder(answer))
+
+
 def cell(text: Any, placeholder: str = TO_COMPLETE) -> str:
     """A table cell: one line, with `|` escaped so the table still renders."""
     value = or_placeholder(text, placeholder)
@@ -200,7 +170,7 @@ def cell(text: Any, placeholder: str = TO_COMPLETE) -> str:
 
 def line(key: str, text: Any, source: str, placeholder: str = TO_COMPLETE) -> str:
     """One `- Label : value <!-- src -->` line."""
-    return f"- {LABELS_FR[key]} : {or_placeholder(text, placeholder)} {source}"
+    return f"- {label(key)}{colon()}{or_placeholder(text, placeholder)} {source}"
 
 
 def row(cells: list[str], source: str) -> str:
@@ -210,7 +180,7 @@ def row(cells: list[str], source: str) -> str:
 
 
 def header(keys: list[str]) -> list[str]:
-    labels = [LABELS_FR[key] for key in keys]
+    labels = [label(key) for key in keys]
     return [
         "| " + " | ".join(labels) + " |",
         "| " + " | ".join("---" for _ in labels) + " |",
@@ -219,7 +189,7 @@ def header(keys: list[str]) -> list[str]:
 
 def block(key: str, text: Any, source: str, level: str = "###") -> list[str]:
     """A block of text, introduced by a title that carries the source."""
-    return [f"{level} {LABELS_FR[key]} {source}", "", or_placeholder(text)]
+    return [f"{level} {label(key)} {source}", "", or_placeholder(text)]
 
 
 # --- Sections -----------------------------------------------------------------
@@ -228,13 +198,13 @@ def block(key: str, text: Any, source: str, level: str = "###") -> list[str]:
 def front_matter(
     profile: dict[str, Any], answers: dict[str, Any], generated_on: str
 ) -> list[str]:
-    # An unknown archive date is written `null`: `[À COMPLÉTER]` would be
+    # An unknown archive date is written `null`: `[INCOMPLETE]` would be
     # read as a list by YAML.
     archive_date = profile.get("archive_date") or "null"
     return [
         "---",
         f"schema_version: {SCHEMA_VERSION}",
-        f"interface_language: {answers.get('interface_language', 'fr')}",
+        f"interface_language: {as_language(answers.get('interface_language')) or FRENCH}",
         f"archive_date: {archive_date}",
         f"generated_on: {generated_on}",
         "reviewed: false",
@@ -243,7 +213,7 @@ def front_matter(
 
 
 def portfolio(identity: dict[str, Any]) -> tuple[str, str]:
-    """The portfolio link of `Websites`, or `[À COMPLÉTER]`."""
+    """The portfolio link of `Websites`, or `[INCOMPLETE]`."""
     for site in identity.get("websites", []):
         if (site["label"]["value"] or "").strip().upper() == "PORTFOLIO":
             return or_placeholder(site["url"]["value"]), src_of(site["url"])
@@ -251,7 +221,7 @@ def portfolio(identity: dict[str, Any]) -> tuple[str, str]:
 
 
 def phone(identity: dict[str, Any]) -> tuple[str, str]:
-    """The first phone number, duplicates removed, or `[À COMPLÉTER]`."""
+    """The first phone number, duplicates removed, or `[INCOMPLETE]`."""
     numbers = [item for item in identity.get("phones", []) if item["value"]]
     if not numbers:
         return TO_COMPLETE, SRC_USER
@@ -265,7 +235,7 @@ def identity_section(
     phone_value, phone_source = phone(identity)
     portfolio_value, portfolio_source = portfolio(identity)
     return [
-        f"## {LABELS_FR['identity']}",
+        f"## {label('identity')}",
         "",
         line(
             "first_name",
@@ -286,13 +256,16 @@ def identity_section(
 
 
 def search_section(answers: dict[str, Any]) -> list[str]:
-    lines = [f"## {LABELS_FR['search']}", ""]
-    for key in ["target_roles", "contract_types", "remote", "availability"]:
-        lines.append(line(key, joined(answers.get(key)), SRC_USER))
+    lines = [f"## {label('search')}", ""]
+    lines.append(line("target_roles", joined(answers.get("target_roles")), SRC_USER))
+    for key in ["contract_types", "remote", "availability"]:
+        lines.append(line(key, chosen(key, answers.get(key)), SRC_USER))
     for key in ["long_term_ambition", "not_wanted"]:
-        lines.append(line(key, answers.get(key), SRC_USER, placeholder=NONE))
+        answer = answers.get(key)
+        answer = None if isinstance(answer, str) and is_none(answer) else answer
+        lines.append(line(key, answer, SRC_USER, placeholder=NONE))
 
-    lines += ["", f"### {LABELS_FR['search_zones']}", ""]
+    lines += ["", f"### {label('search_zones')}", ""]
     lines += header(["zone", "cv_location"])
     zones = answers.get("search_zones")
     if not isinstance(zones, list) or not zones:
@@ -305,7 +278,7 @@ def search_section(answers: dict[str, Any]) -> list[str]:
 def positioning_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
     summary = profile["summary"]
     return [
-        f"## {LABELS_FR['positioning']}",
+        f"## {label('positioning')}",
         "",
         *block("summary", summary["value"], src_of(summary)),
         "",
@@ -315,13 +288,19 @@ def positioning_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str
     ]
 
 
+def see_file(file_name: str) -> str:
+    return tr(
+        f"Voir [`{file_name}`]({file_name}).", f"See [`{file_name}`]({file_name})."
+    )
+
+
 def reference_section(key: str, file_name: str) -> list[str]:
     """Sections 4 and 8: a single line pointing to the companion file."""
-    return [f"## {LABELS_FR[key]}", "", f"Voir [`{file_name}`]({file_name})."]
+    return [f"## {label(key)}", "", see_file(file_name)]
 
 
 def education_section(profile: dict[str, Any], answers: dict[str, Any]) -> list[str]:
-    lines = [f"## {LABELS_FR['education']}"]
+    lines = [f"## {label('education')}"]
     fields = {
         entry["school"]: entry["field"]
         for entry in answers.get("education_fields") or []
@@ -358,7 +337,7 @@ def skills_rows(profile: dict[str, Any], ai: dict[str, Any]) -> list[dict[str, A
     whether to feature it on a CV given the target roles. It
     only chooses names that exist in the archive: an invented name is
     ignored. A skill it merged into another one is not repeated, and a skill
-    it forgot is still written, under its archive name, with `[À COMPLÉTER]`
+    it forgot is still written, under its archive name, with `[INCOMPLETE]`
     for the English name. Rows keep the order of
     `Skills.csv`.
     """
@@ -389,7 +368,10 @@ def skills_rows(profile: dict[str, Any], ai: dict[str, Any]) -> list[dict[str, A
 
 def src_found(found_in: list[str]) -> str:
     """The source of a skill found in experience or project texts (#75)."""
-    return f"<!-- src: ai, trouvée dans {', '.join(found_in)} -->"
+    where = ", ".join(found_in)
+    return tr(
+        f"<!-- src: ai, trouvée dans {where} -->", f"<!-- src: ai, found in {where} -->"
+    )
 
 
 def skills_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
@@ -398,14 +380,14 @@ def skills_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
     A found skill is never featured: the user changes `non` into `oui` if
     they want it on every CV.
     """
-    lines = [f"## {LABELS_FR['skills']}", ""]
+    lines = [f"## {label('skills')}", ""]
     skills = skills_rows(profile, ai)
     found = sort_found_skills(profile, ai).kept
     if not skills and not found:
         return [*lines, NONE]
     lines += header(["skill_fr", "skill_en", "featured"])
     for skill in skills:
-        featured = LABELS_FR["yes"] if skill["featured"] else LABELS_FR["no"]
+        featured = yes_no(skill["featured"])
         cells = [
             cell(skill["name_fr"]),
             cell(skill["name_en"]),
@@ -413,13 +395,13 @@ def skills_section(profile: dict[str, Any], ai: dict[str, Any]) -> list[str]:
         ]
         lines.append(row(cells, src_linkedin("Skills.csv")))
     for skill in found:
-        cells = [cell(skill["name_fr"]), cell(skill["name_en"]), LABELS_FR["no"]]
+        cells = [cell(skill["name_fr"]), cell(skill["name_en"]), yes_no(False)]
         lines.append(row(cells, src_found(skill["found_in"])))
     return lines
 
 
 def certifications_section(profile: dict[str, Any]) -> list[str]:
-    lines = [f"## {LABELS_FR['certifications']}", ""]
+    lines = [f"## {label('certifications')}", ""]
     if not profile["certifications"]:
         return [*lines, NONE]
     lines += header(["certification", "authority", "certification_date", "url"])
@@ -434,12 +416,12 @@ def certifications_section(profile: dict[str, Any]) -> list[str]:
     return lines
 
 
-def cause_fr(cause: str | None) -> str | None:
-    """The French label of a LinkedIn cause, or the cause as it is."""
+def cause_label(cause: str | None) -> str | None:
+    """The label of a LinkedIn cause, or the cause as it is."""
     if cause is None:
         return None
     key = cause.replace(" ", "").replace("_", "").lower()
-    return CAUSES_FR.get(key, cause)
+    return str(CAUSES.get(key, cause))
 
 
 def proficiency_labels(level: str | None, natives: int) -> tuple[str | None, ...]:
@@ -456,7 +438,7 @@ def proficiency_labels(level: str | None, natives: int) -> tuple[str | None, ...
 
 def languages_section(profile: dict[str, Any]) -> list[str]:
     """Section 9. The level is written by code, not by the AI."""
-    lines = [f"## {LABELS_FR['languages']}", ""]
+    lines = [f"## {label('languages')}", ""]
     if not profile["languages"]:
         return [*lines, NONE]
     lines += header(["language", "proficiency_fr", "proficiency_en"])
@@ -470,7 +452,7 @@ def languages_section(profile: dict[str, Any]) -> list[str]:
 
 
 def volunteering_section(profile: dict[str, Any]) -> list[str]:
-    lines = [f"## {LABELS_FR['volunteering']}"]
+    lines = [f"## {label('volunteering')}"]
     if not profile["volunteering"]:
         return [*lines, "", NONE]
     for item in profile["volunteering"]:
@@ -481,9 +463,11 @@ def volunteering_section(profile: dict[str, Any]) -> list[str]:
             "",
             line("organization", item["organization"]["value"], source),
             line("role", item["role"]["value"], source),
-            line("cause", cause_fr(item["cause"]["value"]), source, placeholder=NONE),
+            line(
+                "cause", cause_label(item["cause"]["value"]), source, placeholder=NONE
+            ),
             line("start", item["start"]["value"], source),
-            line("end", item["end"]["value"], source, placeholder=PRESENT),
+            line("end", item["end"]["value"], source, placeholder=str(PRESENT_TEXT)),
             line("description", item["description"]["value"], source, placeholder=NONE),
         ]
     return lines
@@ -491,38 +475,48 @@ def volunteering_section(profile: dict[str, Any]) -> list[str]:
 
 def references_section(profile: dict[str, Any]) -> list[str]:
     item = profile["references_on_request"]
-    answer = LABELS_FR["yes"] if item["value"] else LABELS_FR["no"]
+    answer = yes_no(item["value"])
     return [
-        f"## {LABELS_FR['references']}",
+        f"## {label('references')}",
         "",
         line("references_on_request", answer, src_of(item)),
     ]
 
 
 def style_section(answers: dict[str, Any], ai: dict[str, Any]) -> list[str]:
-    """Section 12, left out when the user answered `aucun`."""
+    """Section 12, left out when the user wants no portrait."""
     sources = answers.get("style_sources")
-    if sources in (None, NONE):
+    if sources is None or is_none(sources):
         return []
     return [
-        f"## {LABELS_FR['style']}",
+        f"## {label('style')}",
         "",
-        line("style_sources", sources, SRC_USER),
+        line("style_sources", choice_name("style_sources", sources), SRC_USER),
         "",
         *block("style_portrait", ai.get("style_portrait"), SRC_AI),
     ]
 
 
 def misc_section(answers: dict[str, Any], ai: dict[str, Any]) -> list[str]:
-    lines = [f"## {LABELS_FR['misc']}", ""]
+    """Section 13. The user gave each item in the interface language, and the
+    AI translated it into the other one."""
+    lines = [f"## {label('misc')}", ""]
     items = answers.get("misc")
     if not isinstance(items, list) or not items:
         return [*lines, NONE]
-    translations = ai.get("misc_en") or []
+
+    def version(index: int, language: str) -> str | None:
+        translations = ai.get(f"misc_{language}") or []
+        translated = translations[index] if index < len(translations) else None
+        return items[index].get(f"text_{language}") or translated
+
     lines += header(["misc_type", "text_fr", "text_en"])
     for index, item in enumerate(items):
-        text_en = translations[index] if index < len(translations) else None
-        cells = [cell(item["type"]), cell(item["text_fr"]), cell(text_en)]
+        cells = [
+            cell(choice_name("misc_type", item["type"])),
+            cell(version(index, FRENCH)),
+            cell(version(index, ENGLISH)),
+        ]
         lines.append(row(cells, SRC_AI))
     return lines
 
@@ -539,7 +533,7 @@ def render_profil(
     """Return the full text of `profil.md`. Nothing is written to disk."""
     sections = [
         front_matter(profile, answers, generated_on),
-        [ABOUT_FR],
+        [str(ABOUT)],
         identity_section(profile, answers, ai),
         search_section(answers),
         positioning_section(profile, ai),

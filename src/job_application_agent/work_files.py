@@ -20,6 +20,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from job_application_agent.language import tr
 from job_application_agent.paths import (
     ANALYSIS_NAME,
     APPLICATION_TEXTS_PATH,
@@ -89,7 +90,12 @@ def start_new() -> list[str]:
         path.unlink(missing_ok=True)
     if draft is None:
         return []
-    return [f"Brouillon de la candidature précédente gardé : {draft.as_posix()}"]
+    return [
+        tr(
+            f"Brouillon de la candidature précédente gardé : {draft.as_posix()}",
+            f"Draft of the former application kept: {draft.as_posix()}",
+        )
+    ]
 
 
 def find_application(given: str) -> Path:
@@ -98,8 +104,12 @@ def find_application(given: str) -> Path:
         if is_application(folder):
             return APPLICATIONS_FOLDER / folder.resolve().name
     raise ResumeError(
-        f"Aucune analyse dans {given}. Donne un dossier de "
-        f"{APPLICATIONS_FOLDER.as_posix()}/."
+        tr(
+            f"Aucune analyse dans {given}. Donne un dossier de "
+            f"{APPLICATIONS_FOLDER.as_posix()}/.",
+            f"No analysis in {given}. Give a folder of "
+            f"{APPLICATIONS_FOLDER.as_posix()}/.",
+        )
     )
 
 
@@ -114,16 +124,31 @@ def resume(folder: Path) -> list[str]:
         OFFER_FACTS_PATH.write_text(
             json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-    shown.append(f"Candidature reprise : {folder.as_posix()}")
+    shown.append(
+        tr(
+            f"Candidature reprise : {folder.as_posix()}",
+            f"Application resumed: {folder.as_posix()}",
+        )
+    )
     texts = max(
         saved_texts(folder), key=lambda path: path.stat().st_mtime_ns, default=None
     )
     if texts is None:
-        shown.append("Textes : aucun")
+        shown.append(tr("Textes : aucun", "Texts: none"))
         return shown
     shutil.copyfile(texts, APPLICATION_TEXTS_PATH)
     if texts.name == TEXTS_NAME:
-        shown.append("Textes : dernière version des documents")
+        shown.append(
+            tr(
+                "Textes : dernière version des documents",
+                "Texts: last version of the documents",
+            )
+        )
     else:
-        shown.append("Textes : brouillon, pas encore transformé en documents")
+        shown.append(
+            tr(
+                "Textes : brouillon, pas encore transformé en documents",
+                "Texts: draft, not turned into documents yet",
+            )
+        )
     return shown

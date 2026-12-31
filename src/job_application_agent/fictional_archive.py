@@ -11,7 +11,8 @@ profile files, so the command stops when `user_data/` already holds a profile or
 another export: the data of a real user is never mixed with the fictional one.
 `uv run fictional-archive <folder>` creates the `.zip` in another folder.
 
-No AI is called here. Messages are in French for now (see #55).
+No AI is called here. A tool to develop the project, not for its
+users: its messages stay in French.
 """
 
 import argparse

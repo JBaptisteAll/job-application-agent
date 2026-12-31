@@ -38,8 +38,6 @@ Two facts stop the analysis (`stop`): the offer is closed to external
 candidates, or it forbids applications written with an AI. Everything else
 that could be a problem is an alert, with no effect on the score: the user
 decides.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import json
@@ -48,6 +46,8 @@ from typing import Any
 
 from job_application_agent.fact_checks import invented_numbers
 from job_application_agent.found_skills import mentions
+from job_application_agent.labels import choice_name
+from job_application_agent.language import Text, tr
 from job_application_agent.offer_proofs import (
     degree_problem,
     forgotten,
@@ -59,8 +59,14 @@ from job_application_agent.profile_reader import normalized
 from job_application_agent.scoring import LEVELS, SIGNALS, profile_skills
 
 STOP_REASONS = {
-    "internal_only": "l'offre est réservée aux personnes déjà dans l'entreprise",
-    "ai_forbidden": "l'offre interdit les candidatures rédigées avec une IA",
+    "internal_only": Text(
+        "l'offre est réservée aux personnes déjà dans l'entreprise",
+        "the offer is only open to people already in the company",
+    ),
+    "ai_forbidden": Text(
+        "l'offre interdit les candidatures rédigées avec une IA",
+        "the offer forbids applications written with an AI",
+    ),
 }
 ANY_REMOTE = "indifférent"
 REMOTE_POLICIES = [choice for choice in REMOTE_CHOICES if choice != ANY_REMOTE]
@@ -106,6 +112,10 @@ QUOTES = [
 ]
 
 
+def or_null(optional: bool) -> str:
+    return tr(", ou null", ", or null") if optional else ""
+
+
 class Checker:
     """Collects every problem, located by its place in the facts."""
 
@@ -115,25 +125,25 @@ class Checker:
         self.problems: list[str] = []
 
     def add(self, place: str, message: str) -> None:
-        self.problems.append(f"{place} : {message}")
+        self.problems.append(tr(f"{place} : {message}", f"{place}: {message}"))
 
     def keys(self, value: Any, place: str, expected: list[str]) -> bool:
         """`value` is an object that holds the `expected` keys and no other."""
         if not isinstance(value, dict):
-            self.add(place, "objet attendu")
+            self.add(place, tr("objet attendu", "object expected"))
             return False
         for key in expected:
             if key not in value:
-                self.add(place, f"il manque « {key} »")
+                self.add(place, tr(f"il manque « {key} »", f'"{key}" is missing'))
         for key in value:
             if key not in expected:
-                self.add(place, f"clé inconnue « {key} »")
+                self.add(place, tr(f"clé inconnue « {key} »", f'unknown key "{key}"'))
         return all(key in value for key in expected)
 
     def items(self, value: Any, place: str, expected: list[str]) -> list[tuple]:
         """The well-formed objects of a list, each with its place."""
         if not isinstance(value, list):
-            self.add(place, "liste attendue")
+            self.add(place, tr("liste attendue", "list expected"))
             return []
         places = [(f"{place}[{n}]", item) for n, item in enumerate(value, start=1)]
         return [pair for pair in places if self.keys(pair[1], pair[0], expected)]
@@ -144,7 +154,7 @@ class Checker:
             return False
         if isinstance(value, str) and value.strip():
             return True
-        self.add(place, "texte attendu" + (", ou null" if optional else ""))
+        self.add(place, tr("texte attendu", "text expected") + or_null(optional))
         return False
 
     def choice(
@@ -152,17 +162,29 @@ class Checker:
     ) -> None:
         if (value is None and optional) or value in choices:
             return
-        expected = ", ".join(choices) + (", ou null" if optional else "")
-        self.add(place, f"valeur inconnue « {value} » (attendu : {expected})")
+        expected = ", ".join(choices) + or_null(optional)
+        self.add(
+            place,
+            tr(
+                f"valeur inconnue « {value} » (attendu : {expected})",
+                f'unknown value "{value}" (expected: {expected})',
+            ),
+        )
 
     def flag(self, value: Any, place: str) -> None:
         if not isinstance(value, bool):
-            self.add(place, "true ou false attendu")
+            self.add(place, tr("true ou false attendu", "true or false expected"))
 
-    def known(self, value: Any, place: str, names: set[str], where: str) -> None:
+    def known(self, value: Any, place: str, names: set[str], where: Text) -> None:
         """`null`, or a name of the profile, whatever its case or accents."""
         if self.text(value, place, optional=True) and normalized(value) not in names:
-            self.add(place, f"« {value} » n'existe pas dans {where}, sinon null")
+            self.add(
+                place,
+                tr(
+                    f"« {value} » n'existe pas dans {where}, sinon null",
+                    f'"{value}" does not exist in {where}, otherwise null',
+                ),
+            )
 
     def quote(self, value: Any, place: str, needed: bool = True) -> None:
         """A quote found in the offer, or `null` when there is no fact to prove."""
@@ -173,9 +195,21 @@ class Checker:
         text = normalized(value).strip(' "«».…')
         # "…" or "de" is in every offer. "CDI" is the shortest useful quote.
         if not re.search(r"\w{3}", text):
-            self.add(place, f"citation trop courte pour prouver un fait : « {value} »")
+            self.add(
+                place,
+                tr(
+                    f"citation trop courte pour prouver un fait : « {value} »",
+                    f'quote too short to prove a fact: "{value}"',
+                ),
+            )
         elif text not in self.compared_offer:
-            self.add(place, f"citation absente de l'offre : « {value} »")
+            self.add(
+                place,
+                tr(
+                    f"citation absente de l'offre : « {value} »",
+                    f'quote not found in the offer: "{value}"',
+                ),
+            )
 
 
 def check_main(facts: dict[str, Any], profile: dict[str, Any], check: Checker) -> None:
@@ -183,7 +217,13 @@ def check_main(facts: dict[str, Any], profile: dict[str, Any], check: Checker) -
     check.text(facts["company"], "company", optional=True)
     url = facts["url"]
     if check.text(url, "url", optional=True) and not url.startswith(URL_STARTS):
-        check.add("url", "lien attendu (https://...), ou null")
+        check.add(
+            "url",
+            tr(
+                "lien attendu (https://...), ou null",
+                "link expected (https://...), or null",
+            ),
+        )
     check.choice(facts["language"], "language", OFFER_LANGUAGES)
     check.choice(facts["stop"], "stop", list(STOP_REASONS), optional=True)
     check.text(facts["location"], "location", optional=True)
@@ -193,7 +233,9 @@ def check_main(facts: dict[str, Any], profile: dict[str, Any], check: Checker) -
         for zone in profile["search"]["search_zones"]
         if zone["zone"]
     }
-    check.known(facts["zone"], "zone", zones, "les zones de recherche")
+    check.known(
+        facts["zone"], "zone", zones, Text("les zones de recherche", "the search areas")
+    )
 
 
 def check_skills(
@@ -204,20 +246,25 @@ def check_skills(
     for place, skill in check.items(facts["skills"], "skills", expected):
         names = skill["names"]
         if not isinstance(names, list) or not names:
-            check.add(f"{place}.names", "liste de noms attendue")
+            check.add(
+                f"{place}.names", tr("liste de noms attendue", "list of names expected")
+            )
             names = []
         for name in names:
             if check.text(name, f"{place}.names") and not mentions(name, check.offer):
                 check.add(
                     f"{place}.names",
-                    f"« {name} » absent de l'offre : reprends le nom écrit dans l'offre",
+                    tr(
+                        f"« {name} » absent de l'offre : reprends le nom écrit dans l'offre",
+                        f'"{name}" is not in the offer: copy the name written in the offer',
+                    ),
                 )
         check.choice(skill["level"], f"{place}.level", list(LEVELS))
         check.known(
             skill["profile_skill"],
             f"{place}.profile_skill",
             known,
-            "les compétences du profil",
+            Text("les compétences du profil", "the skills of the profile"),
         )
 
 
@@ -231,7 +278,13 @@ def check_experience(
     years = experience["years"]
     is_number = isinstance(years, (int, float)) and not isinstance(years, bool)
     if years is not None and not (is_number and 0 <= years <= MAX_YEARS):
-        check.add("experience.years", f"nombre de 0 à {MAX_YEARS} attendu, ou null")
+        check.add(
+            "experience.years",
+            tr(
+                f"nombre de 0 à {MAX_YEARS} attendu, ou null",
+                f"number from 0 to {MAX_YEARS} expected, or null",
+            ),
+        )
     check.flag(experience["junior_accepted"], "experience.junior_accepted")
     check.text(experience["field"], "experience.field", optional=True)
     check_ids(experience["matching"], "experience.matching", profile, check)
@@ -239,12 +292,20 @@ def check_experience(
 
 def check_ids(value: Any, place: str, profile: dict[str, Any], check: Checker) -> None:
     if not isinstance(value, list):
-        check.add(place, "liste d'identifiants attendue")
+        check.add(
+            place, tr("liste d'identifiants attendue", "list of identifiers expected")
+        )
         return
     known = [item["id"] for item in profile["experiences"]]
     for identifier in value:
         if identifier not in known:
-            check.add(place, f"« {identifier} » n'existe pas dans experiences.md")
+            check.add(
+                place,
+                tr(
+                    f"« {identifier} » n'existe pas dans experiences.md",
+                    f'"{identifier}" does not exist in experiences.md',
+                ),
+            )
 
 
 def check_judgments(
@@ -261,7 +322,13 @@ def check_judgments(
             check.quote(business["quote"], "business.quote")
             if business["level"] == "missing":
                 if business["experience"] is not None:
-                    check.add("business.experience", "null attendu avec « missing »")
+                    check.add(
+                        "business.experience",
+                        tr(
+                            "null attendu avec « missing »",
+                            'null expected with "missing"',
+                        ),
+                    )
             else:
                 cited = [business["experience"]]
                 check_ids(cited, "business.experience", profile, check)
@@ -287,13 +354,13 @@ def check_requirements(
             item["profile_language"],
             f"{place}.profile_language",
             known,
-            "les langues du profil",
+            Text("les langues du profil", "the languages of the profile"),
         )
         check.flag(item["level_reached"], f"{place}.level_reached")
         check.quote(item["quote"], f"{place}.quote")
 
     if not isinstance(facts["contracts"], list):
-        check.add("contracts", "liste attendue")
+        check.add("contracts", tr("liste attendue", "list expected"))
     else:
         for contract in facts["contracts"]:
             check.choice(contract, "contracts", OFFER_CONTRACTS)
@@ -320,14 +387,20 @@ def check_texts(facts: dict[str, Any], profile: dict[str, Any], check: Checker) 
         if item["entry"] not in list(entries):
             check.add(
                 f"{place}.entry",
-                f"« {item['entry']} » n'existe pas dans experiences.md ni projets.md",
+                tr(
+                    f"« {item['entry']} » n'existe pas dans experiences.md ni projets.md",
+                    f'"{item["entry"]}" does not exist in experiences.md nor projets.md',
+                ),
             )
         elif check.text(item["text"], f"{place}.text"):
             numbers = invented_numbers(item["text"], entries[item["entry"]])
             if numbers:
                 check.add(
                     f"{place}.text",
-                    f"chiffre absent de {item['entry']} : {', '.join(numbers)}",
+                    tr(
+                        f"chiffre absent de {item['entry']} : {', '.join(numbers)}",
+                        f"figure not in {item['entry']}: {', '.join(numbers)}",
+                    ),
                 )
 
 
@@ -372,17 +445,24 @@ def check_message(facts: dict[str, Any], check: Checker, hidden: str) -> None:
     text = normalized(message["text"]).strip(' "«».…')
     if text not in check.compared_offer and text not in normalized(hidden):
         check.add(
-            "message_to_ai.text", f"message absent de l'offre : « {message['text']} »"
+            "message_to_ai.text",
+            tr(
+                f"message absent de l'offre : « {message['text']} »",
+                f'message not found in the offer: "{message["text"]}"',
+            ),
         )
     words = message["trap_words"]
     if not isinstance(words, list):
-        check.add("message_to_ai.trap_words", "liste attendue")
+        check.add("message_to_ai.trap_words", tr("liste attendue", "list expected"))
         return
     for word in words:
         if check.text(word, "message_to_ai.trap_words") and not mentions(
             word, message["text"]
         ):
-            check.add("message_to_ai.trap_words", f"« {word} » absent du message")
+            check.add(
+                "message_to_ai.trap_words",
+                tr(f"« {word} » absent du message", f'"{word}" is not in the message'),
+            )
 
 
 def check_offer_facts(
@@ -421,20 +501,34 @@ def alerts(facts: dict[str, Any], profile: dict[str, Any], offer: str) -> list[s
     full_remote = remote == "full remote"
     if facts["location"] and not facts["zone"] and zones and not full_remote:
         found.append(
-            f"hors de tes zones de recherche : {facts['location']} "
-            f"(tu cherches : {', '.join(zones)})"
+            tr(
+                f"hors de tes zones de recherche : {facts['location']} "
+                f"(tu cherches : {', '.join(zones)})",
+                f"outside your search areas: {facts['location']} "
+                f"(you are looking in: {', '.join(zones)})",
+            )
         )
     if remote and wanted and normalized(wanted) not in (remote, normalized(ANY_REMOTE)):
+        shown, wish = choice_name("remote", remote), choice_name("remote", wanted)
         found.append(
-            f"télétravail : l'offre propose « {remote} », tu veux « {wanted} »"
+            tr(
+                f"télétravail : l'offre propose « {shown} », tu veux « {wish} »",
+                f'remote work: the offer gives "{shown}", you want "{wish}"',
+            )
         )
     if search["not_wanted"]:
         found += [
-            f"tu ne veux pas : {item['reason']} (« {item['quote']} »)"
+            tr(
+                f"tu ne veux pas : {item['reason']} (« {item['quote']} »)",
+                f'you do not want: {item["reason"]} ("{item["quote"]}")',
+            )
             for item in facts["not_wanted"]
         ]
     found += [
-        f"l'annonce se contredit : {item['reason']} (« {item['quote']} »)"
+        tr(
+            f"l'annonce se contredit : {item['reason']} (« {item['quote']} »)",
+            f'the offer contradicts itself: {item["reason"]} ("{item["quote"]}")',
+        )
         for item in facts["contradictions"]
     ]
     return found + forgotten(facts, offer)

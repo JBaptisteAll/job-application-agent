@@ -67,22 +67,22 @@ def test_version_identical_to_the_archive_comes_from_the_archive():
 
 def test_ai_never_fills_a_value_missing_from_the_archive():
     assert bilingual(None, "SRC", "Lyon", "Lyon") == [
-        ("[À COMPLÉTER]", "SRC"),
-        ("[À COMPLÉTER]", "SRC"),
+        ("[INCOMPLETE]", "SRC"),
+        ("[INCOMPLETE]", "SRC"),
     ]
 
 
 def test_without_ai_the_archive_value_stays_in_french():
     assert bilingual("Data Analyst", "SRC", None, None) == [
         ("Data Analyst", "SRC"),
-        ("[À COMPLÉTER]", "<!-- src: ai -->"),
+        ("[INCOMPLETE]", "<!-- src: ai -->"),
     ]
 
 
 def test_missing_ai_version_is_to_complete():
     assert bilingual("Data Analyst", "SRC", "Analyste de données", "") == [
         ("Analyste de données", "<!-- src: ai -->"),
-        ("[À COMPLÉTER]", "<!-- src: ai -->"),
+        ("[INCOMPLETE]", "<!-- src: ai -->"),
     ]
 
 
@@ -114,7 +114,7 @@ def test_experience_fields_carry_their_source(profile, answers, ai):
     assert f"- Poste (EN) : Data Analyst {SRC_POSITIONS}" in text
     assert f"- Lieu (FR) : Lyon {SRC_POSITIONS}" in text
     assert f"- Début : 2024-03 {SRC_POSITIONS}" in text
-    assert "- Afficher : oui <!-- src: user -->" in text
+    assert "- Visible : oui <!-- src: user -->" in text
 
 
 def test_french_job_title_is_never_translated(profile, answers, ai):
@@ -139,7 +139,7 @@ def test_empty_experience_end_date_is_present(profile, answers, ai):
 def test_missing_experience_start_date_is_to_complete(profile, answers, ai):
     profile["experiences"][0]["start"]["value"] = None
     text = experiences(profile, answers, ai)
-    assert f"- Début : [À COMPLÉTER] {SRC_POSITIONS}" in text
+    assert f"- Début : [INCOMPLETE] {SRC_POSITIONS}" in text
 
 
 def test_full_text_is_kept_as_source_material(profile, answers, ai):
@@ -155,22 +155,22 @@ def test_bullets_are_numbered_by_the_code(profile, answers, ai):
         "- `b1` EN : Designed dashboards for the sales teams\n"
         "- `b2` FR :"
     ) in text
-    assert "- `b3` EN : Cut manual reporting by [CHIFFRE ?] hours a week" in text
+    assert "- `b3` EN : Cut manual reporting by [XX ?] hours a week" in text
     assert "`b4`" not in text
 
 
 def test_missing_bullet_translation_is_to_complete(profile, answers, ai):
     ai["experiences"]["exemple-sa-2024-03"]["bullets"][0]["en"] = ""
     text = experiences(profile, answers, ai)
-    assert "- `b1` EN : [À COMPLÉTER]" in text
+    assert "- `b1` EN : [INCOMPLETE]" in text
 
 
 def test_position_without_text_gets_no_bullets(profile, answers, ai):
     profile["experiences"][0]["description"]["value"] = None
     text = experiences(profile, answers, ai)
-    assert "**Banque de points** <!-- src: ai -->\n- [À COMPLÉTER]" in text
+    assert "**Banque de points** <!-- src: ai -->\n- [INCOMPLETE]" in text
     assert "- `b1` FR" not in text
-    assert f"**Texte complet** {SRC_POSITIONS}\naucun" in text
+    assert f"**Texte complet** {SRC_POSITIONS}\nN/A" in text
 
 
 def test_position_without_text_keeps_its_title_and_location(profile, answers, ai):
@@ -191,8 +191,8 @@ def test_position_without_text_keeps_its_title_and_location(profile, answers, ai
 def test_experience_without_ai_texts(profile, answers):
     text = experiences(profile, answers, {})
     assert f"- Poste (FR) : Data Analyst {SRC_POSITIONS}" in text
-    assert "- Poste (EN) : [À COMPLÉTER] <!-- src: ai -->" in text
-    assert "**Banque de points** <!-- src: ai -->\n- [À COMPLÉTER]" in text
+    assert "- Poste (EN) : [INCOMPLETE] <!-- src: ai -->" in text
+    assert "**Banque de points** <!-- src: ai -->\n- [INCOMPLETE]" in text
 
 
 def test_experiences_keep_the_archive_order(profile, answers, ai):
@@ -236,9 +236,9 @@ def test_project_dates_and_link(profile, answers, ai):
 def test_missing_project_values_are_none_not_to_complete(profile, answers, ai):
     text = projects(profile, answers, ai)
     entry = text[text.index("### analyse-rh") :]
-    assert f"- Début : aucun {SRC_PROJECTS}" in entry
-    assert f"- Fin : aucun {SRC_PROJECTS}" in entry
-    assert f"- Lien : aucun {SRC_PROJECTS}" in entry
+    assert f"- Début : N/A {SRC_PROJECTS}" in entry
+    assert f"- Fin : N/A {SRC_PROJECTS}" in entry
+    assert f"- Lien : N/A {SRC_PROJECTS}" in entry
 
 
 def test_project_with_a_start_and_no_end_is_present(profile, answers, ai):
@@ -270,7 +270,7 @@ def test_stack_writes_an_archive_or_merged_name_as_shown(profile, answers, ai):
 def test_empty_stack_is_to_complete(profile, answers, ai):
     ai["projects"]["suivi-des-ventes"]["stack"] = ["Kubernetes"]
     text = projects(profile, answers, ai)
-    assert "- Stack : [À COMPLÉTER] <!-- src: ai -->" in text
+    assert "- Stack : [INCOMPLETE] <!-- src: ai -->" in text
 
 
 def test_project_summaries(profile, answers, ai):
@@ -283,8 +283,8 @@ def test_project_without_text_gets_no_summary_and_no_stack(profile, answers, ai)
     text = projects(profile, answers, ai)
     entry = text[text.index("### analyse-rh") :]
     assert "Résumé inventé" not in entry
-    assert "- Stack : [À COMPLÉTER] <!-- src: ai -->" in entry
-    assert "**Résumé (FR)** <!-- src: ai -->\n[À COMPLÉTER]" in entry
+    assert "- Stack : [INCOMPLETE] <!-- src: ai -->" in entry
+    assert "**Résumé (FR)** <!-- src: ai -->\n[INCOMPLETE]" in entry
 
 
 def test_no_project(profile, answers, ai):

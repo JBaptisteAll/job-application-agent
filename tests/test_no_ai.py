@@ -17,6 +17,7 @@ SRC = Path(__file__).parents[1] / "src" / "job_application_agent"
 ALLOWED_IMPORTS = {
     "argparse",
     "collections",
+    "contextlib",
     "copy",
     "csv",
     "dataclasses",
@@ -53,6 +54,8 @@ EXTRA_IMPORTS = {
     "personal_data.py": {"pypdf", "subprocess"},
     # Copies the texts of an application, on this computer only (#130).
     "work_files.py": {"shutil"},
+    # Reads a copy of the new files before writing them (#55).
+    "language_switch.py": {"tempfile"},
 }
 
 
@@ -72,6 +75,10 @@ def imported_modules(path: Path) -> set[str]:
     "module",
     [
         "archive.py",
+        "labels.py",
+        "language.py",
+        "language_switch.py",
+        "markers.py",
         "cleaning.py",
         "profile_data.py",
         "profile_links.py",

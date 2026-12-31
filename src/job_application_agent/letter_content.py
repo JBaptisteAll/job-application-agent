@@ -20,7 +20,7 @@ checks the body:
 - a sentence that names an experience or a project is compared with this entry:
   a number of another entry is a problem, a skill of another entry is shown to
   the user (#106);
-- a detail that the user marked `À ne pas citer` is a problem (#106);
+- a detail that the user marked `Exclusions` is a problem (#106);
 - a number that only the offer gives is shown to the user: "vos 25 agences" is
   right, "j'ai géré 25 agences" is not, and code cannot tell them apart;
 - a name that the profile does not hold is shown to the user (#106);
@@ -47,6 +47,7 @@ from job_application_agent.document_checks import (
     without_durations,
 )
 from job_application_agent.fact_checks import extract_numbers, invented_numbers
+from job_application_agent.language import Text, tr
 from job_application_agent.letter_rules import (
     LetterRules,
     check_rules,
@@ -90,8 +91,11 @@ COUNTRIES = {
 _QUOTED = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"]*\"")
 # Signs refused in the letter only. An ellipsis is allowed in a quotation.
 _LETTER_SIGNS = [
-    (re.compile(r"[()]"), "parenthèses interdites"),
-    (re.compile(r"^\s*[-•*]\s|•"), "liste à puces interdite"),
+    (re.compile(r"[()]"), Text("parenthèses interdites", "parentheses not allowed")),
+    (
+        re.compile(r"^\s*[-•*]\s|•"),
+        Text("liste à puces interdite", "bullet list not allowed"),
+    ),
 ]
 
 
@@ -193,20 +197,29 @@ def check_links(
                 labels += found[:1]
         if not named:
             continue
-        label = " et ".join(f"« {name} »" for name in dict.fromkeys(labels))
+        label = tr(" et ", " and ").join(
+            tr(f"« {name} »", f'"{name}"') for name in dict.fromkeys(labels)
+        )
         source = all_texts([item_facts(entry) for entry in named])
         others = all_texts([item_facts(entry) for entry in entries])
         numbers = invented_numbers(
             without_durations(sentence), all_texts([source, general, given])
         )
         problems += [
-            f"le nombre {number} n'est pas dans tes textes sur {label}"
+            tr(
+                f"le nombre {number} n'est pas dans tes textes sur {label}",
+                f"the number {number} is not in your texts about {label}",
+            )
             for number in numbers
             if number in extract_numbers(others)
         ]
         notes += [
-            f"« {name} », dans la lettre, est dans une phrase sur {label}, mais tes "
-            "textes sur ce sujet ne le citent pas : est-ce vrai ?"
+            tr(
+                f"« {name} », dans la lettre, est dans une phrase sur {label}, mais tes "
+                "textes sur ce sujet ne le citent pas : est-ce vrai ?",
+                f'"{name}", in the letter, is in a sentence about {label}, but your texts '
+                "on this subject do not name it: is it true?",
+            )
             for name in unknown_skills(sentence, source, skills)
         ]
     return problems, notes
@@ -220,7 +233,12 @@ def _given_by_offer(
     if value is None or value == "":
         return None
     if not isinstance(value, str) or normalized(value) not in normalized(offer):
-        problems.append(f"{key} : « {value} » n'est pas dans l'offre, écris null")
+        problems.append(
+            tr(
+                f"{key} : « {value} » n'est pas dans l'offre, écris null",
+                f'{key}: "{value}" is not in the offer, write null',
+            )
+        )
         return None
     return value.strip()
 
@@ -228,22 +246,35 @@ def _given_by_offer(
 def _body(choices: dict[str, Any], problems: list[str]) -> list[str]:
     body = choices.get("body")
     if not isinstance(body, list) or not body:
-        problems.append("body : liste de paragraphes attendue")
+        problems.append(
+            tr(
+                "body : liste de paragraphes attendue",
+                "body: list of paragraphs expected",
+            )
+        )
         return []
     if len(body) > MAX_BODY_PARAGRAPHS:
         problems.append(
-            f"body : {len(body)} paragraphes, {MAX_BODY_PARAGRAPHS} au maximum"
+            tr(
+                f"body : {len(body)} paragraphes, {MAX_BODY_PARAGRAPHS} au maximum",
+                f"body: {len(body)} paragraphs, {MAX_BODY_PARAGRAPHS} at most",
+            )
         )
     texts = [text.strip() for text in body if isinstance(text, str) and text.strip()]
     if len(texts) < len(body):
-        problems.append("body : paragraphe vide, ou qui n'est pas un texte")
+        problems.append(
+            tr(
+                "body : paragraphe vide, ou qui n'est pas un texte",
+                "body: empty paragraph, or one that is not a text",
+            )
+        )
     return texts
 
 
 def check_paragraph_signs(text: str) -> list[str]:
-    found = [message for pattern, message in _LETTER_SIGNS if pattern.search(text)]
+    found = [str(message) for pattern, message in _LETTER_SIGNS if pattern.search(text)]
     if re.search(r"…|\.\.\.", _QUOTED.sub("", text)):
-        found.append("points de suspension interdits")
+        found.append(tr("points de suspension interdits", "ellipsis not allowed"))
     return found
 
 
@@ -261,7 +292,9 @@ def build_letter(
     content returned by `build_cv` and `offer` the text of the offer.
     """
     if not isinstance(choices, dict):
-        return LetterResult(problems=["letter : objet manquant"])
+        return LetterResult(
+            problems=[tr("letter : objet manquant", "letter: missing object")]
+        )
     result = LetterResult()
     problems = result.problems
     facts, language = analysis["facts"], analysis["facts"]["language"]
@@ -288,43 +321,64 @@ def build_letter(
         messages = check_paragraph_signs(text)
         messages += check_written(text, source, {}, allow_durations=True)
         messages += [
-            f"« {name} » n'est pas dans ton profil ni sur le CV : n'en parle pas"
+            tr(
+                f"« {name} » n'est pas dans ton profil ni sur le CV : n'en parle pas",
+                f'"{name}" is not in your profile nor on the CV: do not speak about it',
+            )
             for name in unknown_skills(compared, career, known_skills)
         ]
         messages += [
-            f"mot piège « {word} » : ne l'écris jamais"
+            tr(
+                f"mot piège « {word} » : ne l'écris jamais",
+                f'trap word "{word}": never write it',
+            )
             for word in trap_words_in(text, analysis)
         ]
         messages += [
-            f"« {detail} » est marqué « À ne pas citer » : retire-le"
+            tr(
+                f"« {detail} » est marqué « Exclusions » : retire-le",
+                f'"{detail}" is marked "Exclusions": remove it',
+            )
             for detail in details_not_to_cite(text, profile)
         ]
         messages += [
-            f"« {name} » n'est pas sur le CV"
+            tr(f"« {name} » n'est pas sur le CV", f'"{name}" is not on the CV')
             for name in names_absent_from_cv(compared, profile, shown)
         ]
         link_problems, link_notes = check_links(
             compared, shown, all_texts([offer, rules.own_rules]), known_skills
         )
         messages += link_problems
-        problems += [f"{where} : {message}" for message in messages]
+        problems += [
+            tr(f"{where} : {message}", f"{where}: {message}") for message in messages
+        ]
         result.notes += [
-            f"Durée à vérifier dans la lettre : « {duration} »."
+            tr(
+                f"Durée à vérifier dans la lettre : « {duration} ».",
+                f'Duration to check in the letter: "{duration}".',
+            )
             for duration in durations_to_check(text, own_facts)
         ]
         result.notes += [
-            f"« {number} », dans la lettre, vient de l'offre et non de ton profil : "
-            "la phrase parle-t-elle bien de l'entreprise ?"
+            tr(
+                f"« {number} », dans la lettre, vient de l'offre et non de ton profil : "
+                "la phrase parle-t-elle bien de l'entreprise ?",
+                f'"{number}", in the letter, comes from the offer and not from your '
+                "profile: is the sentence really about the company?",
+            )
             for number in invented_numbers(without_durations(compared), own_facts)
         ]
         result.notes += link_notes
-        result.notes += names_to_check("la lettre", text, known)
+        result.notes += names_to_check(tr("la lettre", "the letter"), text, known)
     if body:
         conclusion = FIXED_TEXTS[language]["conclusion"]
         result.alerts = check_rules(body, conclusion, language, rules, names)
     if not company:
         result.notes.append(
-            "L'offre ne donne pas le nom de l'entreprise : complète la lettre."
+            tr(
+                "L'offre ne donne pas le nom de l'entreprise : complète la lettre.",
+                "The offer does not give the name of the company: complete the letter.",
+            )
         )
     if problems:
         return result

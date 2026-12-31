@@ -10,15 +10,19 @@ content is only inserted: whole entries before an existing entry, table rows
 after the last row of a table. Three kinds of lines may change:
 
 - `archive_date` and `reviewed` in the front matter;
-- a line that only says there is nothing yet (`aucun`, or the
+- a line that only says there is nothing yet (`N/A`, or the
   "Aucune expérience dans l'archive." line), replaced by the new content.
+
+A file is written in French or in English (#55): a section is found by its title in
+both languages, whatever the one of the interface.
 
 When the place to insert is not found, because the user renamed a section
 title, nothing is inserted at random: the caller lists the entry in the
 report, for the user to add.
 """
 
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
 
 FRONT_MATTER_LIMIT = "---"
 
@@ -59,9 +63,9 @@ def set_front_matter(text: str, archive_date: str | None, unreviewed: bool) -> s
 
 def heading_index(lines: list[str], entry_id: str) -> int:
     """Index of the `### <id> : ...` line of an entry, or -1."""
-    prefix = f"### {entry_id} :"
+    title = re.compile(rf"### {re.escape(entry_id)}\s*:")
     for index, line in enumerate(lines):
-        if line.startswith(prefix):
+        if title.match(line):
             return index
     return -1
 
@@ -71,14 +75,14 @@ def insert_entry(
     entry_id: str,
     block: list[str],
     order: Sequence[str],
-    empty_line: str,
+    is_nothing: Callable[[str], bool],
 ) -> str:
     """Insert the block of a new entry, at its place in `order`.
 
     `order` lists every identifier of the new archive, in the order of the
     file. The block goes right before the first entry that follows it in
     `order` and is already in the file. Without one, it goes at the end. A
-    file that only holds `empty_line` gets the block in place of that line.
+    file that only says there is nothing yet gets the block in place of that line.
     An entry already in the file is never added twice.
     """
     lines = split_lines(text)
@@ -89,27 +93,30 @@ def insert_entry(
         index = heading_index(lines, following)
         if index >= 0:
             return join_lines(lines[:index] + block + [""] + lines[index:])
-    if empty_line in lines:
-        index = lines.index(empty_line)
-        return join_lines(lines[:index] + block + lines[index + 1 :])
+    for index, line in enumerate(lines):
+        if is_nothing(line):
+            return join_lines(lines[:index] + block + lines[index + 1 :])
     while lines and lines[-1] == "":
         lines.pop()
     return join_lines([*lines, "", *block, ""])
 
 
-def section_bounds(lines: list[str], title: str) -> tuple[int, int] | None:
-    """First and last index (excluded) of a `## <title>` section, or None."""
-    heading = f"## {title}"
-    if heading not in lines:
+def section_bounds(lines: list[str], titles: Sequence[str]) -> tuple[int, int] | None:
+    """First and last index (excluded) of a `## ` section, or None.
+
+    `titles` are the names of the section, one per language.
+    """
+    headings = [f"## {title}" for title in titles]
+    start = next((index for index, line in enumerate(lines) if line in headings), None)
+    if start is None:
         return None
-    start = lines.index(heading)
     end = start + 1
     while end < len(lines) and not lines[end].startswith("## "):
         end += 1
     return start, end
 
 
-def table_names(text: str, title: str, columns: int = 2) -> set[str]:
+def table_names(text: str, titles: Sequence[str], columns: int = 2) -> set[str]:
     """The values of the first `columns` cells of a section table, in lowercase.
 
     Used to skip a skill already in `profil.md`, under any of its names,
@@ -117,7 +124,7 @@ def table_names(text: str, title: str, columns: int = 2) -> set[str]:
     row and the source comments are left out.
     """
     lines = split_lines(text)
-    bounds = section_bounds(lines, title)
+    bounds = section_bounds(lines, titles)
     if bounds is None:
         return set()
     rows = [line for line in lines[bounds[0] + 1 : bounds[1]] if line.startswith("|")]
@@ -132,18 +139,22 @@ def table_names(text: str, title: str, columns: int = 2) -> set[str]:
 
 
 def append_rows(
-    text: str, title: str, header: list[str], rows: list[str], empty_line: str
+    text: str,
+    titles: Sequence[str],
+    header: list[str],
+    rows: list[str],
+    is_nothing: Callable[[str], bool],
 ) -> str | None:
     """Add rows at the end of the table of a section of `profil.md`.
 
-    A section that only holds `empty_line` gets the header and the rows in
+    A section with a line that says `N/A` (`is_nothing`) gets the header and the rows in
     place of that line. Returns None when the section, or a place for the
     rows, is not found: nothing is then inserted.
     """
     if not rows:
         return text
     lines = split_lines(text)
-    bounds = section_bounds(lines, title)
+    bounds = section_bounds(lines, titles)
     if bounds is None:
         return None
     start, end = bounds
@@ -152,6 +163,6 @@ def append_rows(
         last = table[-1]
         return join_lines(lines[: last + 1] + rows + lines[last + 1 :])
     for index in range(start + 1, end):
-        if lines[index] == empty_line:
+        if is_nothing(lines[index]):
             return join_lines(lines[:index] + header + rows + lines[index + 1 :])
     return None

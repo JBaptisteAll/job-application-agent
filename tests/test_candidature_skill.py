@@ -15,7 +15,7 @@ from job_application_agent.cv_content import (
     build_cv,
 )
 from job_application_agent.letter_content import build_letter
-from job_application_agent.letter_rules import DEFAULT_RULES_PATH, parse_rules
+from job_application_agent.letter_rules import DEFAULT_RULES_PATHS, parse_rules
 from job_application_agent.offer_analysis import DISCARD_REASONS
 from job_application_agent.offer_facts import KEYS, OFFER_CONTRACTS, check_offer_facts
 from job_application_agent.paths import OFFER_URL_PATH
@@ -100,7 +100,7 @@ def test_the_example_of_the_documents_passes_the_checks():
     analysis = ANALYSIS | {"company": "Exemple Voyages"}
     cv = build_cv(texts["cv"], FULL_PROFILE, analysis)
     assert cv.problems == []
-    rules = parse_rules(DEFAULT_RULES_PATH.read_text(encoding="utf-8"))
+    rules = parse_rules(DEFAULT_RULES_PATHS["fr"].read_text(encoding="utf-8"))
     letter = build_letter(
         texts["letter"], cv.content, FULL_PROFILE, analysis, FULL_OFFER, rules
     )

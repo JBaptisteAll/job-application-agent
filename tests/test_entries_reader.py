@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from job_application_agent import entries_writer, profile_writer
+from job_application_agent import entries_writer
 from job_application_agent.entries_reader import read_experiences, read_projects
 from job_application_agent.entries_writer import render_experiences, render_projects
+from job_application_agent.labels import LABELS
 from job_application_agent.profile_reader import ReadError, has_placeholder
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -38,7 +39,7 @@ def projects():
 
 
 def reader(function, name, tmp_path, missing_figure=False):
-    """Read a text. What `[CHIFFRE ?]` leaves out is not a line to correct, so
+    """Read a text. What `[XX ?]` leaves out is not a line to correct, so
     it has its own fixtures: `left_out_exp` and `left_out_proj`."""
 
     def run(text: str) -> tuple[list[dict], list[str]]:
@@ -93,11 +94,6 @@ def ids(items: list[dict]) -> list[str]:
 # --- The files written by write-profile ---------------------------------------
 
 
-def test_a_key_used_in_two_files_has_one_label():
-    first, second = profile_writer.LABELS_FR, entries_writer.LABELS_FR
-    assert all(first[key] == second[key] for key in first.keys() & second.keys())
-
-
 def test_experiences_are_read_with_no_warning(read_exp, experiences):
     entries, warnings = read_exp(experiences)
     assert warnings == []
@@ -113,7 +109,7 @@ def test_experiences_are_read_with_no_warning(read_exp, experiences):
             "end": "présent",
             "do_not_cite": [],
             "full_text": "Tableaux de bord",
-            # b3 holds `[CHIFFRE ?]`: it is left out in both languages.
+            # b3 holds `[XX ?]`: it is left out in both languages.
             "bullets": [
                 {
                     "id": "b1",
@@ -188,7 +184,7 @@ def test_a_description_with_titles_and_lists_is_read_whole(read_proj):
 
 def test_points_can_be_changed_added_and_removed(read_exp, experiences):
     lines = [line for line in experiences.splitlines() if not line.startswith("- `b1`")]
-    text = "\n".join(lines).replace("[CHIFFRE ?]", "4")
+    text = "\n".join(lines).replace("[XX ?]", "4")
     text += "\n\n-  b7  en :  Trained the team\n*  `B7` fr: Formation de\n  l'équipe\n"
     entries, warnings = read_exp(text)
     assert warnings == []
@@ -202,7 +198,7 @@ def test_points_can_be_changed_added_and_removed(read_exp, experiences):
 
 
 def test_a_point_in_one_language_only(read_exp, experiences):
-    text = experiences + "- `b4` FR : Veille\n- `b4` EN : [À COMPLÉTER]\n"
+    text = experiences + "- `b4` FR : Veille\n- `b4` EN : [INCOMPLETE]\n"
     entries, warnings = read_exp(text)
     assert warnings == []
     assert entries[0]["bullets"][-1] == {"id": "b4", "fr": "Veille", "en": None}
@@ -223,40 +219,38 @@ def test_an_entry_added_after_a_horizontal_rule(read_proj, projects):
 # --- What must never be shown -------------------------------------------------
 
 
-@pytest.mark.parametrize("answer", ["non", "Non.", "NON", "[NE PAS AFFICHER]"])
+@pytest.mark.parametrize("answer", ["non", "Non.", "NON", "[INVISIBLE]"])
 def test_a_hidden_entry_is_left_out(read_exp, experiences, answer):
-    text = edit(experiences, "- Afficher : oui", f"- Afficher : {answer}")
+    text = edit(experiences, "- Visible : oui", f"- Visible : {answer}")
     assert read_exp(text) == ([], [])
 
 
 def test_afficher_is_found_anywhere_in_the_entry(read_proj, projects):
-    text = projects.rstrip().replace("- Afficher : oui <!-- src: user -->\n", "")
-    entries, warnings = read_proj(f"{text}\n\n- Afficher : non\n")
+    text = projects.rstrip().replace("- Visible : oui <!-- src: user -->\n", "")
+    entries, warnings = read_proj(f"{text}\n\n- Visible : non\n")
     assert warnings == []
     assert ids(entries) == ["suivi-des-ventes"]
 
 
 def test_an_answer_not_understood_hides_the_entry_with_a_warning(read_exp, experiences):
-    text = edit(experiences, "- Afficher : oui", "- Afficher : nno")
+    text = edit(experiences, "- Visible : oui", "- Visible : nno")
     entries, warnings = read_exp(text)
-    place = f"experiences.md, ligne {line_number(text, '- Afficher')}"
+    place = f"experiences.md, ligne {line_number(text, '- Visible')}"
     assert entries == []
     assert warnings == [
         f"{place} : « oui » ou « non » attendu, lu « nno »",
-        f"{place} : entrée masquée, car « Afficher » n'est pas compris",
+        f"{place} : entrée masquée, car « Visible » n'est pas compris",
     ]
 
 
 def test_a_missing_figure_in_one_language_removes_both(read_exp, experiences):
-    text = edit(experiences, "manuel de [CHIFFRE ?] heures", "manuel de 4 heures")
+    text = edit(experiences, "manuel de [XX ?] heures", "manuel de 4 heures")
     entries, _ = read_exp(text)
     assert ids(entries[0]["bullets"]) == ["b1", "b2"]
 
 
 def test_a_hidden_point_is_removed_in_both_languages(read_exp, experiences):
-    text = edit(
-        experiences, "Designed dashboards for the sales teams", "[NE PAS AFFICHER]"
-    )
+    text = edit(experiences, "Designed dashboards for the sales teams", "[INVISIBLE]")
     entries, _ = read_exp(text)
     assert ids(entries[0]["bullets"]) == ["b2"]
 
@@ -265,7 +259,7 @@ def test_a_missing_figure_removes_one_sentence_of_a_summary(read_proj, projects)
     text = edit(
         projects,
         "to track revenue by region.",
-        "to track revenue. Used by [CHIFFRE ?] teams. Updated daily.",
+        "to track revenue. Used by [XX ?] teams. Updated daily.",
     )
     entries, warnings = read_proj(text)
     assert warnings == []
@@ -278,19 +272,19 @@ def test_a_missing_figure_removes_one_sentence_of_a_summary(read_proj, projects)
 def test_a_point_left_out_is_listed_once_for_both_languages(left_out_exp, experiences):
     place = f"experiences.md, ligne {line_number(experiences, '- `b3` FR')}"
     _, left_out = left_out_exp(experiences)
-    point = "Réduction du reporting manuel de [CHIFFRE ?] heures par semaine"
+    point = "Réduction du reporting manuel de [XX ?] heures par semaine"
     assert left_out == [f"{place} : « {point} »"]
 
     # Only the English version misses its figure: this one is shown.
-    text = edit(experiences, "manuel de [CHIFFRE ?] heures", "manuel de 4 heures")
+    text = edit(experiences, "manuel de [XX ?] heures", "manuel de 4 heures")
     place = f"experiences.md, ligne {line_number(text, '- `b3` EN')}"
     assert left_out_exp(text)[1] == [
-        f"{place} : « Cut manual reporting by [CHIFFRE ?] hours a week »"
+        f"{place} : « Cut manual reporting by [XX ?] hours a week »"
     ]
 
 
 def test_a_hidden_entry_lists_nothing_left_out(left_out_exp, experiences):
-    text = edit(experiences, "- Afficher : oui", "- Afficher : non")
+    text = edit(experiences, "- Visible : oui", "- Visible : non")
     assert left_out_exp(text) == ([], [])
 
 
@@ -298,35 +292,33 @@ def test_only_the_sentence_left_out_of_a_summary_is_listed(left_out_proj, projec
     text = edit(
         projects,
         "to track revenue by region.",
-        "to track revenue. Used by [CHIFFRE ?] teams. Updated daily.",
+        "to track revenue. Used by [XX ?] teams. Updated daily.",
     )
     _, left_out = left_out_proj(text)
     assert [item.split(" : ", 1)[1] for item in left_out] == [
-        "« Used by [CHIFFRE ?] teams. »"
+        "« Used by [XX ?] teams. »"
     ]
     # The French summary says the same: one line is enough for both.
     text += (
         "\n### meteo : Météo\n\n- Nom (FR) : Météo\n\n"
-        "**Résumé (FR) :** Suivi de [CHIFFRE ?] villes. Mis à jour.\n\n"
-        "**Résumé (EN) :** Follows [CHIFFRE ?] cities. Updated.\n"
+        "**Résumé (FR) :** Suivi de [XX ?] villes. Mis à jour.\n\n"
+        "**Résumé (EN) :** Follows [XX ?] cities. Updated.\n"
     )
     _, left_out = left_out_proj(text)
-    assert left_out[1].endswith("« Suivi de [CHIFFRE ?] villes. »")
+    assert left_out[1].endswith("« Suivi de [XX ?] villes. »")
     assert len(left_out) == 2
 
 
 def test_a_hidden_name_hides_the_entry_with_a_warning(read_exp, read_proj):
-    text = edit(
-        written_by(render_experiences), "03 : Exemple SA", "03 : [NE PAS AFFICHER]"
-    )
+    text = edit(written_by(render_experiences), "03 : Exemple SA", "03 : [INVISIBLE]")
     entries, warnings = read_exp(text)
     assert entries == []
-    assert "entrée masquée, car son nom est [NE PAS AFFICHER]" in warnings[0]
+    assert "entrée masquée, car son nom est [INVISIBLE]" in warnings[0]
 
     text = edit(
         written_by(render_projects),
         "Nom (EN) : HR Analysis",
-        "Nom (EN) : [NE PAS AFFICHER]",
+        "Nom (EN) : [INVISIBLE]",
     )
     entries, warnings = read_proj(text)
     assert ids(entries) == ["suivi-des-ventes"]
@@ -402,8 +394,8 @@ def test_broken_front_matter(read_exp, experiences):
 def test_the_details_not_to_cite_are_read(read_exp, experiences):
     text = edit(
         experiences,
-        "- Afficher : oui",
-        "- a ne pas citer : CTO ; budget de l'équipe, en euros ;\n- Afficher : oui",
+        "- Visible : oui",
+        "- a ne pas citer : CTO ; budget de l'équipe, en euros ;\n- Visible : oui",
     )
     entries, warnings = read_exp(text)
     assert warnings == []
@@ -411,26 +403,26 @@ def test_the_details_not_to_cite_are_read(read_exp, experiences):
 
 
 def test_a_detail_below_a_text_never_becomes_a_source(read_proj, projects):
-    text = projects.rstrip() + "\n\n- À ne pas citer : CTO\n- À ne pas citer : budget\n"
+    text = projects.rstrip() + "\n\n- Exclusions : CTO\n- Exclusions : budget\n"
     entries, warnings = read_proj(text)
     assert warnings == []
     assert entries[-1]["do_not_cite"] == ["CTO", "budget"]
     assert "CTO" not in (entries[-1]["summary_en"] or "")
 
 
-@pytest.mark.parametrize("value", ["", "aucun", "[À COMPLÉTER]"])
+@pytest.mark.parametrize("value", ["", "aucun", "[INCOMPLETE]"])
 def test_an_empty_line_marks_nothing(read_exp, experiences, value):
     text = edit(
         experiences,
-        "- Afficher : oui",
-        f"- À ne pas citer : {value}\n- Afficher : oui",
+        "- Visible : oui",
+        f"- Exclusions : {value}\n- Visible : oui",
     )
     assert read_exp(text)[0][0]["do_not_cite"] == []
 
 
 @pytest.mark.parametrize(
-    "about", [entries_writer.ABOUT_EXPERIENCES_FR, entries_writer.ABOUT_PROJECTS_FR]
+    "about", [entries_writer.ABOUT_EXPERIENCES.fr, entries_writer.ABOUT_PROJECTS.fr]
 )
 def test_the_files_explain_the_full_text_and_the_line(about):
     assert "**Texte complet** reste une source" in about
-    assert f"`- {entries_writer.LABELS_FR['do_not_cite']} : CTO`" in about
+    assert f"`- {LABELS['do_not_cite'].fr} : CTO`" in about

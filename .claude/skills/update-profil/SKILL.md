@@ -14,7 +14,7 @@ The rule of this update: **no existing line of the profile files ever changes**.
 
 ## Rules
 
-- **Speak French only.** Every message is in French. English texts are tracked in #55.
+- **Speak the interface language only**, the one of the profile, which Python uses for its messages. When the first command answers in English, everything is in English; when it answers in French, everything is in French. When this skill gives a sentence in both languages, show only this one (issue #55). The texts of the profile keep their two versions: French texts stay in French and English texts in English.
 - **What matters goes in the last message of a turn**, before you wait for an answer or stop. Claude Code replaces the text written between two commands with a short summary, so the user never reads it (issue #123). When a message must be shown after a command and you go on, keep it, and put it in the next last message. Between two commands, write nothing.
 - **Ask no onboarding question.** The answers of the onboarding live in `user_data/profil.md`: the user edits them there.
 - **Read only what this skill names.** Never open the export `.zip`, any other archive file, or `user_data/experiences.md` and `user_data/projets.md`. The phone and the email are left out of the work files, on purpose. Never look for them and never ask for them. Never send any data online.
@@ -26,15 +26,15 @@ The rule of this update: **no existing line of the profile files ever changes**.
 
 ## Step 0: check before starting
 
-If `user_data/profil.md` does not exist, there is no profile to update. Say so in French: the first use goes through `/init-profil`. Stop.
+If `user_data/profil.md` does not exist, there is no profile to update. Say, in both languages, that the first use goes through `/init-profil`. Stop.
 
 ## Step 1: compare the archives
 
 Run `uv run update-profil "$ARGUMENTS"`, or `uv run update-profil` when no argument was given.
 
-- Exit code 0 with `déjà à jour` or `Rien n'a changé`: show the message as it is, and stop.
-- Exit code 0 with `nouveauté(s)`: go on to step 2.
-- The message starts with `Aucune archive trouvée`: ask the user to drop the new `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run update-profil`, or `uv run update-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
+- Exit code 0 with `déjà à jour`, `already up to date`, `Rien n'a changé` or `Nothing has changed`: show the message as it is, and stop.
+- Exit code 0 with a number of `nouveauté(s)` or `new`, and `Textes à rédiger` or `Texts to write`: go on to step 2.
+- The message starts with `Aucune archive trouvée` or `No archive found`: ask the user to drop the new `.zip` in `user_data/linkedin_export/` and to answer `ok`, or to give its path. Then run `uv run update-profil`, or `uv run update-profil "<path>"`. Ask once only. If it fails again, show the message and stop.
 - Any other error (no copy of the previous archive, an older archive…): show the message as it is, and stop.
 
 ## Step 2: read the plan
@@ -45,7 +45,7 @@ Read `user_data/work/update_changes.json`, written by step 1. It lists:
 - `new_skills`: the archive names of the new skills;
 - `suggestions`: the experiences and projects whose description changed on LinkedIn, with the text `before` and `after`.
 
-Then read the line `Postes visés` of `user_data/profil.md`: these are the target roles. Read nothing else of this file.
+Then read the line `Postes visés` or `Target roles` of `user_data/profil.md`: these are the target roles. Read nothing else of this file.
 
 ## Step 3: write the texts
 
@@ -96,13 +96,13 @@ Write nothing else: no title, no strengths, no texts for entries that are alread
 Run `uv run check-texts --update`.
 
 - Exit code 0: go on to step 5.
-- Exit code 1 with `Textes à reprendre`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. A suggestion with too few points is fixed with a point on a new fact of `after`, never with a fact `before` already held. Never run `check-texts --update` without `--final` a second time. Never add facts or filler to reach a number: a short summary only grows with a fact of the description it does not use yet, in both languages, or stays as it is (see "Never lengthen a summary with filler" in the writing rules). When you change a text, change both languages.
-- Exit code 1 with `Bloquant`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier, a suggestion for an entry that did not change, a wrong type), then run `uv run check-texts --update --final`. If it is still blocked, show the message as it is, and stop.
+- Exit code 1 with `Textes à reprendre` or `Texts to fix`: fix **only** the texts listed, once each, in `user_data/work/ai_texts.json`, then run `uv run check-texts --update --final`. A suggestion with too few points is fixed with a point on a new fact of `after`, never with a fact `before` already held. Never run `check-texts --update` without `--final` a second time. Never add facts or filler to reach a number: a short summary only grows with a fact of the description it does not use yet, in both languages, or stays as it is (see "Never lengthen a summary with filler" in the writing rules). When you change a text, change both languages.
+- Exit code 1 with `Bloquant` or `Blocking`: fix the listed problems in `user_data/work/ai_texts.json` (an unknown identifier, a suggestion for an entry that did not change, a wrong type), then run `uv run check-texts --update --final`. If it is still blocked, show the message as it is, and stop.
 - Any other error: show the message as it is, and stop.
 
-Never change a text because of the list `Chiffres à vérifier à la relecture`: these alerts are for the user only.
+Never change a text because of the list `Chiffres à vérifier à la relecture` or `Figures to check during the review`: these alerts are for the user only.
 
-Keep, for step 6, the texts still to review shown by `--final`, and the list `Chiffres à vérifier à la relecture` shown by the last run.
+Keep, for step 6, the texts still to review shown by `--final`, and the list `Chiffres à vérifier à la relecture` or `Figures to check during the review` shown by the last run.
 
 ## Step 5: add the new entries
 
@@ -113,13 +113,13 @@ Run `uv run update-profil --apply`.
 
 ## Step 6: review
 
-Read `user_data/work/update_report.md` and show, in French:
+Read `user_data/work/update_report.md` and show, in the interface language:
 
-1. what was added, as listed under `Ajouté automatiquement`, and the files to review again (`reviewed: false`), as printed by `--apply`;
+1. what was added, as listed under `Ajouté automatiquement` or `Added automatically`, and the files to review again (`reviewed: false`), as printed by `--apply`;
 2. the number of changes to report by hand, by section, and the entries missing from the new archive, in one line each: the details are in the report;
-3. the texts still to review listed by `check-texts --update --final`, if any, and the numbers to check listed under `Chiffres à vérifier à la relecture`, if any;
+3. the texts still to review listed by `check-texts --update --final`, if any, and the numbers to check listed under `Chiffres à vérifier à la relecture` or `Figures to check during the review`, if any;
 4. where the full report is: `user_data/work/update_report.md`, with the suggestions to copy.
 
-End with this sentence, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. »
+End with the sentence of the interface language, as it is: « Les textes ont été écrits par une IA : relis-les avant de t'en servir, tu restes responsable de ce que tu envoies. » or "The texts were written by an AI: check them before you use them, you remain responsible for what you send."
 
 Then stop. Never open, change or summarize the three profile files yourself.

@@ -23,10 +23,22 @@ from typing import Any
 from job_application_agent.console import use_utf8_output
 from job_application_agent.contact import restore_contact
 from job_application_agent.entries_writer import (
-    ABOUT_EXPERIENCES_FR,
-    ABOUT_PROJECTS_FR,
+    ABOUT_EXPERIENCES,
+    ABOUT_PROJECTS,
     render_experiences,
     render_projects,
+)
+from job_application_agent.language import (
+    Text,
+    as_language,
+    set_language,
+    tr,
+    use_interface_language,
+)
+from job_application_agent.markers import (
+    MISSING_FIGURE,
+    TO_COMPLETE,
+    count_placeholder,
 )
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
@@ -38,15 +50,13 @@ from job_application_agent.paths import (
     PROJECTS_PATH,
     SNAPSHOT_PATH,
 )
-from job_application_agent.profile_writer import ABOUT_FR, TO_COMPLETE, render_profil
-
-MISSING_FIGURE = "[CHIFFRE ?]"
+from job_application_agent.profile_writer import ABOUT, render_profil
 
 # Each output file, with the function that builds it and its "About" text.
 OUTPUTS = {
-    PROFIL_PATH: (render_profil, ABOUT_FR),
-    EXPERIENCES_PATH: (render_experiences, ABOUT_EXPERIENCES_FR),
-    PROJECTS_PATH: (render_projects, ABOUT_PROJECTS_FR),
+    PROFIL_PATH: (render_profil, ABOUT),
+    EXPERIENCES_PATH: (render_experiences, ABOUT_EXPERIENCES),
+    PROJECTS_PATH: (render_projects, ABOUT_PROJECTS),
 }
 
 
@@ -61,19 +71,28 @@ def read_json(path: Path, required: bool = True) -> dict[str, Any]:
     except FileNotFoundError:
         if not required:
             return {}
-        raise WriteError(f"Fichier introuvable : {path.as_posix()}") from None
+        raise WriteError(
+            tr(
+                f"Fichier introuvable : {path.as_posix()}",
+                f"File not found: {path.as_posix()}",
+            )
+        ) from None
     except json.JSONDecodeError:
         data = None
     if not isinstance(data, dict):
         raise WriteError(
-            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
+            tr(
+                f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}",
+                f"This file is not a valid JSON object: {path.as_posix()}",
+            )
         )
     return data
 
 
-def count_in_body(text: str, about: str, placeholder: str) -> int:
+def count_in_body(text: str, about: Text, placeholder: str) -> int:
     """Count a placeholder, leaving out the "About" text that mentions it."""
-    return text.count(placeholder) - about.count(placeholder)
+    in_about = count_placeholder(str(about), placeholder)
+    return count_placeholder(text, placeholder) - in_about
 
 
 def save_snapshot(profile: dict[str, Any], path: Path = SNAPSHOT_PATH) -> None:
@@ -87,23 +106,35 @@ def save_snapshot(profile: dict[str, Any], path: Path = SNAPSHOT_PATH) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="write-profile",
-        description="Écrit profil.md, experiences.md et projets.md "
-        "à partir des fichiers de travail.",
+        description=tr(
+            "Écrit profil.md, experiences.md et projets.md à partir des fichiers "
+            "de travail.",
+            "Writes profil.md, experiences.md and projets.md from the work files.",
+        ),
     )
     parser.add_argument(
         "--force",
         action="store_true",
-        help="remplace les fichiers existants (tes corrections seraient perdues)",
+        help=tr(
+            "remplace les fichiers existants (tes corrections seraient perdues)",
+            "replaces the existing files (your corrections would be lost)",
+        ),
     )
     args = parser.parse_args(argv)
 
     existing = [path.as_posix() for path in OUTPUTS if path.exists()]
     if existing and not args.force:
+        listed = ", ".join(existing)
         print(
-            f"Déjà présent(s) : {', '.join(existing)}. Aucun fichier n'est "
-            "remplacé, pour ne pas perdre tes corrections.",
+            tr(
+                f"Déjà présent(s) : {listed}. Aucun fichier n'est remplacé, pour "
+                "ne pas perdre tes corrections.",
+                f"Already there: {listed}. No file is replaced, so that your "
+                "corrections are not lost.",
+            ),
             file=sys.stderr,
         )
         return 1
@@ -118,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
 
+    # The labels follow the language saved with the answers.
+    set_language(as_language(answers.get("interface_language")))
     generated_on = datetime.now().astimezone().date().isoformat()
     texts = {
         path: render(profile, answers, ai, generated_on)
@@ -132,17 +165,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if not ai:
         print(
-            f"Aucun texte IA trouvé ({AI_TEXTS_PATH.as_posix()}) : "
-            "les textes IA sont marqués [À COMPLÉTER]."
+            tr(
+                f"Aucun texte IA trouvé ({AI_TEXTS_PATH.as_posix()}) : les textes "
+                f"IA sont marqués {TO_COMPLETE}.",
+                f"No AI text found ({AI_TEXTS_PATH.as_posix()}): the AI texts are "
+                f"marked {TO_COMPLETE}.",
+            )
         )
     for path, (_, about) in OUTPUTS.items():
         to_complete = count_in_body(texts[path], about, TO_COMPLETE)
         figures = count_in_body(texts[path], about, MISSING_FIGURE)
         print(
-            f"{path.as_posix()} écrit : {to_complete} [À COMPLÉTER], "
-            f"{figures} [CHIFFRE ?]."
+            tr(f"{path.as_posix()} écrit : ", f"{path.as_posix()} written: ")
+            + f"{to_complete} {TO_COMPLETE}, {figures} {MISSING_FIGURE}."
         )
-    print("Relis les trois fichiers, puis passe reviewed à true dans chacun.")
+    print(
+        tr(
+            "Relis les trois fichiers, puis passe reviewed à true dans chacun.",
+            "Check the three files, then change reviewed to true in each one.",
+        )
+    )
     return 0
 
 

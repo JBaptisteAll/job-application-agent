@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from job_application_agent.language import set_language
 from job_application_agent.scoring import (
     GRID_PATH,
     GridError,
@@ -426,10 +427,41 @@ def test_the_language_of_the_offer_is_not_counted_twice():
     assert component.reason == "niveau non atteint : anglais"
 
 
-def test_an_english_user_is_not_asked_for_english():
-    front_matter = {"profil": {"interface_language": "en"}}
-    profile = PROFILE | {"front_matter": front_matter}
-    assert part("language", profile, **in_english()).maximum == 0
+ENGLISH_ASKED = FACTS["languages"][0]
+FRENCH_ASKED = {
+    "name": "français",
+    "profile_language": "Français",
+    "level_reached": True,
+    "quote": "Français courant",
+}
+
+
+@pytest.mark.parametrize("written", ["fr", "en"])
+@pytest.mark.parametrize(
+    "asked", [[], [ENGLISH_ASKED], [FRENCH_ASKED], [FRENCH_ASKED, ENGLISH_ASKED]]
+)
+def test_the_interface_language_never_changes_the_score(written, asked):
+    results = []
+    for language in ("fr", "en"):
+        set_language(language)
+        front_matter = {"profil": {"interface_language": language}}
+        found = score(
+            PROFILE | {"front_matter": front_matter}, language=written, languages=asked
+        )
+        points = [(item.points, item.maximum, item.malus) for item in found.components]
+        results.append((found.total, points))
+    assert results[0] == results[1]
+
+
+def test_french_asked_in_words_is_not_counted_when_the_profile_holds_it():
+    known = PROFILE | {"languages": [{"language": "Français"}]}
+    assert part("language", known, languages=[FRENCH_ASKED]).maximum == 0
+    # A user who does not speak French must see it.
+    missing = FRENCH_ASKED | {"profile_language": None, "level_reached": False}
+    unknown = PROFILE | {"languages": [{"language": "Anglais"}]}
+    component = part("language", unknown, languages=[missing])
+    assert (component.points, component.maximum) == (0, 5)
+    assert component.reason == "niveau non atteint : français"
 
 
 def test_the_signals_are_shown_beside_the_score():

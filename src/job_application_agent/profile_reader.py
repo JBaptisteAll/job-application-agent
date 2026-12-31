@@ -2,27 +2,27 @@
 
 Every step of the application workflow (offer analysis #29, CV and cover
 letter #28) starts from this reading, never from the LinkedIn archive. This
-module is the reverse of `profile_writer`: it uses the same labels
-(`LABELS_FR`) and gives back the same English keys. The module
+module is the reverse of `profile_writer`: it knows the labels of both languages
+(`labels.py`) and gives back the same English keys. The module
 `entries_reader` reads `experiences.md` and `projets.md` with the same rules
 and the functions defined here.
 
 Rules applied by the code:
 
 - the `<!-- src: ... -->` comments are removed;
-- `[À COMPLÉTER]`, `[NE PAS AFFICHER]` and `aucun` become None, so nothing
-  hidden or missing can reach a document;
-- in a long text, `[NE PAS AFFICHER]` hides the whole text, and any other
+- `[INCOMPLETE]`, `[INVISIBLE]` and `N/A` become None, so nothing hidden or
+  missing can reach a document. The former French marks do too (`markers.py`);
+- a file is read in French, in English or in both, whatever the interface
+  language (#55). An answer with fixed choices gives its French value;
+- in a long text, `[INVISIBLE]` hides the whole text, and any other
   placeholder only removes its sentence;
-- a table row or an entry whose name is `[NE PAS AFFICHER]` is left out;
+- a table row or an entry whose name is `[INVISIBLE]` is left out;
 - a line that is not understood is skipped and listed in the warnings.
 
 The reading only stops, with a `ReadError`, when the file cannot be read at
 all: missing file, broken front matter, no known section. The user edits the
 file by hand, so spaces, blank lines, letter case and the order of the
 fields do not matter.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import re
@@ -31,15 +31,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from job_application_agent import entries_writer, profile_writer
 from job_application_agent.contact import hide_contact
-from job_application_agent.profile_writer import NONE, TO_COMPLETE
-
-# The labels of the three files. A key used in two files has the same label.
-LABELS_FR = profile_writer.LABELS_FR | entries_writer.LABELS_FR
-
-HIDDEN = "[NE PAS AFFICHER]"
-MISSING_FIGURE = "[CHIFFRE ?]"
+from job_application_agent.labels import (
+    CHOICES,
+    LABEL_FORMS,
+    PRESENT,
+    PRESENT_TEXT,
+    choice_value,
+    label,
+    label_key,
+)
+from job_application_agent.language import tr
+from job_application_agent.markers import (
+    HIDDEN,
+    has_placeholder,
+    is_empty,
+    is_hidden,
+    normalized,
+)
 
 # A source comment, or any other HTML comment, even on several lines. A
 # comment the user left open stops at the end of its line.
@@ -144,12 +153,17 @@ class ReadWarning:
     file: str
     message: str
     line: int | None = None
-    # Understood, but left out of every CV because of `[CHIFFRE ?]` (#127).
+    # Understood, but left out of every CV because of `[XX ?]` (#127).
     missing_figure: bool = False
 
     def __str__(self) -> str:
-        place = self.file if self.line is None else f"{self.file}, ligne {self.line}"
-        return f"{place} : {self.message}"
+        if self.line is None:
+            place = self.file
+        else:
+            place = tr(
+                f"{self.file}, ligne {self.line}", f"{self.file}, line {self.line}"
+            )
+        return tr(f"{place} : {self.message}", f"{place}: {self.message}")
 
 
 @dataclass
@@ -164,12 +178,16 @@ class Warnings:
         self.items.append(ReadWarning(self.file, message, number))
 
     def missing_figure(self, text: str, line: Line) -> None:
-        message = f"« {shorten(text, LEFT_OUT_LENGTH)} »"
+        message = quoted(text, LEFT_OUT_LENGTH)
         self.items.append(ReadWarning(self.file, message, line.number, True))
 
     def skipped(self, line: Line) -> None:
+        text = quoted(hide_contact(line.text))
         self.add(
-            f"ligne non comprise, ignorée : « {shorten(hide_contact(line.text))} »",
+            tr(
+                f"ligne non comprise, ignorée : {text}",
+                f"line not understood, skipped: {text}",
+            ),
             line,
         )
 
@@ -179,38 +197,12 @@ def shorten(text: str, limit: int = 60) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def quoted(text: str, limit: int = 60) -> str:
+    """The start of a text, between the quotation marks of the language."""
+    return tr(f"« {shorten(text, limit)} »", f'"{shorten(text, limit)}"')
+
+
 # --- Values -------------------------------------------------------------------
-
-
-def normalized(text: str) -> str:
-    """`text` ready to be compared: no accent, no case, simple spaces."""
-    text = unicodedata.normalize("NFD", text.replace("’", "'"))
-    text = "".join(char for char in text if not unicodedata.combining(char))
-    return " ".join(text.split()).casefold()
-
-
-LABELS = {key: normalized(label) for key, label in LABELS_FR.items()}
-PLACEHOLDERS = [TO_COMPLETE, HIDDEN, MISSING_FIGURE]
-# A value typed without its brackets still counts: `NE PAS AFFICHER`.
-EMPTY_VALUES = {"", NONE, *(normalized(text).strip("[]") for text in PLACEHOLDERS)}
-
-
-def has_placeholder(text: str, placeholders: list[str] = PLACEHOLDERS) -> bool:
-    """Whether `text` holds a placeholder, with or without its accents."""
-    compared = normalized(text).replace("[ ", "[").replace(" ]", "]")
-    compared = compared.replace("chiffre?", "chiffre ?")
-    return any(normalized(placeholder) in compared for placeholder in placeholders)
-
-
-def is_empty(text: str) -> bool:
-    """Whether the whole value means "nothing to show"."""
-    return normalized(text).strip("`*_[]. ") in EMPTY_VALUES
-
-
-def is_hidden(text: str) -> bool:
-    """Whether the user chose `[NE PAS AFFICHER]` for this value."""
-    compared = normalized(text).strip("`*_[]. ")
-    return compared == normalized(HIDDEN).strip("[]")
 
 
 def read_value(text: str) -> str | None:
@@ -223,11 +215,11 @@ def read_value(text: str) -> str | None:
 def read_text(text: str) -> str | None:
     """A long text, without the sentences that hold a placeholder.
 
-    `[NE PAS AFFICHER]` hides the whole text, even when the user wrote it on
+    `[INVISIBLE]` hides the whole text, even when the user wrote it on
     the first line and left the former text below.
 
     A sentence is cut only before a capital letter, so an abbreviation such
-    as `env. [CHIFFRE ?]` never leaves half a sentence behind.
+    as `env. [XX ?]` never leaves half a sentence behind.
     """
     text = text.strip()
     if is_empty(text) or has_placeholder(text, [HIDDEN]):
@@ -253,14 +245,20 @@ def read_list(text: str) -> list[str]:
 
 
 def read_yes_no(text: str, line: Line, warnings: Warnings) -> bool | None:
-    """`oui` gives True, `non` gives False, nothing to show gives None."""
+    """`oui` or `yes` gives True, `non` or `no` False, nothing to show None."""
     answer = normalized(text).strip(". ")
-    if answer == LABELS["yes"]:
+    if answer in LABEL_FORMS["yes"]:
         return True
-    if answer == LABELS["no"]:
+    if answer in LABEL_FORMS["no"]:
         return False
     if read_value(text) is not None:
-        warnings.add(f"« oui » ou « non » attendu, lu « {shorten(text)} »", line)
+        warnings.add(
+            tr(
+                f"« oui » ou « non » attendu, lu {quoted(text)}",
+                f'"yes" or "no" expected, read {quoted(text)}',
+            ),
+            line,
+        )
     return None
 
 
@@ -274,11 +272,17 @@ def read_lines(path: Path, name: str) -> list[Line]:
         text = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         raise ReadError(
-            f"{name} : fichier introuvable. Lance /init-profil pour le créer."
+            tr(
+                f"{name} : fichier introuvable. Lance /init-profil pour le créer.",
+                f"{name}: file not found. Run /init-profil to create it.",
+            )
         ) from None
     except UnicodeDecodeError:
         raise ReadError(
-            f"{name} : fichier illisible. Enregistre-le en UTF-8."
+            tr(
+                f"{name} : fichier illisible. Enregistre-le en UTF-8.",
+                f"{name}: unreadable file. Save it in UTF-8.",
+            )
         ) from None
     text = unicodedata.normalize("NFC", text)
     # The line breaks of a removed comment are kept, so numbers stay right.
@@ -295,11 +299,20 @@ def read_front_matter(
     """The values between the two `---` lines, and the lines that follow."""
     start = next((index for index, line in enumerate(lines) if line.text), None)
     if start is None:
-        raise ReadError(f"{warnings.file} : le fichier est vide.")
+        raise ReadError(
+            tr(
+                f"{warnings.file} : le fichier est vide.",
+                f"{warnings.file}: the file is empty.",
+            )
+        )
     if lines[start].text.strip() != "---":
         raise ReadError(
-            f"{warnings.file}, ligne {lines[start].number} : le fichier doit "
-            "commencer par l'en-tête, entre deux lignes « --- »."
+            tr(
+                f"{warnings.file}, ligne {lines[start].number} : le fichier doit "
+                "commencer par l'en-tête, entre deux lignes « --- ».",
+                f"{warnings.file}, line {lines[start].number}: the file must start "
+                'with its header, between two "---" lines.',
+            )
         )
     values: dict[str, str] = {}
     for index, line in enumerate(lines[start + 1 :], start=start + 1):
@@ -313,8 +326,12 @@ def read_front_matter(
         elif line.text:
             warnings.skipped(line)
     raise ReadError(
-        f"{warnings.file}, ligne {lines[start].number} : la ligne « --- » qui "
-        "ferme l'en-tête est introuvable."
+        tr(
+            f"{warnings.file}, ligne {lines[start].number} : la ligne « --- » qui "
+            "ferme l'en-tête est introuvable.",
+            f'{warnings.file}, line {lines[start].number}: the "---" line that '
+            "closes the header is missing.",
+        )
     )
 
 
@@ -337,7 +354,7 @@ def section_key(title: str) -> str | None:
     section `education`.
     """
     for key in SECTIONS:
-        if normalized(title) == LABELS[key]:
+        if normalized(title) in LABEL_FORMS[key]:
             return key
     number = SECTION_NUMBER.match(title)
     if number and 1 <= int(number[1]) <= len(SECTIONS):
@@ -358,13 +375,19 @@ def split_sections(lines: list[Line], warnings: Warnings) -> dict[str, list[Line
             key = section_key(heading["title"])
             if key is None:
                 warnings.add(
-                    f"section inconnue, ignorée : « {shorten(heading['title'])} »",
+                    tr(
+                        f"section inconnue, ignorée : {quoted(heading['title'])}",
+                        f"unknown section, skipped: {quoted(heading['title'])}",
+                    ),
                     line,
                 )
                 current = None
             elif key in sections:
                 warnings.add(
-                    f"section en double, ignorée : « {shorten(heading['title'])} »",
+                    tr(
+                        f"section en double, ignorée : {quoted(heading['title'])}",
+                        f"section written twice, skipped: {quoted(heading['title'])}",
+                    ),
                     line,
                 )
                 current = None
@@ -380,12 +403,6 @@ def split_sections(lines: list[Line], warnings: Warnings) -> dict[str, list[Line
 # --- The content of a section -------------------------------------------------
 
 
-def key_of(label: str, keys: list[str]) -> str | None:
-    """The key of a label, among the `keys` of its section."""
-    compared = normalized(label).strip("*_ ")
-    return next((key for key in keys if LABELS[key] == compared), None)
-
-
 def raw_fields(
     lines: list[Line], keys: list[str], warnings: Warnings
 ) -> dict[str, tuple[str, Line]]:
@@ -397,7 +414,7 @@ def raw_fields(
     long_key = None
     for line in lines:
         match = FIELD.fullmatch(line.text)
-        key = key_of(match["label"], keys) if match else None
+        key = label_key(match["label"], keys) if match else None
         if match and key and key not in fields:
             fields[key] = (match["value"].strip(), line)
             long_key = key if key in LONG_FIELDS else None
@@ -405,7 +422,13 @@ def raw_fields(
             text, first = fields[long_key]
             fields[long_key] = (f"{text}\n{line.text}", first)
         elif key:
-            warnings.add(f"champ en double, ignoré : « {LABELS_FR[key]} »", line)
+            warnings.add(
+                tr(
+                    f"champ en double, ignoré : {quoted(label(key))}",
+                    f"field written twice, skipped: {quoted(label(key))}",
+                ),
+                line,
+            )
         elif line.text and not is_empty(line.text):
             warnings.skipped(line)
     return fields
@@ -420,12 +443,25 @@ def read_fields(
     for key in keys:
         text = fields[key][0] if key in fields else ""
         if key in LIST_FIELDS:
-            values[key] = read_list(text)
+            values[key] = [read_choice(key, item) for item in read_list(text)]
         elif key in LONG_FIELDS:
             values[key] = read_text(text)
         else:
-            values[key] = read_value(text)
+            values[key] = read_choice(key, read_value(text))
     return values
+
+
+def read_choice(key: str, value: Any) -> Any:
+    """The French value of an answer with fixed choices, or the value as it is.
+
+    The next steps know one word only: `hybrid` gives `hybride`, and the end
+    date `present` gives `présent`.
+    """
+    if not isinstance(value, str):
+        return value
+    if key == "end" and normalized(value) in map(normalized, PRESENT_TEXT.versions()):
+        return PRESENT
+    return (choice_value(key, value) if key in CHOICES else None) or value
 
 
 def split_blocks(
@@ -442,7 +478,7 @@ def split_blocks(
         heading = HEADING.fullmatch(line.text)
         key = None
         if heading and heading["level"] == "###":
-            key = key_of(heading["title"], keys)
+            key = label_key(heading["title"], keys)
         if key and key not in blocks:
             current = blocks[key] = []
         else:
@@ -468,7 +504,7 @@ def read_table(
     """The rows of a table, as dictionaries. No table gives an empty list.
 
     The title row gives the order of the columns, so the user can move them.
-    A row is left out when one of its `names` is `[NE PAS AFFICHER]`, or when
+    A row is left out when one of its `names` is `[INVISIBLE]`, or when
     it holds no text at all.
     """
     rows: list[dict[str, Any]] = []
@@ -483,20 +519,30 @@ def read_table(
             continue
         cells = cells_of(line.text)
         if order is None:
-            found = [key_of(cell, columns) for cell in cells]
+            found = [label_key(cell, columns) for cell in cells]
             if set(found) == set(columns) and len(found) == len(columns):
                 order = [key for key in found if key]
                 continue
             # The title row was removed or renamed: use the usual order.
             order = columns
-            warnings.add("titres de colonnes non reconnus dans le tableau", line)
+            warnings.add(
+                tr(
+                    "titres de colonnes non reconnus dans le tableau",
+                    "column titles of the table not recognized",
+                ),
+                line,
+            )
             following = [other for other in lines if other.number > line.number]
             if following and TABLE_SEPARATOR.fullmatch(following[0].text):
                 continue
         if len(cells) != len(order):
             warnings.add(
-                f"{len(order)} colonnes attendues, {len(cells)} lues, ligne "
-                f"ignorée : « {shorten(line.text)} »",
+                tr(
+                    f"{len(order)} colonnes attendues, {len(cells)} lues, ligne "
+                    f"ignorée : {quoted(line.text)}",
+                    f"{len(order)} columns expected, {len(cells)} read, line "
+                    f"skipped: {quoted(line.text)}",
+                ),
                 line,
             )
             continue
@@ -506,7 +552,7 @@ def read_table(
         row = {
             key: read_yes_no(raw[key], line, warnings)
             if key == "featured"
-            else read_value(raw[key])
+            else read_choice(key, read_value(raw[key]))
             for key in columns
         }
         if any(isinstance(value, str) for value in row.values()):
@@ -519,7 +565,7 @@ def read_entries(
 ) -> list[dict[str, Any]]:
     """The `### ` entries of a section. The first key names the entry.
 
-    An entry whose name is `[NE PAS AFFICHER]` is left out. An entry without
+    An entry whose name is `[INVISIBLE]` is left out. An entry without
     its name line takes the name of its title.
     """
     groups: list[tuple[str, list[Line]]] = [("", [])]
@@ -535,7 +581,7 @@ def read_entries(
         raw_name = title
         for line in content:
             match = FIELD.fullmatch(line.text)
-            if match and key_of(match["label"], keys) == keys[0]:
+            if match and label_key(match["label"], keys) == keys[0]:
                 raw_name = match["value"]
                 break
         entry = read_fields(content, keys, warnings)
@@ -551,7 +597,7 @@ def read_entries(
 
 
 def read_identity(lines: list[Line], warnings: Warnings) -> dict[str, Any]:
-    """The identity, and the links marked `[NE PAS AFFICHER]` (issue #123).
+    """The identity, and the links marked `[INVISIBLE]` (issue #123).
 
     A hidden link and a link left to complete are both None. Only the second
     one is worth a reminder to the user.
@@ -603,12 +649,21 @@ def read_profil(path: Path, name: str) -> tuple[dict[str, Any], list[ReadWarning
     sections = split_sections(body, warnings)
     if not sections:
         raise ReadError(
-            f"{name} : aucune section reconnue. Les titres doivent ressembler à "
-            f"« ## {LABELS_FR['identity']} »."
+            tr(
+                f"{name} : aucune section reconnue. Les titres doivent ressembler à "
+                f"« ## {label('identity')} ».",
+                f"{name}: no section recognized. The titles must look like "
+                f'"## {label("identity")}".',
+            )
         )
     for key in SECTIONS:
         if key not in sections and key not in OPTIONAL_SECTIONS | POINTER_SECTIONS:
-            warnings.add(f"section absente : « {LABELS_FR[key]} »")
+            warnings.add(
+                tr(
+                    f"section absente : {quoted(label(key))}",
+                    f"missing section: {quoted(label(key))}",
+                )
+            )
 
     def lines_of(key: str) -> list[Line]:
         return sections.get(key, [])

@@ -14,7 +14,7 @@ Cover letters written by AI tend to sound the same. This document defines the wr
 
 | File | Content | Filled by |
 | --- | --- | --- |
-| `src/job_application_agent/templates/regles_lettre.md` | The default rules, the same for every user | The repository |
+| `src/job_application_agent/templates/regles_lettre.md` and `regles_lettre_en.md` | The default rules, the same for every user | The repository |
 | `user_data/regles_lettre.md` | The rules of the user, never committed | Created from the default file, then edited by the user |
 
 - The agent creates `user_data/regles_lettre.md` before the first letter, when it does not exist, and tells the user.
@@ -29,7 +29,7 @@ Cover letters written by AI tend to sound the same. This document defines the wr
 | 3. Structure de la lettre | The role of each paragraph |
 | 4. Mes règles et mes phrases | Empty by default: the user's own instructions and sentences |
 
-The file is in French, as the rest of the interface (see #55). Its rules apply to French and English letters.
+The default file exists in French and in English: the user gets the one of their interface language, with the same rules (#55). A file is read whatever its language, so a file created before a change of language keeps working. Its rules apply to French and English letters.
 
 ### How the user edits it
 

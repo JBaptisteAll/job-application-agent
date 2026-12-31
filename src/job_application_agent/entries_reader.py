@@ -4,17 +4,19 @@ This module is the reverse of `entries_writer`. The rules shared with
 `profil.md` (comments, placeholders, front matter, warnings) are in
 `profile_reader`. The rules of these two files are:
 
-- an entry with `Afficher : non` is left out. When the answer is not
+- an entry with `Visible : non` (or `no`) is left out. When the answer is not
   understood, the entry is left out too, with a warning: nothing the user
   meant to hide is ever shown;
-- a bullet point that holds `[CHIFFRE ?]` or `[NE PAS AFFICHER]`, in French
+- a bullet point that holds `[XX ?]` or `[INVISIBLE]`, in French
   or in English, is left out in both languages;
-- in a project summary, only the sentence that holds `[CHIFFRE ?]` is left
+- in a project summary, only the sentence that holds `[XX ?]` is left
   out;
-- what `[CHIFFRE ?]` leaves out is listed for the user, once for both
+- what `[XX ?]` leaves out is listed for the user, once for both
   languages (#127);
-- `À ne pas citer` lists the words that no document may hold (#106). The line
-  is optional and may be anywhere in the entry;
+- `Exclusions` lists the words that no document may hold (#106). The line
+  is optional and may be anywhere in the entry, except inside the full text,
+  where LinkedIn may use the same word;
+- the former labels `Afficher` and `À ne pas citer` are still read (#55);
 - the full text is kept to check the facts of the texts written by the AI.
   It is never copied into a document.
 
@@ -28,29 +30,32 @@ from pathlib import Path
 from typing import Any
 
 from job_application_agent.identifiers import experience_id, project_id
+from job_application_agent.labels import LABEL_FORMS, label, label_key
+from job_application_agent.language import tr
+from job_application_agent.markers import (
+    HIDDEN,
+    MISSING_FIGURE,
+    has_placeholder,
+    is_empty,
+    is_hidden,
+    normalized,
+)
 from job_application_agent.profile_reader import (
     FIELD,
     HEADING,
-    HIDDEN,
-    LABELS_FR,
-    MISSING_FIGURE,
     SENTENCE_LIMIT,
     Line,
     ReadError,
     ReadWarning,
     Warnings,
-    has_placeholder,
-    is_empty,
-    is_hidden,
-    key_of,
-    normalized,
+    quoted,
     raw_fields,
     read_block,
+    read_choice,
     read_front_matter,
     read_lines,
     read_value,
     read_yes_no,
-    shorten,
 )
 
 EXPERIENCE_FIELDS = [
@@ -94,7 +99,7 @@ class Content:
 
     fields: list[Line] = field(default_factory=list)
     blocks: dict[str, list[Line]] = field(default_factory=dict)
-    # The `Afficher` line, if any.
+    # The `Visible` line, if any.
     show: Line | None = None
     # What no document may hold.
     do_not_cite: list[str] = field(default_factory=list)
@@ -111,7 +116,7 @@ def found_fields(lines: list[Line], keys: list[str]) -> dict[str, str]:
         if heading and heading["level"] == "###":
             break
         match = FIELD.fullmatch(line.text)
-        key = key_of(match["label"], keys) if match else None
+        key = label_key(match["label"], keys) if match else None
         if match and key:
             found.setdefault(key, match["value"])
     return found
@@ -137,49 +142,79 @@ def split_entries(
                 continue
             if match:
                 warnings.add(
-                    f"titre sans aucun champ en dessous, lu comme du texte : "
-                    f"« {shorten(line.text)} »",
+                    tr(
+                        "titre sans aucun champ en dessous, lu comme du texte : "
+                        f"{quoted(line.text)}",
+                        "title with no field below, read as plain text: "
+                        f"{quoted(line.text)}",
+                    ),
                     line,
                 )
             elif len(fields) > 1:
                 name = heading["title"].strip(": ")
                 start = read_value(fields.get("start", ""))
                 raise ReadError(
-                    f"{warnings.file}, ligne {line.number} : cette entrée n'a pas "
-                    f"d'identifiant : « {shorten(line.text)} ». Écris par exemple "
-                    f"« ### {example(name, start)} : {name} »."
+                    tr(
+                        f"{warnings.file}, ligne {line.number} : cette entrée n'a "
+                        f"pas d'identifiant : {quoted(line.text)}. Écris par "
+                        f"exemple « ### {example(name, start)} : {name} ».",
+                        f"{warnings.file}, line {line.number}: this entry has no "
+                        f"identifier: {quoted(line.text)}. Write for example "
+                        f'"### {example(name, start)}: {name}".',
+                    )
                 )
         if entries:
             entries[-1].lines.append(line)
         elif line.text and not line.text.lstrip().startswith(">"):
-            empty = (LABELS_FR["no_experience"], LABELS_FR["no_project"])
-            if normalized(line.text) not in map(normalized, empty):
+            empty = LABEL_FORMS["no_experience"] | LABEL_FORMS["no_project"]
+            if normalized(line.text) not in empty:
                 warnings.skipped(line)
     return entries
 
 
-def split_content(entry: Entry, blocks: list[str]) -> Content:
+def is_common_word(text: str) -> bool:
+    """`Exclusions`, not the former `À ne pas citer`, which nobody else writes."""
+    return normalized(text).strip("*_ ") == normalized(label("do_not_cite"))
+
+
+def split_content(entry: Entry, blocks: list[str], warnings: Warnings) -> Content:
     """The field lines of an entry, its blocks of text, and its two user lines.
 
-    `Afficher` and `À ne pas citer` are looked for in the whole entry, so they
-    work even when the user moved them below a text. `À ne pas citer` may be
-    written several times. A horizontal rule between two entries is ignored.
+    `Visible` and `Exclusions` are looked for in the whole entry, so they work
+    even when the user moved them below a text. `Exclusions` may be written
+    several times. Inside the full text, copied from LinkedIn, the word may come
+    from the text itself: the user is told to move the line. A horizontal rule
+    between two entries is ignored.
     """
     content = Content()
     current = content.fields
+    block = None
     for line in entry.lines:
         if RULE.fullmatch(line.text):
             continue
         match = FIELD.fullmatch(line.text)
-        if content.show is None and match and key_of(match["label"], ["show"]):
+        if content.show is None and match and label_key(match["label"], ["show"]):
             content.show = line
             continue
-        if match and key_of(match["label"], ["do_not_cite"]):
+        if match and label_key(match["label"], ["do_not_cite"]):
+            if block == "full_text" and is_common_word(match["label"]):
+                warnings.add(
+                    tr(
+                        "« Exclusions » dans le texte complet, lu comme du texte : "
+                        "place cette ligne sous « Visible » pour l'appliquer",
+                        '"Exclusions" inside the full text, read as plain text: '
+                        'move this line below "Visible" to apply it',
+                    ),
+                    line,
+                )
+                current.append(line)
+                continue
             content.do_not_cite += read_details(match["value"])
             continue
         title = BLOCK_TITLE.fullmatch(line.text)
-        key = key_of(title["label"], blocks) if title else None
+        key = label_key(title["label"], blocks) if title else None
         if title and key and key not in content.blocks:
+            block = key
             current = content.blocks[key] = [Line(line.number, title["text"])]
         else:
             current.append(line)
@@ -187,7 +222,7 @@ def split_content(entry: Entry, blocks: list[str]) -> Content:
 
 
 def is_shown(show: Line | None, warnings: Warnings) -> bool:
-    """Whether an entry may be used. `oui` when the line is missing or empty."""
+    """Whether an entry may be used. It may when the line is missing or empty."""
     match = FIELD.fullmatch(show.text) if show else None
     if show is None or match is None:
         return True
@@ -198,7 +233,13 @@ def is_shown(show: Line | None, warnings: Warnings) -> bool:
         return True
     answer = read_yes_no(value, show, warnings)
     if answer is None:
-        warnings.add("entrée masquée, car « Afficher » n'est pas compris", show)
+        warnings.add(
+            tr(
+                "entrée masquée, car « Visible » n'est pas compris",
+                'entry hidden, because "Visible" is not understood',
+            ),
+            show,
+        )
     return answer is True
 
 
@@ -224,7 +265,11 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
             current = None
             if language in versions:
                 warnings.add(
-                    f"point en double, ignoré : « b{number} {language.upper()} »", line
+                    tr(
+                        f"point en double, ignoré : « b{number} {language.upper()} »",
+                        f'point written twice, skipped: "b{number} {language.upper()}"',
+                    ),
+                    line,
                 )
             else:
                 versions[language] = match["text"]
@@ -252,8 +297,12 @@ def read_bullets(lines: list[Line], warnings: Warnings) -> list[dict[str, Any]]:
     free = max(points, default=0) + 1
     for line in unnumbered:
         warnings.add(
-            f"point sans identifiant, ignoré : « {shorten(line.text)} ». Écris par "
-            f"exemple « - `b{free}` FR : … » puis « - `b{free}` EN : … »",
+            tr(
+                f"point sans identifiant, ignoré : {quoted(line.text)}. Écris par "
+                f"exemple « - `b{free}` FR : … » puis « - `b{free}` EN : … »",
+                f"point without identifier, skipped: {quoted(line.text)}. Write for "
+                f'example "- `b{free}` FR: …" then "- `b{free}` EN: …"',
+            ),
             line,
         )
     return [
@@ -274,7 +323,7 @@ def is_left_out(text: str) -> bool:
 
 
 def list_missing_figures(content: Content, warnings: Warnings) -> None:
-    """The sentences that `[CHIFFRE ?]` leaves out of a project summary.
+    """The sentences that `[XX ?]` leaves out of a project summary.
 
     Both languages say the same facts: the English ones are listed only when
     the French summary has none.
@@ -309,7 +358,7 @@ def read_details(text: str) -> list[str]:
 
 def read_experience(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     """One experience, or None when it is not shown."""
-    content = split_content(entry, EXPERIENCE_BLOCKS)
+    content = split_content(entry, EXPERIENCE_BLOCKS, warnings)
     if not is_shown(content.show, warnings):
         return None
     if is_hidden(entry.name):
@@ -319,7 +368,10 @@ def read_experience(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     return {
         "id": entry.id,
         "company": read_value(entry.name),
-        **{key: read_value(text_of(fields, key)) for key in EXPERIENCE_FIELDS},
+        **{
+            key: read_choice(key, read_value(text_of(fields, key)))
+            for key in EXPERIENCE_FIELDS
+        },
         "do_not_cite": content.do_not_cite,
         "full_text": read_block(content.blocks.get("full_text", [])),
         "bullets": read_bullets(content.blocks.get("bullets", []), warnings),
@@ -328,7 +380,7 @@ def read_experience(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
 
 def read_project(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     """One project, or None when it is not shown."""
-    content = split_content(entry, PROJECT_BLOCKS)
+    content = split_content(entry, PROJECT_BLOCKS, warnings)
     if not is_shown(content.show, warnings):
         return None
     fields = raw_fields(content.fields, PROJECT_FIELDS, warnings)
@@ -339,7 +391,9 @@ def read_project(entry: Entry, warnings: Warnings) -> dict[str, Any] | None:
     project: dict[str, Any] = {"id": entry.id}
     for key in PROJECT_FIELDS:
         text = text_of(fields, key)
-        project[key] = read_stack(text) if key == "stack" else read_value(text)
+        project[key] = (
+            read_stack(text) if key == "stack" else read_choice(key, read_value(text))
+        )
     project["do_not_cite"] = content.do_not_cite
     for key in PROJECT_BLOCKS:
         project[key] = read_block(content.blocks.get(key, []))
@@ -352,7 +406,13 @@ def text_of(fields: dict[str, tuple[str, Line]], key: str) -> str:
 
 
 def hidden_name(entry: Entry, warnings: Warnings) -> None:
-    warnings.add(f"entrée masquée, car son nom est {HIDDEN}", entry.title)
+    warnings.add(
+        tr(
+            f"entrée masquée, car son nom est {HIDDEN}",
+            f"entry hidden, because its name is {HIDDEN}",
+        ),
+        entry.title,
+    )
 
 
 # --- The whole file -----------------------------------------------------------
@@ -368,7 +428,11 @@ def read_file(
     for entry in split_entries(body, [*keys, "show", "do_not_cite"], example, warnings):
         if entry.id in known:
             warnings.add(
-                f"identifiant en double, entrée ignorée : « {entry.id} »", entry.title
+                tr(
+                    f"identifiant en double, entrée ignorée : « {entry.id} »",
+                    f'identifier used twice, entry skipped: "{entry.id}"',
+                ),
+                entry.title,
             )
             continue
         known.add(entry.id)

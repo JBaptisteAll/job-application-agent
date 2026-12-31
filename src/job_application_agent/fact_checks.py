@@ -40,6 +40,9 @@ which is listed for review if the source says `825 000`.
 import re
 from typing import Any
 
+from job_application_agent.language import tr
+from job_application_agent.markers import FORMS
+
 # A number with thousands separators (space, non-breaking spaces, comma, dot)
 # followed by optional decimals, or a plain number with optional decimals.
 # It never starts inside a word or another number; a letter may follow it.
@@ -49,12 +52,12 @@ _NUMBER = re.compile(
     r"(?!\d|[.,]\d)"
 )
 # The placeholders written by the AI or the code are not numbers.
-PLACEHOLDERS = ("[CHIFFRE ?]", "[À COMPLÉTER]")
+PLACEHOLDERS = [form for forms in FORMS.values() for form in forms]
 _THOUSANDS = re.compile(r"[ \u00a0\u202f,.](?=\d{3}(?:\D|$))")
 
 
 def without_placeholders(text: str) -> str:
-    """`"Gain de [CHIFFRE ?] heures"` gives `"Gain de   heures"`."""
+    """`"Gain de [XX ?] heures"` gives `"Gain de   heures"`."""
     for placeholder in PLACEHOLDERS:
         text = text.replace(placeholder, " ")
     return text
@@ -138,7 +141,12 @@ def _check_source(where: str, field: str, text: Any, source: str) -> list[FactAl
     numbers = invented_numbers(text, source)
     if not numbers:
         return []
-    return [(where, field, f"chiffres absents de l'archive : {', '.join(numbers)}")]
+    listed = ", ".join(numbers)
+    message = tr(
+        f"chiffres absents de l'archive : {listed}",
+        f"figures not in the archive: {listed}",
+    )
+    return [(where, field, message)]
 
 
 def _check_translation(
@@ -150,13 +158,19 @@ def _check_translation(
     only_fr, only_en = numbers_differ(french, english)
     alerts = []
     if only_en:
-        alerts.append(
-            (where, field, f"chiffres absents de la version FR : {', '.join(only_en)}")
+        listed = ", ".join(only_en)
+        message = tr(
+            f"chiffres absents de la version FR : {listed}",
+            f"figures not in the FR version: {listed}",
         )
+        alerts.append((where, field, message))
     if only_fr:
-        alerts.append(
-            (where, field, f"chiffres de la version FR absents : {', '.join(only_fr)}")
+        listed = ", ".join(only_fr)
+        message = tr(
+            f"chiffres de la version FR absents : {listed}",
+            f"figures of the FR version missing: {listed}",
         )
+        alerts.append((where, field, message))
     return alerts
 
 

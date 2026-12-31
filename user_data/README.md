@@ -10,6 +10,7 @@
 | `regles_lettre.md` | Tes règles d'écriture pour les lettres de motivation, à modifier comme tu veux | L'agent le crée avant ta première lettre, puis toi |
 | `archive_snapshot.json` | Copie des données de l'archive utilisées pour ton profil : `/update-profil` s'en sert pour trouver ce qui a changé. Ne le supprime pas. | L'agent |
 | `work/` | Fichiers de travail des commandes | L'agent |
+| `backups/` | Une copie de tes fichiers de profil, faite avant chaque changement de langue | `/init-profil` |
 | `applications/` | Un dossier par candidature : CV, lettre, analyse de l'offre | L'agent |
 | `evaluation/` | De vraies offres pour vérifier que l'IA les lit bien (optionnel) : tes bonnes réponses et les résultats | Toi, puis l'agent |
 

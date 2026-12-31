@@ -14,32 +14,43 @@ location of the CV. Python now prepares every message from
 - Question 10 is asked once per education entry, and skipped without one.
 - Every message ends with its accepted answers, special answers included.
 
-No AI is called here. Messages are in French for now (see #55).
+The messages are in the interface language, chosen just before with question 0
+(issue #55). No AI is called here.
 """
 
 from typing import Any
 
+from job_application_agent.language import Text, current_language, tr
 from job_application_agent.onboarding_answers import GITHUB_PREFIX, LINKEDIN_PREFIX
 from job_application_agent.profile_links import find_github, text_of
 
 TOTAL_QUESTIONS = 12
 
-INTRO = (
+INTRO = Text(
     "Bienvenue dans la configuration de ton profil ! Voici comment ça se passe :\n"
     "- 12 questions courtes, environ 5 minutes.\n"
     "- Réponds `passer` pour sauter une question.\n"
     "- Réponds `ne pas afficher` pour masquer une valeur de tes documents "
     "(uniquement pour LinkedIn, GitHub et le domaine d'études).\n"
-    "- Tu pourras modifier chaque réponse plus tard dans `user_data/profil.md`."
+    "- Tu pourras modifier chaque réponse plus tard dans `user_data/profil.md`.",
+    "Welcome to the setup of your profile! Here is how it works:\n"
+    "- 12 short questions, about 5 minutes.\n"
+    "- Answer `skip` to skip a question.\n"
+    "- Answer `do not show` to hide a value from your documents "
+    "(only for LinkedIn, GitHub and the field of study).\n"
+    "- You can change each answer later in `user_data/profil.md`.",
 )
 
-OTHER_ZONE = (
+OTHER_ZONE = Text(
     "Une autre zone ?\n"
     "Réponse attendue : `non`, ou `zone → localisation affichée sur ton CV` "
-    "(exemple : `Bordeaux et alentours → Bordeaux (mobilité)`)."
+    "(exemple : `Bordeaux et alentours → Bordeaux (mobilité)`).",
+    "Another area?\n"
+    "Expected answer: `no`, or `area → location shown on your CV` "
+    "(example: `Bordeaux area → Bordeaux (open to relocation)`).",
 )
 
-HIDE_OR_SKIP = "`passer` ou `ne pas afficher`"
+HIDE_OR_SKIP = Text("`passer` ou `ne pas afficher`", "`skip` or `do not show`")
 
 
 def split_location(location: str | None) -> dict[str, str] | None:
@@ -68,7 +79,10 @@ def education_name(entry: dict[str, Any]) -> str | None:
 
 
 def message(number: int, total: int, question: str, expected: str) -> str:
-    return f"Question {number}/{total} : {question}\nRéponse attendue : {expected}"
+    return tr(
+        f"Question {number}/{total} : {question}\nRéponse attendue : {expected}",
+        f"Question {number}/{total}: {question}\nExpected answer: {expected}",
+    )
 
 
 def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
@@ -100,112 +114,191 @@ def build_questions(profile: dict[str, Any]) -> dict[str, Any]:
 
     add(
         "target_roles",
-        "Quels postes vises-tu ? (3 au maximum, par ordre de priorité)",
-        "1 à 3 intitulés, séparés par des virgules.",
+        tr(
+            "Quels postes vises-tu ? (3 au maximum, par ordre de priorité)",
+            "Which jobs are you looking for? (3 at most, by order of priority)",
+        ),
+        tr(
+            "1 à 3 intitulés, séparés par des virgules.",
+            "1 to 3 job titles, separated by commas.",
+        ),
     )
     add(
         "contract_types",
-        "Quels types de contrat ?",
-        "un ou plusieurs choix parmi `CDI`, `CDD`, `freelance`, `alternance`, "
-        "`stage`, séparés par des virgules.",
+        tr("Quels types de contrat ?", "Which types of contract?"),
+        tr(
+            "un ou plusieurs choix parmi `CDI`, `CDD`, `freelance`, `alternance`, "
+            "`stage`, séparés par des virgules.",
+            "one or more choices among `permanent` (CDI), `fixed-term` (CDD), "
+            "`freelance`, `apprenticeship` (alternance), `internship` (stage), "
+            "separated by commas.",
+        ),
     )
     if proposed_zone:
         location = profile["identity"]["location"]["value"]
+        zone, shown = proposed_zone["zone"], proposed_zone["cv_location"]
         add(
             "search_zones",
-            f"Où cherches-tu ? Ton profil LinkedIn indique « {location} ». "
-            f"Zone 1 : {proposed_zone['zone']}, affichée « "
-            f"{proposed_zone['cv_location']} » sur ton CV ?",
-            "`oui`, ou ta correction sous la forme `zone → localisation "
-            "affichée sur ton CV`.",
+            tr(
+                f"Où cherches-tu ? Ton profil LinkedIn indique « {location} ». "
+                f"Zone 1 : {zone}, affichée « {shown} » sur ton CV ?",
+                f'Where are you looking? Your LinkedIn profile says "{location}". '
+                f'Area 1: {zone}, shown as "{shown}" on your CV?',
+            ),
+            tr(
+                "`oui`, ou ta correction sous la forme `zone → localisation "
+                "affichée sur ton CV`.",
+                "`yes`, or your correction written `area → location shown on your CV`.",
+            ),
             proposed=proposed_zone,
-            follow_up=OTHER_ZONE,
+            follow_up=str(OTHER_ZONE),
         )
     else:
         add(
             "search_zones",
-            "Où cherches-tu ?",
-            "`zone → localisation affichée sur ton CV` (exemple : "
-            "`Île-de-France → Paris`).",
+            tr("Où cherches-tu ?", "Where are you looking?"),
+            tr(
+                "`zone → localisation affichée sur ton CV` (exemple : "
+                "`Île-de-France → Paris`).",
+                "`area → location shown on your CV` (example: "
+                "`Île-de-France → Paris`).",
+            ),
             proposed=None,
-            follow_up=OTHER_ZONE,
+            follow_up=str(OTHER_ZONE),
         )
     add(
         "remote",
-        "Quel rythme de télétravail ?",
-        "`sur site`, `hybride`, `full remote` ou `indifférent`.",
+        tr("Quel rythme de télétravail ?", "How much remote work?"),
+        tr(
+            "`sur site`, `hybride`, `full remote` ou `indifférent`.",
+            "`on site`, `hybrid`, `full remote` or `no preference`.",
+        ),
     )
     add(
         "availability",
-        "Quelle est ta disponibilité ?",
-        "`immédiate` ou `préavis`.",
+        tr("Quelle est ta disponibilité ?", "When are you available?"),
+        tr("`immédiate` ou `préavis`.", "`immediate` or `notice period`."),
     )
     add(
         "long_term_ambition",
-        "As-tu une ambition à long terme ?",
-        "texte libre, ou `aucun`.",
+        tr("As-tu une ambition à long terme ?", "Do you have a long-term ambition?"),
+        tr("texte libre, ou `aucun`.", "free text, or `none`."),
     )
     add(
         "not_wanted",
-        "Y a-t-il des postes ou des entreprises que tu ne veux pas ?",
-        "texte libre, ou `aucun`.",
+        tr(
+            "Y a-t-il des postes ou des entreprises que tu ne veux pas ?",
+            "Are there jobs or companies that you do not want?",
+        ),
+        tr("texte libre, ou `aucun`.", "free text, or `none`."),
     )
     if linkedin:
         add(
             "linkedin_url",
-            "Quelle est l'adresse de ton profil LinkedIn ? J'ai trouvé "
-            f"{linkedin} dans ton export : c'est bien la tienne ?",
-            f"`oui`, une autre URL qui commence par `{LINKEDIN_PREFIX}`, "
-            f"{HIDE_OR_SKIP}.",
+            tr(
+                "Quelle est l'adresse de ton profil LinkedIn ? J'ai trouvé "
+                f"{linkedin} dans ton export : c'est bien la tienne ?",
+                "What is the address of your LinkedIn profile? I found "
+                f"{linkedin} in your export: is it yours?",
+            ),
+            tr(
+                f"`oui`, une autre URL qui commence par `{LINKEDIN_PREFIX}`, "
+                f"{HIDE_OR_SKIP}.",
+                f"`yes`, another URL that starts with `{LINKEDIN_PREFIX}`, "
+                f"{HIDE_OR_SKIP}.",
+            ),
             proposed=linkedin,
         )
     else:
         add(
             "linkedin_url",
-            "Quelle est l'adresse de ton profil LinkedIn ?",
-            f"une URL qui commence par `{LINKEDIN_PREFIX}`, {HIDE_OR_SKIP}.",
+            tr(
+                "Quelle est l'adresse de ton profil LinkedIn ?",
+                "What is the address of your LinkedIn profile?",
+            ),
+            tr(
+                f"une URL qui commence par `{LINKEDIN_PREFIX}`, {HIDE_OR_SKIP}.",
+                f"a URL that starts with `{LINKEDIN_PREFIX}`, {HIDE_OR_SKIP}.",
+            ),
             proposed=None,
         )
     if github:
         add(
             "github_url",
-            f"As-tu un profil GitHub ? D'après ton export, ce serait {github} : "
-            "c'est bien le tien ?",
-            f"`oui`, une autre URL qui commence par `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
+            tr(
+                f"As-tu un profil GitHub ? D'après ton export, ce serait {github} : "
+                "c'est bien le tien ?",
+                f"Do you have a GitHub profile? Your export points to {github}: "
+                "is it yours?",
+            ),
+            tr(
+                f"`oui`, une autre URL qui commence par `{GITHUB_PREFIX}`, "
+                f"{HIDE_OR_SKIP}.",
+                f"`yes`, another URL that starts with `{GITHUB_PREFIX}`, "
+                f"{HIDE_OR_SKIP}.",
+            ),
             proposed=github,
         )
     else:
         add(
             "github_url",
-            "As-tu un profil GitHub ?",
-            f"une URL qui commence par `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
+            tr("As-tu un profil GitHub ?", "Do you have a GitHub profile?"),
+            tr(
+                f"une URL qui commence par `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
+                f"a URL that starts with `{GITHUB_PREFIX}`, {HIDE_OR_SKIP}.",
+            ),
             proposed=None,
         )
     for name, school in educations:
         add(
             "education_fields",
-            f"Quel est le domaine d'études de « {name} » ?",
-            f"texte libre, {HIDE_OR_SKIP}.",
+            tr(
+                f"Quel est le domaine d'études de « {name} » ?",
+                f'What is the field of study of "{name}"?',
+            ),
+            tr(f"texte libre, {HIDE_OR_SKIP}.", f"free text, {HIDE_OR_SKIP}."),
             education=name,
             school=school,
         )
     add(
         "style_sources",
-        "Sur quoi puis-je m'appuyer pour reprendre ton style d'écriture ?\n"
-        "- `posts` : tes posts LinkedIn.\n"
-        "- `lettres` : jusqu'à 5 anciennes lettres de motivation (les plus "
-        "récentes), que tu places dans `user_data/cover_letters/`.\n"
-        "- `les deux` : tes posts et tes lettres.\n"
-        "- `aucun` : un style professionnel neutre.",
-        "`posts`, `lettres`, `les deux` ou `aucun`.",
+        tr(
+            "Sur quoi puis-je m'appuyer pour reprendre ton style d'écriture ?\n"
+            "- `posts` : tes posts LinkedIn.\n"
+            "- `lettres` : jusqu'à 5 anciennes lettres de motivation (les plus "
+            "récentes), que tu places dans `user_data/cover_letters/`.\n"
+            "- `les deux` : tes posts et tes lettres.\n"
+            "- `aucun` : un style professionnel neutre.",
+            "What can I use to follow your writing style?\n"
+            "- `posts`: your LinkedIn posts.\n"
+            "- `letters`: up to 5 former cover letters (the most recent ones), "
+            "which you place in `user_data/cover_letters/`.\n"
+            "- `both`: your posts and your letters.\n"
+            "- `none`: a neutral professional style.",
+        ),
+        tr(
+            "`posts`, `lettres`, `les deux` ou `aucun`.",
+            "`posts`, `letters`, `both` or `none`.",
+        ),
     )
     add(
         "misc",
-        "As-tu des centres d'intérêt, des participations à des concours de code "
-        "ou des contributions open source à mettre sur ton CV ?",
-        "un ou plusieurs éléments, séparés par des virgules, ou `aucun`.",
+        tr(
+            "As-tu des centres d'intérêt, des participations à des concours de code "
+            "ou des contributions open source à mettre sur ton CV ?",
+            "Do you have interests, coding competitions or open source "
+            "contributions to put on your CV?",
+        ),
+        tr(
+            "un ou plusieurs éléments, séparés par des virgules, ou `aucun`.",
+            "one or more items, separated by commas, or `none`.",
+        ),
     )
-    return {"intro": INTRO, "questions": questions}
+    return {
+        "interface_language": current_language(),
+        "intro": str(INTRO),
+        "questions": questions,
+    }
 
 
 def _next_number(questions: list[dict[str, Any]]) -> int:

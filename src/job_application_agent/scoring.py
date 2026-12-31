@@ -36,16 +36,18 @@ Rules applied by the code:
 - what the AI links to the profile must exist in the profile: an unknown
   skill, language or experience never gives points;
 - a skill written twice in the offer counts once, at its highest level;
-- an offer written in another language than the one of the user asks for this
-  language, even when it does not say so;
+- an offer written in English asks for English, even when it does not say so. The
+  tool targets the French market: French is never counted when the profile holds
+  it, whatever the interface language;
 - the contract and the wishes of the user (target role, ambition) are shown
   beside the score: they do not say how well the profile answers the offer;
 - the total is never below 0.
 
 The score is not a chance of being hired: nobody knows the other applicants.
 
-Each component comes with its reason, shown to the user. Reasons are in
-French for now. English texts are tracked in #55.
+Each component comes with its reason, shown to the user in the interface
+language. This language never changes the score (#55): what the offer asks for is
+compared with the languages of the profile, never with the one of the messages.
 """
 
 import tomllib
@@ -56,29 +58,35 @@ from typing import Any
 
 from job_application_agent.document_checks import all_texts, names_skill
 from job_application_agent.found_skills import mentions
+from job_application_agent.labels import PRESENT, choice_name
+from job_application_agent.language import Text, tr
 from job_application_agent.profile_reader import normalized
-from job_application_agent.profile_writer import PRESENT
 
 GRID_PATH = Path(__file__).parent / "scoring_grid.toml"
 
 COMPONENTS = {
-    "skills": "Compétences",
-    "experience": "Expérience",
-    "business": "Atout métier",
-    "language": "Langue",
-    "degree": "Diplôme",
+    "skills": Text("Compétences", "Skills"),
+    "experience": Text("Expérience", "Experience"),
+    "business": Text("Atout métier", "Business asset"),
+    "language": Text("Langue", "Language"),
+    "degree": Text("Diplôme", "Degree"),
 }
 # Shown beside the score, never counted.
-OUTSIDE_SCORE = {"contract": "Contrat", "context": "Contexte"}
+OUTSIDE_SCORE = {
+    "contract": Text("Contrat", "Contract"),
+    "context": Text("Contexte", "Context"),
+}
 LEVELS = {
-    "required": "requise",
-    "recommended": "fortement recommandée",
-    "plus": "un plus",
+    "required": Text("requise", "required"),
+    "recommended": Text("fortement recommandée", "strongly recommended"),
+    "plus": Text("un plus", "a plus"),
 }
 SIGNALS = {
-    "target_role": "correspond à un poste visé",
-    "ambition": "mène vers l'ambition à long terme",
-    "career_change": "ouvert aux reconversions",
+    "target_role": Text("correspond à un poste visé", "matches a target role"),
+    "ambition": Text(
+        "mène vers l'ambition à long terme", "leads to the long-term ambition"
+    ),
+    "career_change": Text("ouvert aux reconversions", "open to career changers"),
 }
 # The languages of an offer, with their names in the profile.
 OFFER_LANGUAGE_NAMES = {"fr": ("français", "french"), "en": ("anglais", "english")}
@@ -109,7 +117,7 @@ class Component:
 
     @property
     def label(self) -> str:
-        return COMPONENTS[self.key]
+        return str(COMPONENTS[self.key])
 
 
 @dataclass(frozen=True)
@@ -132,7 +140,12 @@ def load_grid(path: Path = GRID_PATH) -> dict[str, Any]:
     try:
         grid = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except tomllib.TOMLDecodeError as error:
-        raise GridError(f"{path.name} : fichier mal écrit ({error}).") from None
+        raise GridError(
+            tr(
+                f"{path.name} : fichier mal écrit ({error}).",
+                f"{path.name}: badly written file ({error}).",
+            )
+        ) from None
     needed = {
         "skills": ["points", "weights", "proof"],
         "experience": ["points", "missing"],
@@ -141,23 +154,46 @@ def load_grid(path: Path = GRID_PATH) -> dict[str, Any]:
         "degree": ["points", "malus"],
     }
     if "version" not in grid:
-        raise GridError(f"{path.name} : il manque « version ».")
+        raise GridError(
+            tr(
+                f"{path.name} : il manque « version ».",
+                f'{path.name}: "version" is missing.',
+            )
+        )
     for section, keys in needed.items():
         for key in keys:
             if key not in grid.get(section, {}):
-                raise GridError(f"{path.name} : il manque « {key} » dans [{section}].")
+                raise GridError(
+                    tr(
+                        f"{path.name} : il manque « {key} » dans [{section}].",
+                        f'{path.name}: "{key}" is missing in [{section}].',
+                    )
+                )
     for level in LEVELS:
         if level not in grid["skills"]["weights"]:
             raise GridError(
-                f"{path.name} : il manque « {level} » dans [skills.weights]."
+                tr(
+                    f"{path.name} : il manque « {level} » dans [skills.weights].",
+                    f'{path.name}: "{level}" is missing in [skills.weights].',
+                )
             )
     for proof in PROOFS:
         if proof not in grid["skills"]["proof"]:
-            raise GridError(f"{path.name} : il manque « {proof} » dans [skills.proof].")
+            raise GridError(
+                tr(
+                    f"{path.name} : il manque « {proof} » dans [skills.proof].",
+                    f'{path.name}: "{proof}" is missing in [skills.proof].',
+                )
+            )
     check_numbers(grid, path.name)
     check_missing_years(grid["experience"]["missing"], path.name)
     if not grid["skills"]["points"]:
-        raise GridError(f"{path.name} : les « points » de [skills] doivent dépasser 0.")
+        raise GridError(
+            tr(
+                f"{path.name} : les « points » de [skills] doivent dépasser 0.",
+                f'{path.name}: the "points" of [skills] must be above 0.',
+            )
+        )
     return grid
 
 
@@ -171,7 +207,10 @@ def check_numbers(value: Any, name: str, place: str = "") -> None:
             check_numbers(item, name, place)
     elif not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise GridError(
-            f"{name} : « {place} » doit être un nombre entier positif, lu « {value} »."
+            tr(
+                f"{name} : « {place} » doit être un nombre entier positif, lu « {value} ».",
+                f'{name}: "{place}" must be a positive whole number, read "{value}".',
+            )
         )
 
 
@@ -182,13 +221,20 @@ def check_missing_years(rows: list[dict[str, int]], name: str) -> None:
     in_order = numbers == sorted(set(numbers))
     if not rows or limits[-1] is not None or len(numbers) != len(rows) - 1:
         raise GridError(
-            f"{name} : dans [[experience.missing]], seule la dernière ligne n'a pas "
-            "de « under »."
+            tr(
+                f"{name} : dans [[experience.missing]], seule la dernière ligne n'a pas "
+                "de « under ».",
+                f'{name}: in [[experience.missing]], only the last row has no "under".',
+            )
         )
     if not in_order or any("points" not in row for row in rows):
         raise GridError(
-            f"{name} : dans [[experience.missing]], chaque ligne a des « points » et "
-            "les « under » vont du plus petit au plus grand."
+            tr(
+                f"{name} : dans [[experience.missing]], chaque ligne a des « points » et "
+                "les « under » vont du plus petit au plus grand.",
+                f'{name}: in [[experience.missing]], each row has "points", and the '
+                '"under" values go from the smallest to the largest.',
+            )
         )
 
 
@@ -296,6 +342,12 @@ def proof_entries(
     }
 
 
+def shown_skill(item: dict[str, Any]) -> str:
+    """The name of a skill of the profile, in the interface language if known."""
+    french, english = item["skill_fr"], item["skill_en"]
+    return tr(french or english, english or french)
+
+
 def with_best_choices(facts: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any]:
     """The facts, each choice of the offer linked to the best proven skill.
 
@@ -309,7 +361,7 @@ def with_best_choices(facts: dict[str, Any], profile: dict[str, Any]) -> dict[st
         owned, offered = skill["profile_skill"], skill["names"]
         if len(offered) > 1 and normalized(owned or "") in known:
             named = [
-                item["skill_fr"] or item["skill_en"]
+                shown_skill(item)
                 for name in offered
                 for item in profile["skills"]
                 if mentions(name, item["skill_fr"]) or mentions(name, item["skill_en"])
@@ -357,20 +409,29 @@ def score_skills(
     proofs = skill_proofs(facts, profile, grid)
     possible = sum(weights[skill["level"]] for skill in asked)
     if not possible:
-        return Component("skills", 0, 0, "l'offre ne cite aucune compétence")
+        return Component(
+            "skills",
+            0,
+            0,
+            tr("l'offre ne cite aucune compétence", "the offer names no skill"),
+        )
     covered = sum(
         weights[skill["level"]]
         * grid["skills"]["proof"][proofs[skill["profile_skill"]]]
         for skill in asked
         if skill not in missing
     )
-    reason = f"{len(asked) - len(missing)} sur {len(asked)} dans ton profil"
+    reason = tr(
+        f"{len(asked) - len(missing)} sur {len(asked)} dans ton profil",
+        f"{len(asked) - len(missing)} of {len(asked)} in your profile",
+    )
     if missing:
         names = [
-            f"{' ou '.join(skill['names'])} ({LEVELS[skill['level']]})"
+            f"{tr(' ou ', ' or ').join(skill['names'])} ({LEVELS[skill['level']]})"
             for skill in missing
         ]
-        reason += f" ; il manque {', '.join(names)}"
+        listed = ", ".join(names)
+        reason += tr(f" ; il manque {listed}", f"; missing: {listed}")
     points = rounded(maximum * covered / possible / 100)
     return Component("skills", points, maximum, reason)
 
@@ -414,12 +475,13 @@ def months_of(experience: dict[str, Any], today: date) -> set[int] | None:
 
 
 def duration(months: int) -> str:
-    """`27` gives `"2 ans et 3 mois"`."""
+    """`27` gives `"2 ans et 3 mois"`, or `"2 years and 3 months"`."""
     years, rest = divmod(months, 12)
-    parts = [f"{years} an{'s' if years > 1 else ''}"] if years else []
+    many = "s" if years > 1 else ""
+    parts = [tr(f"{years} an{many}", f"{years} year{many}")] if years else []
     if rest or not years:
-        parts.append(f"{rest} mois")
-    return " et ".join(parts)
+        parts.append(tr(f"{rest} mois", f"{rest} month{'' if rest == 1 else 's'}"))
+    return tr(" et ", " and ").join(parts)
 
 
 def score_experience(
@@ -433,9 +495,16 @@ def score_experience(
     maximum = grid["experience"]["points"]
     asked = facts["experience"]
     if asked["junior_accepted"]:
-        return Component("experience", 0, 0, "profils juniors acceptés")
+        return Component(
+            "experience",
+            0,
+            0,
+            tr("profils juniors acceptés", "junior profiles accepted"),
+        )
     if not asked["years"]:
-        return Component("experience", 0, 0, "aucune durée demandée")
+        return Component(
+            "experience", 0, 0, tr("aucune durée demandée", "no duration asked")
+        )
 
     worked: set[int] = set()
     undated = []
@@ -450,13 +519,19 @@ def score_experience(
 
     asked_months = rounded(asked["years"] * 12)
     missing = asked_months - len(worked)
-    field = f" en {asked['field']}" if asked["field"] else ""
-    reason = (
-        f"l'offre demande {duration(asked_months)}{field}, "
-        f"tu as {duration(len(worked))}"
+    wanted, held = duration(asked_months), duration(len(worked))
+    if asked["field"]:
+        wanted = tr(f"{wanted} en {asked['field']}", f"{wanted} in {asked['field']}")
+    reason = tr(
+        f"l'offre demande {wanted}, tu as {held}",
+        f"the offer asks for {wanted}, you have {held}",
     )
     if undated:
-        reason += f" ; sans dates, non compté : {', '.join(undated)}"
+        listed = ", ".join(undated)
+        reason += tr(
+            f" ; sans dates, non compté : {listed}",
+            f"; no dates, not counted: {listed}",
+        )
     if missing <= 0:
         return Component("experience", maximum, maximum, reason)
     row = next(
@@ -482,10 +557,22 @@ def score_business(
         (item for item in profile["experiences"] if item["id"] == cited), None
     )
     if level == "none":
-        return Component("business", 0, 0, "aucun secteur ni métier demandé")
+        return Component(
+            "business",
+            0,
+            0,
+            tr("aucun secteur ni métier demandé", "no sector or function asked"),
+        )
     if level == "missing" or experience is None:
-        reason = facts["business"]["reason"] or "expérience demandée"
-        return Component("business", 0, maximum, f"{reason} (absent de ton profil)")
+        reason = facts["business"]["reason"] or tr(
+            "expérience demandée", "experience asked"
+        )
+        return Component(
+            "business",
+            0,
+            maximum,
+            tr(f"{reason} (absent de ton profil)", f"{reason} (not in your profile)"),
+        )
     points = maximum if level == "strong" else grid["business"]["partial"]
     return Component(
         "business",
@@ -495,41 +582,59 @@ def score_business(
     )
 
 
-def implied_language(
+def is_french(name: str | None) -> bool:
+    return normalized(name or "") in map(normalized, OFFER_LANGUAGE_NAMES["fr"])
+
+
+def asked_languages(
     facts: dict[str, Any], profile: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """The language the offer is written in, when the user speaks another one.
+    """The languages to compare with the profile, the same for every interface.
 
-    Nothing is added when the offer already asks for it with its own level.
+    - The language the offer is written in is asked for, unless the offer already
+      gives its own level.
+    - French is the exception, on the French market: it is left out when the
+      profile holds it at the level asked, and an offer in French is not enough
+      to say that it is missing. Many native speakers do not list it.
     """
-    front_matter = profile.get("front_matter", {}).get("profil", {})
-    if facts["language"] == (front_matter.get("interface_language") or "fr"):
-        return []
-    names = {normalized(name) for name in OFFER_LANGUAGE_NAMES[facts["language"]]}
-    if any(normalized(item["name"]) in names for item in facts["languages"]):
-        return []
+    held = {normalized(item["language"] or "") for item in profile["languages"]}
+    asked = [
+        item
+        for item in facts["languages"]
+        if not (
+            is_french(item["name"])
+            and item["level_reached"]
+            and normalized(item["profile_language"] or "") in held
+        )
+    ]
+    written = facts["language"]
+    names = {normalized(name) for name in OFFER_LANGUAGE_NAMES[written]}
+    given = any(normalized(item["name"]) in names for item in facts["languages"])
+    if written == "fr" or given:
+        return asked
     known = [
         item["language"]
         for item in profile["languages"]
         if normalized(item["language"] or "") in names
     ]
-    name = OFFER_LANGUAGE_NAMES[facts["language"]][0]
-    return [
-        {
-            "name": f"{name} (langue de l'offre)",
-            "profile_language": known[0] if known else None,
-            "level_reached": bool(known),
-        }
-    ]
+    french, english = OFFER_LANGUAGE_NAMES[written]
+    name = tr(french, english)
+    implied = {
+        "name": tr(f"{name} (langue de l'offre)", f"{name} (language of the offer)"),
+        "profile_language": known[0] if known else None,
+        "level_reached": bool(known),
+    }
+    return [*asked, implied]
 
 
 def score_language(
     facts: dict[str, Any], profile: dict[str, Any], grid: dict[str, Any]
 ) -> Component:
     maximum = grid["language"]["points"]
-    asked = [*facts["languages"], *implied_language(facts, profile)]
+    asked = asked_languages(facts, profile)
     if not asked:
-        return Component("language", 0, 0, "aucune autre langue demandée")
+        reason = tr("aucune autre langue demandée", "no other language asked")
+        return Component("language", 0, 0, reason)
     known = {
         normalized(item["language"])
         for item in profile["languages"]
@@ -542,10 +647,12 @@ def score_language(
         or normalized(item["profile_language"] or "") not in known
     ]
     if missing:
-        reason = f"niveau non atteint : {', '.join(missing)}"
+        listed = ", ".join(missing)
+        reason = tr(f"niveau non atteint : {listed}", f"level not reached: {listed}")
         return Component("language", 0, maximum, reason)
-    names = ", ".join(item["name"] for item in asked)
-    return Component("language", maximum, maximum, f"niveau atteint : {names}")
+    listed = ", ".join(item["name"] for item in asked)
+    reason = tr(f"niveau atteint : {listed}", f"level reached: {listed}")
+    return Component("language", maximum, maximum, reason)
 
 
 def context_text(facts: dict[str, Any], profile: dict[str, Any]) -> str:
@@ -556,39 +663,69 @@ def context_text(facts: dict[str, Any], profile: dict[str, Any]) -> str:
         "career_change": True,
     }
     found = [
-        text for key, text in SIGNALS.items() if facts["context"][key] and possible[key]
+        str(text)
+        for key, text in SIGNALS.items()
+        if facts["context"][key] and possible[key]
     ]
-    return ", ".join(found) or "ne correspond à aucun de tes postes visés"
+    return ", ".join(found) or tr(
+        "ne correspond à aucun de tes postes visés", "matches none of your target roles"
+    )
+
+
+def contract_names(contracts: list[str]) -> str:
+    """`["CDI", "CDD"]` gives `"CDI ou CDD"`, or `"permanent or fixed-term"`."""
+    return tr(" ou ", " or ").join(
+        choice_name("contract_types", name) for name in contracts
+    )
 
 
 def contract_text(facts: dict[str, Any], profile: dict[str, Any]) -> str:
     offered, wanted = facts["contracts"], profile["search"]["contract_types"]
     if not offered:
-        return "non précisé dans l'offre, à vérifier"
-    names = " ou ".join(offered)
+        return tr(
+            "non précisé dans l'offre, à vérifier", "not given in the offer, to check"
+        )
+    names = contract_names(offered)
     if not wanted:
-        return f"{names} ; ton type de contrat n'est pas renseigné dans profil.md"
+        return tr(
+            f"{names} ; ton type de contrat n'est pas renseigné dans profil.md",
+            f"{names}; your type of contract is not given in profil.md",
+        )
     if {normalized(name) for name in offered} & {normalized(name) for name in wanted}:
-        return f"{names}, recherché"
-    return f"{names}, alors que tu cherches {' ou '.join(wanted)}"
+        return tr(f"{names}, recherché", f"{names}, wanted")
+    return tr(
+        f"{names}, alors que tu cherches {contract_names(wanted)}",
+        f"{names}, while you are looking for {contract_names(wanted)}",
+    )
 
 
 def score_degree(facts: dict[str, Any], grid: dict[str, Any]) -> Component:
     maximum = grid["degree"]["points"]
     degree = facts["degree"]
     if not degree["required"]:
-        return Component("degree", 0, 0, "aucun diplôme exigé")
+        return Component(
+            "degree", 0, 0, tr("aucun diplôme exigé", "no degree required")
+        )
     if degree["reached"]:
-        reason = f"{degree['required']} exigé, niveau atteint"
+        reason = tr(
+            f"{degree['required']} exigé, niveau atteint",
+            f"{degree['required']} required, level reached",
+        )
         return Component("degree", maximum, maximum, reason)
     if degree["equivalence"]:
-        reason = f"{degree['required']} demandé, équivalence acceptée"
+        reason = tr(
+            f"{degree['required']} demandé, équivalence acceptée",
+            f"{degree['required']} asked, equivalent accepted",
+        )
         return Component("degree", maximum, maximum, reason)
     return Component(
         "degree",
         0,
         maximum,
-        f"{degree['required']} exigé, sans équivalence",
+        tr(
+            f"{degree['required']} exigé, sans équivalence",
+            f"{degree['required']} required, no equivalent accepted",
+        ),
         malus=grid["degree"]["malus"],
     )
 
