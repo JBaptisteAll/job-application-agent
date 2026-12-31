@@ -27,7 +27,7 @@ A skill is **well read** when it is found with the right level. A skill
 forgotten, a skill added and a wrong level are mistakes: 8 skills well read and
 1 added give 8 out of 9. A name in `tolerated` may be read or not.
 
-Messages are in French for now. English texts are tracked in #55.
+A tool to develop the project, not for its users: its messages stay in French.
 """
 
 import argparse

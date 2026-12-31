@@ -28,8 +28,8 @@ With `--repository`, the command searches the files that Git publishes instead
   is the address of the repository: neither is a leak.
 
 Exit code 0 means that nothing was found, 1 that something was found or that
-the search is not complete. No AI is called here. Messages are in French for now
-(see #55).
+the search is not complete. No AI is called here. A tool to develop
+the project, not for its users: its messages stay in French.
 """
 
 import argparse

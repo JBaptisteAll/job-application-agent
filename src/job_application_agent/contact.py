@@ -16,6 +16,8 @@ The user still corrects both values in `profil.md`, the only source.
 import re
 from typing import Any
 
+from job_application_agent.language import tr
+
 # `phones` is the list of the archive, `phone` the value kept in `profil.md`.
 CONTACT_FIELDS = ("email", "phone", "phones")
 
@@ -42,5 +44,8 @@ def hide_contact(text: str) -> str:
     """A text shown in the terminal, which the AI also reads."""
     text = _EMAIL.sub("[email]", text)
     return _PHONE.sub(
-        lambda found: found[0] if _DATES.search(found[0]) else "[téléphone]", text
+        lambda found: (
+            found[0] if _DATES.search(found[0]) else tr("[téléphone]", "[phone]")
+        ),
+        text,
     )

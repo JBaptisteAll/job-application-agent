@@ -22,6 +22,8 @@ Tous les fichiers personnels vivent dans `user_data/`. Rien de ce que vous y met
 
 **Fichiers PDF.** Chaque CV et chaque lettre est un fichier Word. Avec [LibreOffice](https://www.libreoffice.org/) (gratuit), l'agent crée aussi le PDF et garde le CV sur une page. Après une retouche dans Word, `uv run export-pdf <dossier>` recrée le PDF.
 
+**Français ou anglais ?** `/init-profil` demande quelle langue l'outil doit parler. Pour en changer plus tard, relancez `/init-profil` : il ne demande que la langue, puis change les messages et les titres de vos fichiers de profil, jamais ce que vous avez écrit. Le CV et la lettre suivent la langue de chaque offre.
+
 Pour supprimer tous les fichiers personnels en gardant les `README.md`, lancez depuis la racine du dépôt (irréversible) :
 
 ```bash

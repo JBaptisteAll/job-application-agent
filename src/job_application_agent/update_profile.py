@@ -15,8 +15,6 @@ Nothing here changes `profil.md`, `experiences.md` or `projets.md`: new
 entries are only added by `uv run update-profil --apply`, once the AI texts
 are written and checked. `--apply` also adds the skills found in the texts
 of the new entries (issue #75), unless the skills table already has them. No AI is called here.
-
-Messages are in French for now. English texts are tracked in #55.
 """
 
 import argparse
@@ -42,8 +40,15 @@ from job_application_agent.init_profile import (
     save_profile_data,
     write_json,
 )
-from job_application_agent.labels import LABELS, PRESENT, label, yes_no
-from job_application_agent.markers import NONE, is_none
+from job_application_agent.labels import (
+    LABEL_FORMS,
+    LABELS,
+    PRESENT_TEXT,
+    colon,
+    yes_no,
+)
+from job_application_agent.language import Text, tr, use_interface_language
+from job_application_agent.markers import NONE, is_none, normalized
 from job_application_agent.paths import (
     AI_TEXTS_PATH,
     ARCHIVE_CONTACT_PATH,
@@ -69,8 +74,10 @@ from job_application_agent.profile_data import (
 )
 from job_application_agent.profile_update import (
     append_rows,
+    heading_index,
     insert_entry,
     set_front_matter,
+    split_lines,
     table_names,
 )
 from job_application_agent.profile_writer import (
@@ -105,39 +112,39 @@ SECTION_TITLES = {
 }
 
 ENTRY_NAMES = {
-    "experiences": "Expérience",
-    "education": "Formation",
-    "skills": "Compétence",
-    "certifications": "Certification",
-    "projects": "Projet",
-    "languages": "Langue",
-    "volunteering": "Bénévolat",
+    "experiences": Text("Expérience", "Position"),
+    "education": Text("Formation", "Education"),
+    "skills": Text("Compétence", "Skill"),
+    "certifications": Text("Certification", "Certification"),
+    "projects": Text("Projet", "Project"),
+    "languages": Text("Langue", "Language"),
+    "volunteering": Text("Bénévolat", "Volunteering"),
 }
 
 FIELD_LABELS = {
     "first_name": LABELS["first_name"],
     "last_name": LABELS["last_name"],
-    "headline": "Titre LinkedIn",
-    "location": "Lieu",
+    "headline": Text("Titre LinkedIn", "LinkedIn headline"),
+    "location": Text("Lieu", "Location"),
     "email": LABELS["email"],
-    "phones": "Téléphones",
-    "websites": "Sites web",
+    "phones": Text("Téléphones", "Phones"),
+    "websites": Text("Sites web", "Websites"),
     "summary": LABELS["summary"],
-    "company": "Entreprise",
-    "title": "Intitulé",
+    "company": Text("Entreprise", "Company"),
+    "title": Text("Intitulé", "Job title"),
     "start": LABELS["start"],
     "end": LABELS["end"],
     "description": LABELS["description"],
     "url": LABELS["url"],
-    "notes": "Notes",
-    "activities": "Activités",
-    "proficiency": "Niveau",
+    "notes": Text("Notes", "Notes"),
+    "activities": Text("Activités", "Activities"),
+    "proficiency": Text("Niveau", "Level"),
     "role": LABELS["role"],
     "cause": LABELS["cause"],
     "references_on_request": LABELS["references_on_request"],
 }
 
-EMPTY = "(vide)"
+EMPTY = Text("(vide)", "(empty)")
 
 
 class UpdateError(Exception):
@@ -153,18 +160,28 @@ def read_snapshot(path: Path = SNAPSHOT_PATH) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise UpdateError(
-            f"Copie de l'archive introuvable ({path.as_posix()}). Ton profil a "
-            "sans doute été créé avant cette fonctionnalité : la mise à jour ne "
-            "peut pas savoir ce qui a changé depuis. Aucun fichier n'a été "
-            "modifié. Pour repartir de ta nouvelle archive, sauvegarde tes "
-            "corrections, puis relance /init-profil."
+            tr(
+                f"Copie de l'archive introuvable ({path.as_posix()}). Ton profil a "
+                "sans doute été créé avant cette fonctionnalité : la mise à jour ne "
+                "peut pas savoir ce qui a changé depuis. Aucun fichier n'a été "
+                "modifié. Pour repartir de ta nouvelle archive, sauvegarde tes "
+                "corrections, puis relance /init-profil.",
+                f"Copy of the archive not found ({path.as_posix()}). Your profile was "
+                "probably created before this feature: the update cannot know what has "
+                "changed since. No file was changed. To start again from your new "
+                "archive, save your corrections, then run /init-profil again.",
+            )
         ) from None
     except json.JSONDecodeError:
         data = None
     if not isinstance(data, dict):
         raise UpdateError(
-            f"La copie de l'archive est illisible : {path.as_posix()}. "
-            "Aucun fichier n'a été modifié."
+            tr(
+                f"La copie de l'archive est illisible : {path.as_posix()}. "
+                "Aucun fichier n'a été modifié.",
+                f"The copy of the archive is unreadable: {path.as_posix()}. "
+                "No file was changed.",
+            )
         )
     return data
 
@@ -178,8 +195,12 @@ def check_dates(previous: str | None, current: str | None) -> bool:
     if previous and current:
         if current < previous:
             raise UpdateError(
-                f"Cette archive ({current}) est plus ancienne que celle de ton "
-                f"profil ({previous}). Dépose une archive plus récente."
+                tr(
+                    f"Cette archive ({current}) est plus ancienne que celle de ton "
+                    f"profil ({previous}). Dépose une archive plus récente.",
+                    f"This archive ({current}) is older than the one of your profile "
+                    f"({previous}). Drop a newer archive.",
+                )
             )
         return current > previous
     return True
@@ -217,7 +238,7 @@ def changes_for_ai(
 def shown(value: Any) -> str:
     """A value as the user reads it in the report."""
     if value is None or value == "" or value == []:
-        return EMPTY
+        return str(EMPTY)
     if isinstance(value, list):
         return ", ".join(
             shown(item.get("url") if isinstance(item, dict) else item) for item in value
@@ -236,7 +257,7 @@ def period(entry: dict[str, Any]) -> str:
     start = plain(entry, "start")
     if not start:
         return ""
-    return f" ({start} → {plain(entry, 'end') or PRESENT})"
+    return f" ({start} → {plain(entry, 'end') or PRESENT_TEXT})"
 
 
 def describe_new(change: Change) -> str:
@@ -245,16 +266,16 @@ def describe_new(change: Change) -> str:
     name = ENTRY_NAMES[change.section]
     if change.section == "experiences":
         company, title = plain(entry, "company"), plain(entry, "title")
-        return f"{name} : {company}, {title}{period(entry)}"
+        return f"{name}{colon()}{company}, {title}{period(entry)}"
     if change.section == "projects":
-        return f"{name} : {plain(entry, 'title')}{period(entry)}"
+        return f"{name}{colon()}{plain(entry, 'title')}{period(entry)}"
     if change.section == "certifications":
         date = plain(entry, "start")
-        return f"{name} : {change.label}" + (f" ({date})" if date else "")
+        return f"{name}{colon()}{change.label}" + (f" ({date})" if date else "")
     if change.section == "languages":
         level = plain(entry, "proficiency")
-        return f"{name} : {change.label}" + (f" ({level})" if level else "")
-    return f"{name} : {change.label}"
+        return f"{name}{colon()}{change.label}" + (f" ({level})" if level else "")
+    return f"{name}{colon()}{change.label}"
 
 
 def quoted(text: Any) -> list[str]:
@@ -268,15 +289,23 @@ def suggestion_lines(texts: Any) -> list[str]:
     lines = []
     bullets = texts.get("bullets")
     if isinstance(bullets, list) and bullets:
-        lines.append("  Suggestions de points, à copier si elles te plaisent :")
+        lines.append(
+            tr(
+                "  Suggestions de points, à copier si elles te plaisent :",
+                "  Suggested points, to copy if you like them:",
+            )
+        )
         for bullet in bullets:
             bullet = bullet if isinstance(bullet, dict) else {}
-            lines.append(f"  - FR : {shown(bullet.get('fr'))}")
-            lines.append(f"    EN : {shown(bullet.get('en'))}")
+            lines.append(f"  - FR{colon()}{shown(bullet.get('fr'))}")
+            lines.append(f"    EN{colon()}{shown(bullet.get('en'))}")
     for key, name in (("summary_fr", "FR"), ("summary_en", "EN")):
         if texts.get(key):
-            lines += [f"  Suggestion de résumé ({name}) :", *quoted(texts[key])]
-    return lines or ["  Aucune suggestion rédigée."]
+            title = tr(
+                f"  Suggestion de résumé ({name}) :", f"  Suggested summary ({name}):"
+            )
+            lines += [title, *quoted(texts[key])]
+    return lines or [tr("  Aucune suggestion rédigée.", "  No suggestion written.")]
 
 
 def describe_changed(
@@ -292,48 +321,67 @@ def describe_changed(
     if (change.section, change.field) in SUGGESTION_FIELDS:
         return [
             (
-                f"- {prefix}{label} modifiée sur LinkedIn. Tes textes ont été "
-                "écrits à partir de l'ancien texte : vérifie qu'ils sont "
-                "toujours justes."
+                tr(
+                    f"- {prefix}{label} modifiée sur LinkedIn. Tes textes ont été "
+                    "écrits à partir de l'ancien texte : vérifie qu'ils sont "
+                    "toujours justes.",
+                    f"- {prefix}{label} changed on LinkedIn. Your texts were written from "
+                    "the former text: check that they are still right.",
+                )
             ),
-            "  Avant :",
+            tr("  Avant :", "  Before:"),
             *quoted(change.before),
-            "  Après :",
+            tr("  Après :", "  After:"),
             *quoted(change.after),
             *(
                 suggestion_lines((suggestions or {}).get(change.label))
                 if applied
-                else ["  Suggestions : ajoutées par l'étape suivante (`--apply`)."]
+                else [
+                    tr(
+                        "  Suggestions : ajoutées par l'étape suivante (`--apply`).",
+                        "  Suggestions: added by the next step (`--apply`).",
+                    )
+                ]
             ),
         ]
     if change.field == "summary":
         return [
-            f"- {label} modifié.",
-            "  Avant :",
+            tr(f"- {label} modifié.", f"- {label} changed."),
+            tr("  Avant :", "  Before:"),
             *quoted(change.before),
-            "  Après :",
+            tr("  Après :", "  After:"),
             *quoted(change.after),
         ]
     if change.section == "identity" and change.field in CONTACT_FIELDS:
         # The AI reads this report: the value stays in its own file (#103).
         place = ARCHIVE_CONTACT_PATH.as_posix()
-        return [f"- {label} : modifié sur LinkedIn. Nouvelle valeur dans {place}."]
+        return [
+            tr(
+                f"- {label} : modifié sur LinkedIn. Nouvelle valeur dans {place}.",
+                f"- {label}: changed on LinkedIn. New value in {place}.",
+            )
+        ]
     before, after = shown(change.before), shown(change.after)
     if change.field == "end" and change.section in ENTRY_NAMES:
         # An empty end date means a current position, project or role.
-        before = PRESENT if change.before is None else before
-        after = PRESENT if change.after is None else after
-    return [f"- {prefix}{label} : {before} → {after}"]
+        before = str(PRESENT_TEXT) if change.before is None else before
+        after = str(PRESENT_TEXT) if change.after is None else after
+    return [f"- {prefix}{label}{colon()}{before} → {after}"]
 
 
 def missing_advice(change: Change) -> str:
     name = ENTRY_NAMES[change.section]
     if change.section in ("experiences", "projects"):
-        return (
+        return tr(
             f"- {name} : {change.label}. Si tu ne veux plus l'afficher, "
-            "mets « Visible : non »."
+            "mets « Visible : non ».",
+            f"- {name}: {change.label}. If you no longer want to show it, write "
+            '"Visible: no".',
         )
-    return f"- {name} : {change.label}. À retirer de ton profil si tu veux."
+    return tr(
+        f"- {name} : {change.label}. À retirer de ton profil si tu veux.",
+        f"- {name}: {change.label}. To remove from your profile if you want.",
+    )
 
 
 def render_report(
@@ -353,15 +401,27 @@ def render_report(
     found in the texts of the new entries and added by `--apply` (#75).
     """
     not_added = not_added or {}
+    undated = tr("sans date", "no date")
+    new_date, former_date = current or undated, previous or undated
     lines = [
-        (
-            f"# Mise à jour du profil : archive du {current or 'sans date'} "
-            f"(précédente : {previous or 'sans date'})"
+        tr(
+            f"# Mise à jour du profil : archive du {new_date} "
+            f"(précédente : {former_date})",
+            f"# Profile update: archive of {new_date} (previous: {former_date})",
         ),
         "",
     ]
     if not changes:
-        return "\n".join([*lines, "Rien n'a changé : ton profil est à jour.", ""])
+        return "\n".join(
+            [
+                *lines,
+                tr(
+                    "Rien n'a changé : ton profil est à jour.",
+                    "Nothing has changed: your profile is up to date.",
+                ),
+                "",
+            ]
+        )
 
     added = [
         c
@@ -378,28 +438,44 @@ def render_report(
     missing = [c for c in changes if c.kind == MISSING]
 
     if added or found_skills:
-        title = (
-            "Ajouté automatiquement"
-            if applied
-            else ("Sera ajouté automatiquement (étape `--apply`)")
+        title = tr(
+            "Sera ajouté automatiquement (étape `--apply`)",
+            "Will be added automatically (`--apply` step)",
         )
+        if applied:
+            title = tr("Ajouté automatiquement", "Added automatically")
         lines += [f"## ✅ {title}", ""]
         skills = [c.label for c in added if c.section == "skills"]
         lines += [f"- {describe_new(c)}" for c in added if c.section != "skills"]
         if skills:
             lines.append(
-                f"- Compétences : {', '.join(skills)} (mise en avant : non, "
-                "à changer si tu veux)"
+                tr(
+                    f"- Compétences : {', '.join(skills)} (mise en avant : non, "
+                    "à changer si tu veux)",
+                    f"- Skills: {', '.join(skills)} (featured: no, to change if you "
+                    "want)",
+                )
             )
         if found_skills:
             lines.append(
-                f"- Compétences trouvées dans les textes : {', '.join(found_skills)} "
-                "(absentes de tes compétences LinkedIn, mise en avant : non)"
+                tr(
+                    "- Compétences trouvées dans les textes : "
+                    f"{', '.join(found_skills)} "
+                    "(absentes de tes compétences LinkedIn, mise en avant : non)",
+                    f"- Skills found in the texts: {', '.join(found_skills)} "
+                    "(not in your LinkedIn skills, featured: no)",
+                )
             )
         lines.append("")
 
     if to_report:
-        lines += ["## ✏️ À reporter toi-même si tu le souhaites", ""]
+        lines += [
+            tr(
+                "## ✏️ À reporter toi-même si tu le souhaites",
+                "## ✏️ To report yourself if you want",
+            ),
+            "",
+        ]
         for section, title in SECTION_TITLES.items():
             group = [c for c in to_report if c.section == section]
             if not group:
@@ -408,7 +484,10 @@ def render_report(
             for change in group:
                 if change.kind == NEW:
                     lines.append(
-                        f"- Nouvelle entrée, à ajouter : {describe_new(change)}"
+                        tr(
+                            f"- Nouvelle entrée, à ajouter : {describe_new(change)}",
+                            f"- New entry, to add: {describe_new(change)}",
+                        )
                     )
                 else:
                     lines += describe_changed(change, applied, suggestions)
@@ -416,18 +495,26 @@ def render_report(
 
     if not_added:
         lines += [
-            "## ⚠️ Pas pu être ajouté automatiquement",
+            tr(
+                "## ⚠️ Pas pu être ajouté automatiquement",
+                "## ⚠️ Could not be added automatically",
+            ),
             "",
             (
-                "Le titre de section ou l'entrée qui sert de repère a changé dans "
-                "ton fichier : rien n'a été inséré au hasard. Copie ces lignes à "
-                "la bonne place si tu veux les garder."
+                tr(
+                    "Le titre de section ou l'entrée qui sert de repère a changé dans "
+                    "ton fichier : rien n'a été inséré au hasard. Copie ces lignes à "
+                    "la bonne place si tu veux les garder.",
+                    "The section title or the entry used as a landmark has changed in your "
+                    "file: nothing was inserted at random. Copy these lines to the right "
+                    "place if you want to keep them.",
+                )
             ),
             "",
         ]
         for (section, label), content in not_added.items():
             lines += [
-                f"- {ENTRY_NAMES[section]} : {label}",
+                f"- {ENTRY_NAMES[section]}{colon()}{label}",
                 "",
                 "```markdown",
                 *content,
@@ -436,7 +523,13 @@ def render_report(
             ]
 
     if missing:
-        lines += ["## 🗑️ Absent de la nouvelle archive (rien n'a été supprimé)", ""]
+        lines += [
+            tr(
+                "## 🗑️ Absent de la nouvelle archive (rien n'a été supprimé)",
+                "## 🗑️ Not in the new archive (nothing was deleted)",
+            ),
+            "",
+        ]
         lines += [missing_advice(c) for c in missing]
         lines.append("")
 
@@ -454,14 +547,20 @@ def read_work_json(path: Path, required: bool = True) -> dict[str, Any]:
         if not required:
             return {}
         raise UpdateError(
-            f"Fichier introuvable : {path.as_posix()}. Lance d'abord "
-            "`uv run update-profil`."
+            tr(
+                f"Fichier introuvable : {path.as_posix()}. Lance d'abord "
+                "`uv run update-profil`.",
+                f"File not found: {path.as_posix()}. Run `uv run update-profil` first.",
+            )
         ) from None
     except json.JSONDecodeError:
         data = None
     if not isinstance(data, dict):
         raise UpdateError(
-            f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}"
+            tr(
+                f"Ce fichier n'est pas un objet JSON valide : {path.as_posix()}",
+                f"This file is not a valid JSON object: {path.as_posix()}",
+            )
         )
     return data
 
@@ -496,7 +595,7 @@ def new_found_skills(
     A skill already in the table of `profil.md`, under any of its names, is
     left out: found by an earlier run, or added by the user.
     """
-    known = table_names(profil, label("skills"))
+    known = table_names(profil, LABELS["skills"].versions())
     return [
         skill
         for skill in sort_found_skills(new_data, ai, ids).kept
@@ -540,12 +639,17 @@ class Applied:
     found_skills: list[str] = field(default_factory=list)
 
 
+def says_nothing(line: str) -> bool:
+    """`Aucune expérience dans l'archive.`, in French or in English."""
+    empty = LABEL_FORMS["no_experience"] | LABEL_FORMS["no_project"]
+    return normalized(line) in empty
+
+
 def add_entries(
     text: str,
     new: list[Change],
     order: list[str],
     block_of: Any,
-    empty_line: str,
 ) -> tuple[str, bool]:
     """Insert the new entries of `experiences.md` or `projets.md`.
 
@@ -554,10 +658,10 @@ def add_entries(
     """
     changed = False
     for change in new:
-        if f"### {change.label} :" in text:
+        if heading_index(split_lines(text), change.label) >= 0:
             continue  # Already added by the user: never twice.
         text = insert_entry(
-            text, change.label, block_of(change.entry), order, empty_line
+            text, change.label, block_of(change.entry), order, says_nothing
         )
         changed = True
     return text, changed
@@ -574,7 +678,7 @@ def add_rows(
     """Add the rows of new skills or certifications to `profil.md`."""
     if not rows:
         return text, False
-    result = append_rows(text, label(section), table_header, rows, is_none)
+    result = append_rows(text, LABELS[section].versions(), table_header, rows, is_none)
     if result is None:
         for name, line in zip(labels, rows, strict=True):
             not_added[(section, name)] = [line]
@@ -599,7 +703,6 @@ def apply_changes(
         new_in("experiences"),
         [item["id"] for item in new_data["experiences"]],
         lambda entry: experience_entry(entry, ai),
-        label("no_experience"),
     )
     # Found skills only count in the new entries: the others are already in
     # the profile, with the skills of their time (issue #75).
@@ -614,7 +717,6 @@ def apply_changes(
         new_in("projects"),
         [item["id"] for item in new_data["projects"]],
         lambda entry: project_entry(entry, ai, allowed),
-        label("no_project"),
     )
     skills = new_in("skills")
     profil, skills_changed = add_rows(
@@ -685,9 +787,13 @@ def apply_update() -> tuple[list[Change], Applied]:
         or snapshot.get("archive_date") != previous
     ):
         raise UpdateError(
-            "Les fichiers de travail ne correspondent pas à ton profil. "
-            "Relance `uv run update-profil`, puis la rédaction des textes. "
-            "Aucun fichier n'a été modifié."
+            tr(
+                "Les fichiers de travail ne correspondent pas à ton profil. "
+                "Relance `uv run update-profil`, puis la rédaction des textes. "
+                "Aucun fichier n'a été modifié.",
+                "The work files do not match your profile. Run `uv run update-profil` "
+                "again, then write the texts again. No file was changed.",
+            )
         )
     missing = [
         path.as_posix()
@@ -696,8 +802,11 @@ def apply_update() -> tuple[list[Change], Applied]:
     ]
     if missing:
         raise UpdateError(
-            f"Fichier(s) du profil introuvable(s) : {', '.join(missing)}. "
-            "Aucun fichier n'a été modifié."
+            tr(
+                f"Fichier(s) du profil introuvable(s) : {', '.join(missing)}. "
+                "Aucun fichier n'a été modifié.",
+                f"Profile file(s) not found: {', '.join(missing)}. No file was changed.",
+            )
         )
 
     changes = compare_profiles(snapshot, new_data)
@@ -766,22 +875,34 @@ def run(zip_path: Path) -> UpdateResult:
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code (0 on success, 1 on error)."""
     use_utf8_output()
+    use_interface_language()
     parser = argparse.ArgumentParser(
         prog="update-profil",
-        description="Compare une nouvelle archive LinkedIn avec celle de ton "
-        "profil et prépare la mise à jour.",
+        description=tr(
+            "Compare une nouvelle archive LinkedIn avec celle de ton "
+            "profil et prépare la mise à jour.",
+            "Compares a new LinkedIn archive with the one of your profile and "
+            "prepares the update.",
+        ),
     )
     parser.add_argument(
         "archive",
         nargs="?",
         type=Path,
-        help=f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
+        help=tr(
+            f"chemin du .zip (par défaut : le plus récent de {ARCHIVE_FOLDER}/)",
+            f"path of the .zip (default: the most recent of {ARCHIVE_FOLDER}/)",
+        ),
     )
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="ajoute les nouvelles entrées à ton profil, une fois les textes "
-        "IA rédigés et vérifiés",
+        help=tr(
+            "ajoute les nouvelles entrées à ton profil, une fois les textes "
+            "IA rédigés et vérifiés",
+            "adds the new entries to your profile, once the AI texts are written and "
+            "checked",
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -796,17 +917,25 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
 
-    print(f"Archive : {zip_path}")
+    print(tr(f"Archive : {zip_path}", f"Archive: {zip_path}"))
     if result.up_to_date:
         print(
-            f"Ton profil est déjà à jour avec cette archive ({result.current}). "
-            "Aucun fichier n'a été modifié."
+            tr(
+                f"Ton profil est déjà à jour avec cette archive ({result.current}). "
+                "Aucun fichier n'a été modifié.",
+                "Your profile is already up to date with this archive "
+                f"({result.current}). No file was changed.",
+            )
         )
         return 0
     if not result.changes:
         print(
-            "Rien n'a changé depuis ta dernière archive : ton profil est à jour. "
-            "Aucun fichier du profil n'a été modifié."
+            tr(
+                "Rien n'a changé depuis ta dernière archive : ton profil est à jour. "
+                "Aucun fichier du profil n'a été modifié.",
+                "Nothing has changed since your last archive: your profile is up to "
+                "date. No profile file was changed.",
+            )
         )
         return 0
 
@@ -815,10 +944,15 @@ def main(argv: list[str] | None = None) -> int:
         for kind in (NEW, CHANGED, MISSING)
     }
     print(
-        f"{counts[NEW]} nouveauté(s), {counts[CHANGED]} modification(s), "
-        f"{counts[MISSING]} absence(s). Rapport : {UPDATE_REPORT_PATH.as_posix()}"
+        tr(
+            f"{counts[NEW]} nouveauté(s), {counts[CHANGED]} modification(s), "
+            f"{counts[MISSING]} absence(s). Rapport : {UPDATE_REPORT_PATH.as_posix()}",
+            f"{counts[NEW]} new, {counts[CHANGED]} changed, {counts[MISSING]} missing. "
+            f"Report: {UPDATE_REPORT_PATH.as_posix()}",
+        )
     )
-    print(f"Textes à rédiger : {UPDATE_CHANGES_PATH.as_posix()}")
+    path = UPDATE_CHANGES_PATH.as_posix()
+    print(tr(f"Textes à rédiger : {path}", f"Texts to write: {path}"))
     return 0
 
 
@@ -836,22 +970,39 @@ def main_apply() -> int:
         for c in changes
     )
     print(
-        f"{added} entrée(s) ajoutée(s) à ton profil. Aucune ligne existante n'a changé."
+        tr(
+            f"{added} entrée(s) ajoutée(s) à ton profil. Aucune ligne existante n'a "
+            "changé.",
+            f"{added} entry(ies) added to your profile. No existing line has changed.",
+        )
     )
     if applied.found_skills:
         print(
-            "Compétence(s) trouvée(s) dans les textes et ajoutée(s) : "
-            f"{', '.join(applied.found_skills)}"
+            tr(
+                "Compétence(s) trouvée(s) dans les textes et ajoutée(s) : ",
+                "Skill(s) found in the texts and added: ",
+            )
+            + ", ".join(applied.found_skills)
         )
     if applied.not_added:
         print(
-            f"{len(applied.not_added)} entrée(s) à placer toi-même : voir le rapport."
+            tr(
+                f"{len(applied.not_added)} entrée(s) à placer toi-même : voir le "
+                "rapport.",
+                f"{len(applied.not_added)} entry(ies) to place yourself: see the "
+                "report.",
+            )
         )
     unreviewed = [path.as_posix() for path in applied.touched]
-    print(f"Rapport : {UPDATE_REPORT_PATH.as_posix()}")
+    path = UPDATE_REPORT_PATH.as_posix()
+    print(tr(f"Rapport : {path}", f"Report: {path}"))
     if unreviewed:
         print(
-            f"Relis les nouvelles entrées, puis passe reviewed à true : {', '.join(unreviewed)}"
+            tr(
+                "Relis les nouvelles entrées, puis passe reviewed à true : ",
+                "Check the new entries, then change reviewed to true: ",
+            )
+            + ", ".join(unreviewed)
         )
     return 0
 

@@ -185,6 +185,9 @@ def test_a_choice_is_read_in_both_languages():
 
 # The modules whose texts exist in both languages. The other ones follow (#55).
 TRANSLATED = [
+    "contact.py",
+    "profile_update.py",
+    "update_profile.py",
     "cv_content.py",
     "document_checks.py",
     "generate_documents.py",

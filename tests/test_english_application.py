@@ -42,10 +42,21 @@ SKILL = "".join(
 )
 
 
-def application(language: str) -> tuple[Path, dict[str, str]]:
+def fake_pdf(docx: Path, pdf: Path, soffice: str) -> int:
+    """No LibreOffice: only the messages and the Word files are compared here."""
+    pdf.write_bytes(b"pdf")
+    return 1
+
+
+def application(
+    language: str, patch: pytest.MonkeyPatch
+) -> tuple[Path, dict[str, str]]:
     """Every command of the skill, in order, with what each one shows."""
     onboarding(Path(), language)
     set_language("fr")
+    patch.setattr(generate_documents, "find_soffice", lambda: "soffice")
+    patch.setattr(generate_documents, "count_pages", lambda *_: 1)
+    patch.setattr(generate_documents, "convert_to_pdf", fake_pdf)
     shown = {}
 
     def step(name: str, main, *arguments: str) -> None:
@@ -76,7 +87,7 @@ def both(tmp_path_factory):
     for language in ("fr", "en"):
         with pytest.MonkeyPatch.context() as patch:
             patch.chdir(tmp_path_factory.mktemp(language))
-            results[language] = application(language)
+            results[language] = application(language, patch)
             results[language] += (LETTER_RULES_PATH.read_text(encoding="utf-8"),)
     return results
 
@@ -182,7 +193,7 @@ def test_the_default_structure_is_never_taken_for_an_edited_one():
 
 def test_a_report_keeps_its_language_when_the_interface_changes(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    folder, _ = application("fr")
+    folder, _ = application("fr", monkeypatch)
     path = folder / "analyse.md"
     path.write_text(
         path.read_text(encoding="utf-8").split(NOTES_TITLE.fr)[0]

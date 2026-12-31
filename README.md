@@ -23,6 +23,8 @@ Every personal file lives in `user_data/`. Nothing you put there is sent to GitH
 
 **PDF files.** Each CV and cover letter is a Word file. With [LibreOffice](https://www.libreoffice.org/) installed (free), the agent also creates the PDF and keeps the CV on one page. After a change in Word, `uv run export-pdf <folder>` creates the PDF again.
 
+**French or English?** `/init-profil` asks which language the tool speaks. To change it later, run `/init-profil` again: it only asks for the language, then changes the messages and the titles of your profile files, never what you wrote. The CV and the letter follow the language of each offer.
+
 **A newer LinkedIn export?** Drop it in `user_data/linkedin_export/` and run `/update-profil`. New experiences, projects, skills and certifications are added to your profile without changing any line you wrote; everything else that changed is listed in `user_data/work/update_report.md`, for you to decide.
 
 To delete every personal file and keep the `README.md` files, run from the repository root (this cannot be undone):
