@@ -2,7 +2,12 @@
 
 ## Supported versions
 
-The project is under active development and has no stable release yet. Only the latest version of the `main` branch receives security fixes.
+Only the latest version receives security fixes: they are added to the `main` branch, then to the next [release](https://github.com/JBaptisteAll/job-application-agent/releases).
+
+| Version | Supported |
+| --- | --- |
+| Latest release and `main` | Yes |
+| Older releases | No: run `git pull`, then `uv sync` |
 
 ## Reporting a vulnerability
 
